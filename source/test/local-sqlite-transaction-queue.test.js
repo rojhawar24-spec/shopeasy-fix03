@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { installLocalSqliteTransactionQueue } from '../src/local-sqlite-transaction-queue.js';
 
-function fakeClient({ failBeginAt = 0, failCommitAt = 0, failCommitTransactionAt = 0, failRollback = false } = {}) {
+function fakeClient({ failBeginAt = 0, failBeginThrough = 0, failBeginCode = 'SQLITE_BUSY', failCommitAt = 0, failCommitTransactionAt = 0, failRollback = false } = {}) {
   let beginCount = 0;
   let commitCount = 0;
   let closeCount = 0;
@@ -11,7 +11,7 @@ function fakeClient({ failBeginAt = 0, failCommitAt = 0, failCommitTransactionAt
   const client = {
     async transaction(mode = 'write') {
       beginCount += 1;
-      if (beginCount === failBeginAt) throw Object.assign(new Error('begin failed'), { code: 'SQLITE_BUSY' });
+      if (beginCount === failBeginAt || beginCount <= failBeginThrough) throw Object.assign(new Error('begin failed'), { code: failBeginCode });
       const write = mode === 'write' || mode === 'deferred';
       if (write) {
         activeWrites += 1;
@@ -58,10 +58,37 @@ test('local write transaction lifetimes never overlap and second write starts af
 });
 
 test('failed native transaction start releases the slot for the next write', async () => {
-  const client = fakeClient({ failBeginAt: 1 });
-  await assert.rejects(client.transaction('write'), /begin failed/);
+  const client = fakeClient({ failBeginAt: 1, failBeginCode: 'SQLITE_CONSTRAINT' });
+  await assert.rejects(client.transaction('write'), error => error.code === 'SQLITE_CONSTRAINT');
+  assert.equal(client.stats().beginCount, 1, 'non-lock failures must never be retried');
   const next = await client.transaction('write');
   await next.commit();
+  assert.equal(client.stats().activeWrites, 0);
+});
+
+test('transient busy BEGIN retries in the same writer slot, then releases it on commit', async () => {
+  const client = fakeClient({ failBeginAt: 1 });
+  const firstPromise = client.transaction('write');
+  let secondStarted = false;
+  const secondPromise = client.transaction('write').then(tx => { secondStarted = true; return tx; });
+  const first = await firstPromise;
+  assert.equal(client.stats().beginCount, 2);
+  assert.equal(secondStarted, false);
+  await first.commit();
+  const second = await secondPromise;
+  await second.commit();
+  assert.equal(client.stats().maxActiveWrites, 1);
+  assert.equal(client.stats().activeWrites, 0);
+});
+
+test('persistent busy BEGIN stops after eight attempts and releases the writer slot', async () => {
+  const client = fakeClient({ failBeginThrough: 8 });
+  await assert.rejects(client.transaction('write'), error => error.code === 'SQLITE_BUSY');
+  assert.equal(client.stats().beginCount, 8);
+  assert.equal(client.stats().activeWrites, 0);
+  const next = await client.transaction('write');
+  await next.commit();
+  assert.equal(client.stats().beginCount, 9);
   assert.equal(client.stats().activeWrites, 0);
 });
 
@@ -100,6 +127,6 @@ test('read transactions do not wait for the local write slot', async () => {
 test('database adapter imports the local queue installer before applying it', async () => {
   const { readFile } = await import('node:fs/promises');
   const source = await readFile(new URL('../src/database.js', import.meta.url), 'utf8');
-  assert.match(source, /import\s*\{\s*installLocalSqliteTransactionQueue\s*\}\s*from\s*['"]\.\/local-sqlite-transaction-queue\.js['"]/);
+  assert.match(source, /import\s*\{\s*installLocalSqliteTransactionQueue\s*,\s*retryLocalSqliteLock\s*\}\s*from\s*['"]\.\/local-sqlite-transaction-queue\.js['"]/);
   assert.ok(source.indexOf('import { installLocalSqliteTransactionQueue') < source.indexOf('installLocalSqliteTransactionQueue(rawClient)'));
 });
