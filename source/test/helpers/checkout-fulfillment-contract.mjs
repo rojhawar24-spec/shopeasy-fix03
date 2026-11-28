@@ -17,6 +17,19 @@ export async function verifyCheckoutFulfillmentContract(store,run){
   await run('UPDATE users SET mfa_enabled=1 WHERE id=?',[managerId]);
   const testResult=await store.createOrderAtomic(test);
   assert.equal(isTestOrder(await store.getOrder(testResult.orderId)),true);
+  // Direct database calls must reject test mail even if a future route omits its guard.
+  const recipient='fulfillment-buyer@example.invalid';
+  const emailPayload=JSON.stringify({from:'fixture@example.invalid',to:[recipient],subject:'Fixture',html:'Fixture',text:'Fixture'});
+  const claim=await store.claimOrderEmailDelivery(testResult.orderId,'confirmation','confirmation',recipient,10,{payload:emailPayload,providerFingerprint:'a'.repeat(64)});
+  assert.deepEqual(claim,{claimed:false,reason:'test-order'});
+  assert.deepEqual(await store.getOrderEmailDeliveries(testResult.orderId),[]);
+  // Simulate an old inconsistent test-order record; recovery must not turn it into a live sale.
+  await run("UPDATE orders SET payment_provider='mollie' WHERE id=?",[testResult.orderId]);
+  assert.deepEqual(await store.confirmLegacyPendingOrderAsCod(testResult.orderId,'mollie',managerId),{changed:false,reason:'LEGACY_ORDER_NOT_CONFIRMABLE'});
+  await run("UPDATE orders SET payment_provider='mollie',payment_reference=? WHERE id=?",['tr_fixture',testResult.orderId]);
+  assert.equal(await store.markProviderOrderPaid(testResult.orderId,'mollie','tr_fixture',1500,'EUR'),false);
+  await run("UPDATE orders SET payment_provider='cash_on_delivery',payment_reference=NULL WHERE id=?",[testResult.orderId]);
+  assert.equal((await store.getOrder(testResult.orderId)).status,'pending');
   assert.equal(Number((await store.getProductById(productId)).reserved_stock),1);
   for(const status of ['processing','shipped','completed'])assert.equal(await store.setOrderStatus(testResult.orderId,status,managerId),false);
   assert.equal(await store.setOrderStatus(testResult.orderId,'cancelled',managerId),true);

@@ -64,7 +64,7 @@ test('legal and integration settings are Manager-only and store name is managed 
   assert.doesNotMatch(adminSettings, /name="storeName"/);
   assert.match(adminSettings, /Enabled interface languages/);
   assert.match(adminSettings, /uiEnabledLocales\|\|\[\]\)\.map\(code=/);
-  assert.match(read('../src/store-config.js'), /SUPPORTED_UI_LOCALES = Object\.freeze\(\['en', 'ckb', 'ar', 'nl', 'fr'\]\)/);
+  assert.match(read('../src/store-config.js'), /SUPPORTED_UI_LOCALES = Object\.freeze\(\['en', 'ckb', 'ar', 'nl', 'fr', 'kmr'\]\)/);
   assert.doesNotMatch(adminSettings, /Dutch is not yet available in this build/);
   assert.match(adminSettings, /locale.code==='nl'\?'Nl'/);
   assert.match(server, /privacyPolicyNl/);

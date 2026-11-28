@@ -2170,8 +2170,8 @@ export async function markProviderOrderPaid(id, provider, reference, receivedAmo
   if(!Number.isSafeInteger(orderId)||orderId<1||safeProvider!=='mollie'||!/^tr_[A-Za-z0-9]+$/.test(safeReference)||!Number.isSafeInteger(amount)||amount<0||!isValidCurrency(currency)) return false;
   const tx=await db.transaction('write');
   try {
-    const order=await getRow('SELECT id,status,payment_provider,payment_reference,total_cents,currency FROM orders WHERE id=?',[orderId],tx);
-    if(!order||order.payment_provider!==safeProvider||order.payment_reference!==safeReference||String(order.currency||'').toUpperCase()!==currency||Number(order.total_cents)!==amount){await tx.rollback();return false;}
+    const order=await getRow('SELECT id,status,payment_provider,payment_reference,total_cents,currency,customer_note FROM orders WHERE id=?',[orderId],tx);
+    if(!order||isTestOrder(order)||order.payment_provider!==safeProvider||order.payment_reference!==safeReference||String(order.currency||'').toUpperCase()!==currency||Number(order.total_cents)!==amount){await tx.rollback();return false;}
     if(order.status==='paid') { await tx.rollback(); return true; }
     if(order.status!=='pending') { await tx.rollback(); return false; }
     const reservations=await getRows(`SELECT oi.product_id,oi.variant_id,SUM(oi.quantity) AS quantity,
@@ -2201,8 +2201,8 @@ export async function confirmBankTransferOrderPaid(id, receivedAmountMinor, rece
       !/^[A-Za-z0-9][A-Za-z0-9 ._\/-]{0,99}$/.test(reference)||!Number.isSafeInteger(actorId)||actorId<1) return false;
   const tx=await db.transaction('write');
   try {
-    const order=await getRow("SELECT id,status,payment_provider,total_cents,currency,payment_instructions_snapshot FROM orders WHERE id=?",[orderId],tx);
-    if(!order||order.status!=='pending'||order.payment_provider!=='bank_transfer'||Number(order.total_cents)!==amount||String(order.currency||'').toUpperCase()!==currency) {
+    const order=await getRow("SELECT id,status,payment_provider,total_cents,currency,payment_instructions_snapshot,customer_note FROM orders WHERE id=?",[orderId],tx);
+    if(!order||isTestOrder(order)||order.status!=='pending'||order.payment_provider!=='bank_transfer'||Number(order.total_cents)!==amount||String(order.currency||'').toUpperCase()!==currency) {
       await tx.rollback(); return false;
     }
     const snapshot=parseBankTransferSnapshot(order.payment_instructions_snapshot);
@@ -2325,8 +2325,9 @@ export async function claimOrderEmailDelivery(orderId,eventKey,eventType,recipie
   const tx=await db.transaction('write');
   try {
     const now=Date.now(),day=new Date(now).toISOString().slice(0,10);
-    const order=await getRow('SELECT id FROM orders WHERE id=?',[orderId],tx);
+    const order=await getRow('SELECT id,customer_note FROM orders WHERE id=?',[orderId],tx);
     if(!order){await tx.rollback();return {claimed:false,reason:'order-not-found'};}
+    if(isTestOrder(order)){await tx.rollback();return {claimed:false,reason:'test-order'};}
     const existing=await getRow('SELECT * FROM order_email_deliveries WHERE order_id=? AND event_key=?',[orderId,key],tx);
     if(existing?.status==='sent'){await tx.rollback();return {claimed:false,reason:'already-sent',status:'sent'};}
     if(existing?.status==='sending'&&Number(existing.lease_expires_at_ms)>now){await tx.rollback();return {claimed:false,reason:'in-progress',leaseExpiresAtMs:Number(existing.lease_expires_at_ms)};}
@@ -2390,6 +2391,8 @@ export async function reconcileOrderEmailDelivery(orderId,eventKey,{managerUserI
   const tx=await db.transaction('write');
   try {
     if(!await getRow("SELECT id FROM users WHERE id=? AND role='manager'",[actor],tx)){await tx.rollback();return false;}
+    const order=await getRow('SELECT id,customer_note FROM orders WHERE id=?',[orderId],tx);
+    if(!order||isTestOrder(order)){await tx.rollback();return false;}
     const row=await getRow('SELECT * FROM order_email_deliveries WHERE order_id=? AND event_key=?',[orderId,eventKey],tx);
     if(!row||Number(row.generation)!==expectedGeneration||Number(row.attempt_count)!==expectedAttemptCount||row.status==='sent'||(row.status==='sending'&&Number(row.lease_expires_at_ms)>Date.now())){await tx.rollback();return false;}
     // A Manager's confirmation applies only to the attempt displayed on their
@@ -2846,8 +2849,8 @@ async function completeCashOnDeliveryOrder(id, actorUserId=null) {
 export async function confirmLegacyPendingOrderAsCod(id, expectedProvider, managerUserId=null) {
   const tx=await db.transaction('write');
   try {
-    const order=await getRow('SELECT id,status,payment_provider,payment_reference,payment_url FROM orders WHERE id=?',[id],tx);
-    if(!order || order.status!=='pending' || order.payment_provider==='cash_on_delivery' || String(order.payment_provider||'')!==String(expectedProvider||'')) throw new Error('LEGACY_ORDER_NOT_CONFIRMABLE');
+    const order=await getRow('SELECT id,status,payment_provider,payment_reference,payment_url,customer_note FROM orders WHERE id=?',[id],tx);
+    if(!order || isTestOrder(order) || order.status!=='pending' || order.payment_provider==='cash_on_delivery' || String(order.payment_provider||'')!==String(expectedProvider||'')) throw new Error('LEGACY_ORDER_NOT_CONFIRMABLE');
     if(String(order.payment_reference||'').trim() || String(order.payment_url||'').trim()) throw new Error('LEGACY_ORDER_HAS_PAYMENT_DETAILS');
     const items=await getRows(`SELECT oi.product_id,oi.variant_id,SUM(oi.quantity) AS quantity,
       CASE WHEN oi.variant_id IS NULL THEN p.reserved_stock ELSE pv.reserved_stock END AS reserved_stock

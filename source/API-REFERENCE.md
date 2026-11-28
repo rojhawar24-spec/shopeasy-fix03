@@ -124,6 +124,7 @@ These two routes are intentionally restricted to `NODE_ENV=development`, local f
 | Method | Path | Access | Purpose / notes |
 |---|---|---|---|
 | `GET` | `/checkout` | Public session | Checkout form. Launch-readiness settings and available delivery-country configuration apply. |
+| `POST` | `/checkout-price` | Session + CSRF, rate-limited | Recalculate current cart, tax, shipping and discounts for the supplied destination. Stores a session-bound quote; returns JSON with `quoteId` and formatted amounts, 400 for incomplete destination or 409 for stale/unavailable pricing. Does not create an order. |
 | `POST` | `/checkout` | Public session + CSRF, rate-limited | Revalidates prices/stock and creates an order for an enabled COD, manual bank-transfer, full gift-card or gated Mollie method. Guest access uses a private cookie-backed bearer; account orders require ownership. Card details are collected by Mollie. Browser totals are not authoritative and repeated submissions use the session checkout intent/idempotency rules. |
 | `GET` | `/checkout/success` | Signed-in order owner or guest order cookie | Receipt landing page requires numeric `order` plus owner authorization or a matching HttpOnly guest-order cookie. A URL token is not accepted. Mollie status may be reconciled from the provider API; browser parameters are not payment proof. |
 | `POST` | `/checkout/success/cancel` | Signed-in order owner or guest order cookie + CSRF, rate-limited | Uses `orderId` and optional `reason`; the same customer provider/state cancellation policy applies as on the account order page. For guests this route requires the cookie, not a body-only private code. |
@@ -143,6 +144,7 @@ These two routes are intentionally restricted to `NODE_ENV=development`, local f
 
 | Method | Path | Access | Purpose / response |
 |---|---|---|---|
+| `GET` | `/ai-assistant` | Public, no-store | Renders the assistant when requested in store settings; otherwise redirects to `/shop`. Actual provider availability is checked separately. |
 | `POST` | `/api/ai/search-assistant` | Public session + CSRF, rate-limited | JSON body `{ "message": "…" }` (message is capped at 500 characters). Returns `{ "answer": "…" }`; HTTP 404 if AI is disabled, 400 if the message is empty, or 503 if the configured AI service is unavailable. Requires an enabled/configured AI service. |
 
 ## Manager routes

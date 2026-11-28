@@ -171,7 +171,12 @@ test('frontend asset versions are consistent across the main shell and preview',
   const footer = read('views/partials/footer.ejs');
   const appVersion = footer.match(/app\.js\?v=([^"&]+)/)?.[1];
   assert.ok(appVersion, 'the runtime application script must be cache-versioned');
-  assert.match(appVersion, /^[A-Za-z0-9._-]+$/);
+  const [baseVersion, suffix = ''] = appVersion.split('<%=');
+  assert.match(baseVersion, /^[A-Za-z0-9._-]+$/);
+  assert.equal(suffix.trim(), "typeof assetRevision === 'string' ? assetRevision : '' %>");
+  const server = read('src/server.js');
+  assert.match(server, /\^\[a-f0-9\]\{40\}\$/);
+  assert.match(server, /VERCEL_GIT_COMMIT_SHA\.slice\(0,12\)/);
   assertDesignDelivery(['PREVIEW.html']);
 });
 

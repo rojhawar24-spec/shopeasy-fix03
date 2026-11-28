@@ -60,8 +60,8 @@ test('checkout has explicit payment obligation labels in Dutch, English and Fren
   assert.match(checkout, /Commande avec obligation de paiement/);
 });
 
-test('supported UI locales include the five configured languages', () => {
-  for (const [mode,expected] of [['production',['en','ckb','ar','nl','fr']],['preview',['en','ckb','ar','nl','fr','kmr']]]) {
+test('all six configured UI locales are supported in both production and preview', () => {
+  for (const [mode,expected] of [['production',['en','ckb','ar','nl','fr','kmr']],['preview',['en','ckb','ar','nl','fr','kmr']]]) {
     const result=spawnSync(process.execPath,['--input-type=module','-e',"import {SUPPORTED_UI_LOCALES,UI_LOCALE_OPTIONS} from './src/store-config.js'; console.log(JSON.stringify({locales:SUPPORTED_UI_LOCALES,options:UI_LOCALE_OPTIONS}));"],{cwd:root,env:{...process.env,VERCEL_ENV:mode},encoding:'utf8'});
     assert.equal(result.status,0,result.stderr);
     const actual=JSON.parse(result.stdout);

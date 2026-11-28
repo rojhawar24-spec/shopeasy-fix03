@@ -69,7 +69,7 @@ test('Dutch locale is exposed as Dutch (Belgium), LTR, and has localized storefr
   const home = read('views/home.ejs');
   assert.match(config, /code: 'nl'.*nativeLabel: 'Nederlands'.*dir: 'ltr'/);
   assert.match(config, /if \(locale === 'nl'\) return 'nl-BE'/);
-  assert.match(server, /BRANDING_LOCALES = Object.freeze\(\['en','ckb','ar','nl','fr'\]\)/);
+  assert.match(server, /BRANDING_LOCALES = Object\.freeze\(\['en','ckb','ar','nl','fr',\.\.\.\(SUPPORTED_UI_LOCALES\.includes\('kmr'\)\?\['kmr'\]:\[\]\)\]\)/);
   assert.match(server, /privacyPolicyNl/);
   assert.match(server, /termsPolicyNl/);
   assert.match(server, /shippingPolicyNl/);
