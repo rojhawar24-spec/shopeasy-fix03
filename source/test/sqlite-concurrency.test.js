@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import vm from 'node:vm';
 import { pathToFileURL } from 'node:url';
-import { installLocalSqliteTransactionQueue } from '../src/local-sqlite-transaction-queue.js';
+import { installLocalSqliteTransactionQueue, retryLocalSqliteLock } from '../src/local-sqlite-transaction-queue.js';
 
 // Use an isolated, real SQLite file. The transient SQLITE_BUSY is injected at
 // the driver boundary deterministically; the successful attempts execute the
@@ -30,8 +30,6 @@ const tokenB = 'sqlite-concurrency-token-checkout-b-002';
 before(async () => {
   store = await import('../src/db.js');
   database = store.default;
-  const timeout=await database.execute('PRAGMA busy_timeout');
-  assert.equal(Number(timeout.rows?.[0]?.timeout),5000,'local startup must tolerate a short cross-process lock');
   const journal = await database.execute('PRAGMA journal_mode');
   assert.equal(String(journal.rows?.[0]?.journal_mode || '').toLowerCase(), 'wal',
     'file-backed SQLite must use WAL so a read lock cannot strand a COMMIT');
@@ -333,3 +331,12 @@ test('regression: COMMIT stops after three retries, rolls back, closes and relea
   assert.equal(secondTransactionCommitted, true, 'writer slot must be released after rollback/close');
 });
 
+
+ test('local lock retry handles contention but never retries constraint errors',async()=>{
+ let calls=0;
+ assert.equal(await retryLocalSqliteLock(async()=>{if(++calls===1)throw Object.assign(new Error('database is locked'),{code:'SQLITE_BUSY'});return 'ok';},2),'ok');
+ assert.equal(calls,2);
+ calls=0;
+ await assert.rejects(retryLocalSqliteLock(async()=>{calls++;throw Object.assign(new Error('constraint failed'),{code:'SQLITE_CONSTRAINT'});},2),/constraint failed/);
+ assert.equal(calls,1);
+ });

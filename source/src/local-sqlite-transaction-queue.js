@@ -7,7 +7,7 @@
 const MAX_COMMIT_RETRIES = 3;
 const COMMIT_RETRY_BASE_DELAY_MS = 25;
 
-function isSqliteBusyError(error) {
+export function isSqliteBusyError(error) {
   const visited = new Set();
   const pending = [error];
   while (pending.length) {
@@ -25,6 +25,17 @@ function isSqliteBusyError(error) {
     }
   }
   return false;
+}
+
+// Retry only a known lock conflict, never constraints or ambiguous write errors.
+export async function retryLocalSqliteLock(operation, attempts=8) {
+  for(let i=0;;i++){
+    try{return await operation();}
+    catch(error){
+      if(i+1>=attempts||!isSqliteBusyError(error))throw error;
+      await new Promise(resolve=>setTimeout(resolve,Math.min(25*2**i,500)));
+    }
+  }
 }
 
 export function installLocalSqliteTransactionQueue(client) {
@@ -53,7 +64,7 @@ export function installLocalSqliteTransactionQueue(client) {
     const release = isWrite ? await acquireSlot() : () => {};
     let tx;
     try {
-      tx = await nativeTransaction(mode, ...args);
+      tx = await retryLocalSqliteLock(()=>nativeTransaction(mode, ...args));
     } catch (error) {
       release();
       throw error;

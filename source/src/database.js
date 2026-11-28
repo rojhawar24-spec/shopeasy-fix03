@@ -1,6 +1,6 @@
 import { createClient } from '@libsql/client';
 import { expandConfig, isInMemoryConfig } from '@libsql/core/config';
-import { installLocalSqliteTransactionQueue } from './local-sqlite-transaction-queue.js';
+import { installLocalSqliteTransactionQueue, retryLocalSqliteLock } from './local-sqlite-transaction-queue.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -64,10 +64,9 @@ const isLocalFileDatabase = /^file:/i.test(String(url || ''));
 // recommended journal mode for this single-instance file-backed deployment.
 // Do not send local SQLite PRAGMAs to the remote Turso/Cloudflare client.
 if (isLocalFileDatabase) {
-  // Independent processes can briefly hold the startup/schema write lock.
-  // Wait for that lock rather than immediately failing a valid cold start.
-  await rawClient.execute('PRAGMA busy_timeout = 5000');
-  await rawClient.execute('PRAGMA journal_mode = WAL');
+  // libSQL can replace its underlying connection; a connection-local busy_timeout
+  // is not a durable guarantee. Retry explicit lock conflicts during WAL setup.
+  await retryLocalSqliteLock(()=>rawClient.execute('PRAGMA journal_mode = WAL'));
 }
 
 // The local-file SQLite adapter uses SQLite in-process. Concurrent transaction
