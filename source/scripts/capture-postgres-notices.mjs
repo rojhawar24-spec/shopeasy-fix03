@@ -29,7 +29,21 @@ for(const name of names){
   const pkg=JSON.parse(fs.readFileSync(path.join(dir,'package.json'),'utf8'));
   if(pkg.name!==name||pkg.version!==metadata.version)throw new Error('Installed identity differs: '+name);
   const files=walk(dir);
-  if(!files.length){console.error('PG_NOTICE_MISSING '+name+' has no standalone notice');missingCount++;continue;}
+  if(!files.length && ['pg-types','pgpass'].includes(name)){
+    const readme=path.join(dir,'README.md');
+    if(fs.existsSync(readme)&&!fs.lstatSync(readme).isSymbolicLink()){
+      const bytes=fs.readFileSync(readme),original=bytes.toString('utf8');
+      const heading=/^## license[ \t]*\r?$/im.exec(original);
+      if(heading&&Buffer.from(original,'utf8').equals(bytes)){
+        const text=original.slice(heading.index);
+        if(/Copyright \(c\)/i.test(text)&&text.includes('Permission is hereby granted')&&text.includes('THE SOFTWARE IS PROVIDED')){
+          console.log('PG_NOTICE_CAPTURE '+JSON.stringify({relative,name,version:metadata.version,integrity:metadata.integrity,resolved:metadata.resolved,optional:Boolean(metadata.optional),declaredLicense:metadata.license||'NOASSERTION',texts:[{path:'README.md',sha256:createHash('sha256').update(text).digest('hex'),text,installedSha256:createHash('sha256').update(bytes).digest('hex'),kind:'locked-package-readme-license-section'}]}));
+          continue;
+        }
+      }
+    }
+  }
+  if(!files.length){console.error('PG_NOTICE_MISSING '+name+' has no verified notice');missingCount++;continue;}
   const texts=files.map(file=>{
     const bytes=fs.readFileSync(path.join(dir,file)),text=bytes.toString('utf8');
     if(bytes.length>131072||!text.trim()||!Buffer.from(text,'utf8').equals(bytes))throw new Error('Invalid notice text: '+name+'/'+file);
