@@ -39,6 +39,7 @@ if(process.env.R27_MIGRATION_GATE==='1') {
 }
 
 try {
+  if(process.env.R27_STARTUP_LOCK_PROBE==='1'&&process.connected)process.send({startup_lock_probe:true});
   const store=await import(pathToFileURL(path.join(root,'src/db.js')));
   if(mode==='prepare') {
     const productId=await store.adminCreateOrUpdateProduct({

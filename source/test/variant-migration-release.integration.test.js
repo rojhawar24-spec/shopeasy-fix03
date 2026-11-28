@@ -117,3 +117,31 @@ test('a second actual startup rechecks a migration completed while waiting for t
     fs.rmSync(directory,{recursive:true,force:true});
   }
 });
+
+test('actual local startup waits for a briefly held independent SQLite writer lock',async()=>{
+  const directory=fs.mkdtempSync(path.join(os.tmpdir(),'shopeasy-startup-lock-'));
+  const database=path.join(directory,'shop.db');
+  let connection,child,done;
+  try {
+    assert.equal(fixtureRun('prepare',database,2).status,0);
+    connection=new DatabaseSync(database);
+    connection.exec('BEGIN IMMEDIATE');
+    child=spawn(process.execPath,[helper,'import',database],{cwd:root,env:{...process.env,R27_MIGRATION_GATE:'0',R27_STARTUP_LOCK_PROBE:'1'},stdio:['ignore','pipe','pipe','ipc']});
+    let output='';child.stdout.setEncoding('utf8');child.stdout.on('data',v=>{output+=v;});child.stderr.resume();
+    const entered=new Promise((resolve,reject)=>{child.on('message',m=>{if(m?.startup_lock_probe)resolve();});child.once('error',reject);child.once('exit',()=>reject(new Error('child exited before probe')));});
+    const watchdog=setTimeout(()=>child.kill('SIGKILL'),30000);
+    done=new Promise((resolve,reject)=>{child.once('error',reject);child.once('exit',(status,signal)=>{clearTimeout(watchdog);if(status!==0||signal)reject(new Error('startup failed under temporary writer lock: '+output.slice(0,250)));else resolve(JSON.parse(output.trim()));});});
+    done.catch(()=>{});
+    await entered;
+    await new Promise(resolve=>setTimeout(resolve,200));
+    connection.exec('COMMIT');
+    const result=await done;
+    assert.equal(result.composite_schema,true);
+    assertCompositeRows(database);
+  } finally {
+    if(connection){try{connection.exec('ROLLBACK');}catch{}connection.close();}
+    if(child&&!child.killed)child.kill('SIGTERM');
+    await Promise.allSettled([done]);
+    fs.rmSync(directory,{recursive:true,force:true});
+  }
+});

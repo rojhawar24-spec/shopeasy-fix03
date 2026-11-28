@@ -47,17 +47,17 @@
         ? arrivalPause.dataset.resumeLabel : arrivalPause.dataset.pauseLabel;
       if (manual === next) return;
       if (next) {
-        const offset = Math.max(0, arrivalRibbon.getBoundingClientRect().left
+        const offset = manual===null ? 0 : Math.max(0, arrivalRibbon.getBoundingClientRect().left
           - arrivalTrack.getBoundingClientRect().left);
         arrivalTrack.style.animation = 'none';
         arrivalTrack.style.transform = 'none';
         arrivalTrack.style.willChange = 'auto';
         arrivalRibbon.style.overflowX = 'auto';
         arrivalCopy.style.display = 'none';
-        arrivalRibbon.scrollLeft = Math.min(offset,
+        if(manual!==null)arrivalRibbon.scrollLeft = Math.min(offset,
           Math.max(0, arrivalRibbon.scrollWidth - arrivalRibbon.clientWidth));
       } else {
-        arrivalRibbon.scrollLeft = 0;
+        if(manual!==null&&arrivalRibbon.scrollLeft!==0)arrivalRibbon.scrollLeft = 0;
         for (const property of ['animation', 'transform', 'will-change']) {
           arrivalTrack.style.removeProperty(property);
         }
@@ -78,6 +78,10 @@
       if (!manual && !arrivalRibbon.contains(event.relatedTarget)) arrivalRibbon.scrollLeft = 0;
     });
     syncArrivalMotion();
+    // Avoid starting the below-the-fold compositor animation during initial paint.
+    const startArrivalMotion=()=>requestAnimationFrame(()=>requestAnimationFrame(()=>arrivalSection.classList.add('arrival-motion-ready')));
+    if(document.readyState==='complete')startArrivalMotion();
+    else window.addEventListener('load',startArrivalMotion,{once:true});
   }
   // HOME ARRIVALS END
 

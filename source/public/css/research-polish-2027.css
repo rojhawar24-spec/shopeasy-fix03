@@ -2201,3 +2201,6 @@ body.is-storefront-app.shop-filters-js-ready .shop-filter-refined .shop-filter-d
 body.is-storefront-app.shop-filters-js-ready .shop-filter-refined .shop-sort-submit{display:inline-flex;align-items:center;justify-content:center}
 @media(max-width:600px){body.is-storefront-app.shop-filters-js-ready .shop-filter-refined .shop-filter-disclosure[open]>.shop-controls:not([hidden]){width:100%;inline-size:100%}}
 @media(prefers-reduced-motion:reduce){body.is-storefront-app.shop-filters-js-ready .shop-filter-refined .shop-filter-disclosure[open]>.shop-controls:not([hidden]){animation:none}}
+
+body.is-storefront-app .new-arrivals-section:not(.arrival-motion-ready) .arrival-ribbon-track{animation-play-state:paused}
+body.is-storefront-app .new-arrivals-section .arrival-ribbon-track{contain:layout}

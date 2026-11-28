@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import { createSettingsBatcher } from '../postgres/settings-batcher.mjs';
 import { giftCardHash, generateGiftCardCode, validGiftCardCode, giftCardCanCover } from './gift-cards.js';
-import { db, execute, executeMultiple, getRow, getRows, run, isPostgresStaging } from './database.js';
+import { db, execute, executeMultiple, getRow, getRows, run, isPostgresStaging, retryStartupDatabaseOperation } from './database.js';
 import { normalizeProductDiscountPercent, applyPercentDiscountCents, requirePurchaseCostCents, safeMinorUnitsAdd, safeMinorUnitsMultiply, safePercentOfMinorUnits } from './pricing.js';
 import { isValidPhone, isValidCurrency, currencyMinorUnitFactor, currencyMinorUnitDigits } from './security.js';
 import { CURRENCY_SENSITIVE_COUPON_WHERE } from './settings-inputs.js';
@@ -27,7 +27,20 @@ const batchedSetting = createSettingsBatcher(async keys => {
 });
 const upsertSetting = (key,value) => run('INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value',[key,value]);
 
+// All standalone schema operations below are single atomic statements or
+// restartable, idempotent CREATE IF NOT EXISTS / INSERT OR IGNORE batches.
+// Keep explicit migration transactions on their existing rollback path.
+const startupOperations={
+  execute:(sql,connection=db)=>retryStartupDatabaseOperation(()=>execute(sql,connection),connection),
+  executeMultiple:(sql,connection=db)=>retryStartupDatabaseOperation(()=>executeMultiple(sql,connection),connection),
+  getRow:(sql,args=[],connection=db)=>retryStartupDatabaseOperation(()=>getRow(sql,args,connection),connection),
+  getRows:(sql,args=[],connection=db)=>retryStartupDatabaseOperation(()=>getRows(sql,args,connection),connection),
+  run:(sql,args=[],connection=db)=>retryStartupDatabaseOperation(()=>run(sql,args,connection),connection)
+};
 if (!isPostgresStaging) {
+const {execute,executeMultiple,getRow,getRows,run}=startupOperations;
+const getSetting=(key,fallback='')=>retryStartupDatabaseOperation(async()=>{const row=await getRow('SELECT value FROM settings WHERE key=?',[key]);return row?.value??fallback;});
+const upsertSetting=(key,value)=>run('INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value',[key,value]);
 await execute('PRAGMA foreign_keys = ON');
 await executeMultiple(`
 CREATE TABLE IF NOT EXISTS users (
@@ -811,7 +824,9 @@ if (isPostgresStaging) {
   if(missing.length) {
     await db.batch(missing.map(([key,value])=>({sql:'INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO NOTHING',args:[key,value]})),'write');
   }
-} else {
+ } else {
+const {getRow,run}=startupOperations;
+const upsertSetting=(key,value)=>run('INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO NOTHING',[key,value]);
 if (!await getRow('SELECT 1 FROM settings WHERE key=?',['store_name'])) await upsertSetting('store_name', getStoreName(process.env.STORE_NAME));
 if (!await getRow('SELECT 1 FROM settings WHERE key=?',['currency'])) {
   // Earlier releases stored prices as EUR minor units without always persisting an explicit currency.

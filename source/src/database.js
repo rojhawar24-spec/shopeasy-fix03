@@ -14,6 +14,7 @@ if (unsupportedServerlessTarget && !isPostgresPreview) {
 
 export const isPostgresStaging = isPostgresPreview || process.env.SHOP_DB_BACKEND === 'postgres-staging';
 let rawClient;
+let localStartupDatabase=false;
 if (isPostgresStaging) {
   if (!isPostgresPreview && process.env.NODE_ENV !== 'test') throw new Error('PostgreSQL runtime is not release-certified');
   const connectionString = isPostgresPreview ? process.env.SHOP_POSTGRES_URL : process.env.SHOP_POSTGRES_TEST_URL;
@@ -59,6 +60,7 @@ if (/^file:/i.test(String(url))) {
 }
 rawClient = createClient({ url, authToken });
 const isLocalFileDatabase = /^file:/i.test(String(url || ''));
+localStartupDatabase=isLocalFileDatabase;
 
 // WAL keeps local SQLite readers from blocking a writer's COMMIT and is the
 // recommended journal mode for this single-instance file-backed deployment.
@@ -78,6 +80,13 @@ if (isLocalFileDatabase) installLocalSqliteTransactionQueue(rawClient);
 }
 
 export const db = rawClient;
+
+// Only the audited startup schema/backfill operations may use this helper.
+// A transaction's individual statements and ordinary order/customer writes
+// never use this retry path. Each local retry requires an explicit lock error.
+export function retryStartupDatabaseOperation(operation,connection=db) {
+  return localStartupDatabase&&connection===db?retryLocalSqliteLock(operation):operation();
+}
 
 export async function execute(sql, connection = db) {
   return connection.execute(sql);

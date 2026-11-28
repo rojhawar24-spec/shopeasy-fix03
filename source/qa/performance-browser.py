@@ -16,6 +16,9 @@ from playwright.sync_api import sync_playwright
 OBSERVER = """() => {
   const values = {lcpMs: null, cls: 0, shiftStart: null, lastShift: null, shiftSum: 0, longTasks: [], shiftSources: []};
   window.__shopLab = values;
+  values.scrollEvents=[]; values.visibility=[document.visibilityState];
+  document.addEventListener('visibilitychange',()=>values.visibility.push(document.visibilityState));
+  document.addEventListener('scroll',e=>{if(values.scrollEvents.length<10)values.scrollEvents.push({ms:performance.now(),tag:e.target?.tagName||'document',classes:[...(e.target?.classList||[])].slice(0,4)});},true);
   const observe = (type, fn) => { if (PerformanceObserver.supportedEntryTypes.includes(type)) new PerformanceObserver(list => list.getEntries().forEach(fn)).observe({type, buffered:true}); };
   observe('largest-contentful-paint', e => { values.lcpMs = e.startTime; });
   observe('layout-shift', e => {
@@ -57,6 +60,7 @@ def main():
                                 # Prevent all external browser traffic, including any external asset.
                                 context.route("**/*",lambda req: req.continue_() if urlsplit(req.request.url).netloc==urlsplit(fixture.base).netloc else req.abort())
                                 page=context.new_page()
+                                page.bring_to_front()
                                 page.add_init_script("("+OBSERVER+")()")
                                 cdp=context.new_cdp_session(page)
                                 cdp.send("Network.enable")
@@ -87,6 +91,11 @@ def main():
                                 print("PERF_BROWSER_SAMPLE "+json.dumps(result,separators=(",",":")),flush=True)
                             except Exception as error:
                                 failure={"profile":profile,"locale":locale,"route":route,"repeat":repeat+1,"stage":stage,"type":type(error).__name__}
+                                if stage in ("paint-observer","paint-metrics"):
+                                    try:
+                                        failure["paintDiagnostics"]=page.evaluate("""() => ({visibility:document.visibilityState,paint:performance.getEntriesByType('paint').map(e=>({name:e.name,ms:e.startTime})),lcp:window.__shopLab?.lcpMs??null,scrollEvents:window.__shopLab?.scrollEvents||[],visibilityHistory:window.__shopLab?.visibility||[],scrollWidth:document.documentElement.scrollWidth,hero:[...document.querySelectorAll('#homepage-title,.v17-home-copy,.v17-spotlight-image')].map(e=>{const r=e.getBoundingClientRect();return {tag:e.tagName,x:r.x,y:r.y,width:r.width,height:r.height,visibility:getComputedStyle(e).visibility,opacity:getComputedStyle(e).opacity}})})""")
+                                    except Exception:
+                                        failure["paintDiagnostics"]="unavailable"
                                 failures.append(failure)
                                 print("PERF_BROWSER_SAMPLE_FAILED "+json.dumps(failure,separators=(",",":")),flush=True)
                             finally:
