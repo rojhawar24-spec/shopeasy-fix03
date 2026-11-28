@@ -1,0 +1,266 @@
+name: ShopEasy integrated release checks
+on:
+  push:
+    branches: ['release-integration-fixes-20261127', 'vercel-preview']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  css-rebuild:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: source
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.22.2'
+      - run: npm ci --include=dev
+      - name: Require byte-identical portable copy of the active CI workflow
+        run: cmp ../.github/workflows/integrated-release.yml docs/ci/integrated-release.yml
+      - name: Capture public PostgreSQL dependency notices
+        run: node scripts/capture-postgres-notices.mjs
+      - name: Verify recorded dependency notices
+        run: npm run licenses:generate
+      - run: npm run build:design-css
+      - run: node scripts/build-design-css.mjs --check
+      - name: Require committed generated output
+        run: git diff --exit-code -- public/css/design-polish.min.css public/css/design-foundation.min.css generated/design-css-manifest.json
+      - name: Verify the scoped core TypeScript contract before packaging
+        run: npm run typecheck:core
+  sqlite:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      test_count: ${{ steps.complete-tests.outputs.test_count }}
+    defaults:
+      run:
+        working-directory: source
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.22.2'
+      - run: npm ci --include=dev
+      - run: npm run check
+      - name: Run every SQLite test and require complete non-skipped evidence
+        id: complete-tests
+        run: |
+          set -euo pipefail
+          npm test 2>&1 | tee "$RUNNER_TEMP/shopeasy-sqlite-tests.log"
+          node scripts/release-test-evidence.mjs test-output "$RUNNER_TEMP/shopeasy-sqlite-tests.log" > "$RUNNER_TEMP/shopeasy-sqlite-evidence.json"
+          cat "$RUNNER_TEMP/shopeasy-sqlite-evidence.json"
+          node --input-type=module -e 'import fs from "node:fs";const evidence=JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP+"/shopeasy-sqlite-evidence.json","utf8"));fs.appendFileSync(process.env.GITHUB_OUTPUT,"test_count="+evidence.counts.tests+"\n");'
+      - name: Source security and release audit
+        if: ${{ always() }}
+        run: npm run audit:static
+      - name: Production dependency security audit
+        if: ${{ always() }}
+        run: npm audit --omit=dev --audit-level=high
+      - name: Full dependency security audit
+        if: ${{ always() }}
+        run: npm audit --audit-level=high
+  browser-performance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: source
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.22.2'
+      - run: npm ci --include=dev
+      - name: Install pinned browser QA dependencies outside the application
+        run: |
+          python3 -m venv "$RUNNER_TEMP/shopeasy-browser-venv"
+          "$RUNNER_TEMP/shopeasy-browser-venv/bin/python" -m pip install -r requirements-qa.txt
+          "$RUNNER_TEMP/shopeasy-browser-venv/bin/python" -m playwright install --with-deps chromium
+      - name: Measure real cold desktop and throttled mobile rendering
+        run: |
+          "$RUNNER_TEMP/shopeasy-browser-venv/bin/python" qa/performance-browser.py
+  browser-end-to-end:
+    name: Browser E2E (${{ matrix.locale }} / ${{ matrix.mode }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {locale: en, mode: offline}
+          - {locale: ckb, mode: offline}
+          - {locale: ar, mode: offline}
+          - {locale: nl, mode: offline}
+          - {locale: fr, mode: offline}
+          - {locale: kmr, mode: offline}
+          - {locale: en, mode: simulated-email-drawer}
+          - {locale: kmr, mode: simulated-email-drawer}
+    defaults:
+      run:
+        working-directory: source
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.22.2'
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.13'
+      - run: npm ci --include=dev
+      - name: Test full-system evidence oracle, including deliberately missing checks
+        run: python qa/test-browser-evidence.py
+      - name: Install pinned browser and axe outside the application
+        run: |
+          python -m venv "$RUNNER_TEMP/shopeasy-e2e-venv"
+          "$RUNNER_TEMP/shopeasy-e2e-venv/bin/python" -m pip install -r requirements-qa.txt
+          "$RUNNER_TEMP/shopeasy-e2e-venv/bin/python" -m playwright install --with-deps chromium
+          npm install --prefix "$RUNNER_TEMP/shopeasy-e2e-tools" --no-save --ignore-scripts axe-core@4.11.0
+      - name: Real isolated end-to-end browser workflow (no live providers)
+        env:
+          QA_LOCALE: ${{ matrix.locale }}
+          QA_MODE: ${{ matrix.mode }}
+        run: |
+          set -euo pipefail
+          args=()
+          case "$QA_MODE" in
+            offline) ;;
+            simulated-email-drawer) args+=(--simulated-email --cart-drawer) ;;
+            *) echo "Unexpected QA mode" >&2; exit 1 ;;
+          esac
+          "$RUNNER_TEMP/shopeasy-e2e-venv/bin/python" qa/run-browser-qa.py \
+            --suite all --locales "$QA_LOCALE" --widths 390,768,1440 \
+            --axe-path "$RUNNER_TEMP/shopeasy-e2e-tools/node_modules/axe-core/axe.min.js" \
+            --output "$RUNNER_TEMP/shopeasy-e2e-report" "${args[@]}"
+      - name: Retain redacted result and exact runtime fingerprint even on failures
+        if: ${{ always() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: browser-e2e-${{ matrix.locale }}-${{ matrix.mode }}
+          path: |
+            ${{ runner.temp }}/shopeasy-e2e-report/browser-results.json
+            ${{ runner.temp }}/shopeasy-e2e-report/application-runtime-manifest.json
+          if-no-files-found: error
+          retention-days: 7
+  postgres:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17.12
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: local-ci-only
+          POSTGRES_DB: shopeasy_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d shopeasy_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGPASSWORD: local-ci-only
+      SHOP_POSTGRES_TEST_URL: postgresql://postgres:local-ci-only@127.0.0.1:5432/shopeasy_ci
+      SHOP_DB_BACKEND: postgres-staging
+      NODE_ENV: test
+      SEED_DEMO_DATA: 'false'
+      STORE_CURRENCY: EUR
+    defaults:
+      run:
+        working-directory: source
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.22.2'
+      - run: npm ci --include=dev
+      - name: Prepare disposable schema
+        run: |
+          psql "$SHOP_POSTGRES_TEST_URL" -v ON_ERROR_STOP=1 -c 'CREATE SCHEMA extensions; CREATE ROLE anon NOLOGIN; CREATE ROLE authenticated NOLOGIN; CREATE ROLE service_role NOLOGIN;'
+          psql "$SHOP_POSTGRES_TEST_URL" -v ON_ERROR_STOP=1 -f postgres/schema-candidate.sql
+          psql "$SHOP_POSTGRES_TEST_URL" -v ON_ERROR_STOP=1 -f postgres/runtime-compat.sql
+          psql "$SHOP_POSTGRES_TEST_URL" -v ON_ERROR_STOP=1 -c 'INSERT INTO shopeasy.asset_storage_quota(id,used_bytes,max_bytes) VALUES(1,0,67108864) ON CONFLICT (id) DO NOTHING;'
+      - name: Test exact checked-out PostgreSQL source
+        run: node --test postgres/legacy-query.test.mjs postgres/bridge.test.mjs postgres/settings-batcher.test.mjs postgres/backend.integration.test.mjs test/product-photo-preview-regression.test.js test/design-v15-image-resilience.test.js test/legacy-backup-backend.test.js
+      - name: Native backup and restore drill with synthetic data only
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          docker exec "$PG_CONTAINER" pg_dump -U postgres -d shopeasy_ci -Fc --schema=shopeasy > "$RUNNER_TEMP/shopeasy-ci.dump"
+          test -s "$RUNNER_TEMP/shopeasy-ci.dump"
+          docker exec "$PG_CONTAINER" createdb -U postgres shopeasy_restore_ci
+          docker exec "$PG_CONTAINER" psql -U postgres -d shopeasy_restore_ci -v ON_ERROR_STOP=1 -c 'CREATE SCHEMA extensions; CREATE EXTENSION citext WITH SCHEMA extensions;'
+          docker exec -i "$PG_CONTAINER" pg_restore -U postgres -d shopeasy_restore_ci --exit-on-error --no-owner --no-acl < "$RUNNER_TEMP/shopeasy-ci.dump"
+          for table in products categories users sessions orders order_items; do
+            original=$(docker exec "$PG_CONTAINER" psql -U postgres -d shopeasy_ci -At -c "SELECT count(*) FROM shopeasy.$table")
+            restored=$(docker exec "$PG_CONTAINER" psql -U postgres -d shopeasy_restore_ci -At -c "SELECT count(*) FROM shopeasy.$table")
+            test "$original" = "$restored"
+          done
+          docker exec "$PG_CONTAINER" psql -U postgres -d shopeasy_restore_ci -At -c "SELECT count(*) FROM shopeasy.products WHERE sku='WISH-CI-001'" | grep -Fx 1
+          rm -f "$RUNNER_TEMP/shopeasy-ci.dump"
+
+  release-package:
+    name: Verify clean release ZIP (no production deployment)
+    needs: [css-rebuild, sqlite, browser-performance, browser-end-to-end, postgres]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.22.2'
+      - name: Stage exact tracked source and generate a fresh input checksum manifest
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          stage="$RUNNER_TEMP/shopeasy-release-source"
+          mkdir "$stage"
+          git archive "$GITHUB_SHA:source" | tar -xf - -C "$stage"
+          git show "$GITHUB_SHA:.github/workflows/integrated-release.yml" | cmp - "$stage/docs/ci/integrated-release.yml"
+          export SOURCE_TREE="$(git rev-parse "$GITHUB_SHA:source")"
+          cd "$stage"
+          node --input-type=module -e 'import fs from "node:fs"; import {writeChecksumManifest} from "./scripts/release-files.mjs"; fs.writeFileSync("SOURCE-COMMIT.json", JSON.stringify({commit:process.env.GITHUB_SHA,source_tree:process.env.SOURCE_TREE,ci_run_id:process.env.GITHUB_RUN_ID,scope:"tracked source; final package contains verified generated outputs"},null,2)+"\n"); writeChecksumManifest(process.cwd());'
+          node scripts/verify-release-files.mjs
+      - name: Fresh install, full verification, archive and re-extraction
+        working-directory: ${{ runner.temp }}/shopeasy-release-source
+        run: npm run release:verify -- --output "$RUNNER_TEMP/shopeasy-verified-package"
+      - name: Require package tests to match the complete SQLite test count and report safe failure locations
+        if: ${{ always() }}
+        env:
+          EXPECTED_SQLITE_TEST_COUNT: ${{ needs.sqlite.outputs.test_count }}
+        run: |
+          set -euo pipefail
+          test -n "$EXPECTED_SQLITE_TEST_COUNT"
+          node source/scripts/release-test-evidence.mjs package-log "$RUNNER_TEMP/shopeasy-verified-package/verification-log.json" "$EXPECTED_SQLITE_TEST_COUNT"
+      - name: Check final ZIP digest and publish only verified technical archive
+        working-directory: ${{ runner.temp }}/shopeasy-verified-package
+        run: |
+          set -euo pipefail
+          sha256sum --check ShopEasy-2.8.95-technical-checks.zip.sha256
+          node --input-type=module -e 'import fs from "node:fs"; import crypto from "node:crypto"; import path from "node:path"; const c=JSON.parse(fs.readFileSync("CONTENTS.json")); const expected=crypto.createHash("sha256").update(fs.readFileSync(path.join(process.env.GITHUB_WORKSPACE,".github/workflows/integrated-release.yml"))).digest("hex"); if(c.label!=="VERIFIED" || !c.files.some(f=>f.path==="SOURCE-COMMIT.json") || !c.files.some(f=>f.path==="postgres/supabase-ca.pem") || !c.files.some(f=>f.path==="docs/ci/integrated-release.yml" && f.sha256===expected)) throw Error("Incomplete package evidence or mismatched CI workflow digest"); console.log("Verified archive entries:",c.files.length);'
+      - name: Retain verified archive, checksum and file inventory (not private logs)
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: shopeasy-technical-release-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/shopeasy-verified-package/ShopEasy-2.8.95-technical-checks.zip
+            ${{ runner.temp }}/shopeasy-verified-package/ShopEasy-2.8.95-technical-checks.zip.sha256
+            ${{ runner.temp }}/shopeasy-verified-package/CONTENTS.json
+          if-no-files-found: error
+          retention-days: 7

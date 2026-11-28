@@ -19,7 +19,8 @@ const required = [
   'scripts/verify-release-files.mjs', 'scripts/release-files.mjs', 'scripts/release-archive.mjs',
   'scripts/verify-and-package.mjs', 'scripts/prepare-deployment.mjs',
   'scripts/release-layout.mjs', 'scripts/start-production.mjs', 'scripts/validate-deployment.mjs',
-  'test/zero-release-audit.test.js'
+  'test/zero-release-audit.test.js', 'test/hardcheck5-new-contracts.test.js',
+  'docs/ci/integrated-release.yml'
 ];
 const prohibitedDirectories = new Set(['node_modules', '.git', '.cloudflare-build', '.wrangler', 'backups', 'data', 'history', 'design-previews', '.venv', 'venv', '.qa-venv', '.qa-tools', '__pycache__']);
 const prohibitedFiles = /(?:^|\/)(?:\.env(?:\..*)?|\.dev\.vars(?:\..*)?|\.npmrc|\.netrc|\.pypirc|npm-debug\.log|.*\.(?:pem|p12|pfx|key|sqlite|sqlite3|db|db-wal|db-shm|bak|enc|zip|tmp|log))$/i;

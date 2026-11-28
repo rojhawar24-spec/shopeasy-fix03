@@ -20,6 +20,8 @@ jobs:
         with:
           node-version: '24.22.2'
       - run: npm ci --include=dev
+      - name: Require byte-identical portable copy of the active CI workflow
+        run: cmp ../.github/workflows/integrated-release.yml docs/ci/integrated-release.yml
       - name: Capture public PostgreSQL dependency notices
         run: node scripts/capture-postgres-notices.mjs
       - name: Verify recorded dependency notices
@@ -230,6 +232,7 @@ jobs:
           stage="$RUNNER_TEMP/shopeasy-release-source"
           mkdir "$stage"
           git archive "$GITHUB_SHA:source" | tar -xf - -C "$stage"
+          git show "$GITHUB_SHA:.github/workflows/integrated-release.yml" | cmp - "$stage/docs/ci/integrated-release.yml"
           export SOURCE_TREE="$(git rev-parse "$GITHUB_SHA:source")"
           cd "$stage"
           node --input-type=module -e 'import fs from "node:fs"; import {writeChecksumManifest} from "./scripts/release-files.mjs"; fs.writeFileSync("SOURCE-COMMIT.json", JSON.stringify({commit:process.env.GITHUB_SHA,source_tree:process.env.SOURCE_TREE,ci_run_id:process.env.GITHUB_RUN_ID,scope:"tracked source; final package contains verified generated outputs"},null,2)+"\n"); writeChecksumManifest(process.cwd());'
@@ -250,7 +253,7 @@ jobs:
         run: |
           set -euo pipefail
           sha256sum --check ShopEasy-2.8.95-technical-checks.zip.sha256
-          node --input-type=module -e 'import fs from "node:fs"; const c=JSON.parse(fs.readFileSync("CONTENTS.json")); if(c.label!=="VERIFIED" || !c.files.some(f=>f.path==="SOURCE-COMMIT.json") || !c.files.some(f=>f.path==="postgres/supabase-ca.pem")) throw Error("Incomplete package evidence"); console.log("Verified archive entries:",c.files.length);'
+          node --input-type=module -e 'import fs from "node:fs"; import crypto from "node:crypto"; import path from "node:path"; const c=JSON.parse(fs.readFileSync("CONTENTS.json")); const expected=crypto.createHash("sha256").update(fs.readFileSync(path.join(process.env.GITHUB_WORKSPACE,".github/workflows/integrated-release.yml"))).digest("hex"); if(c.label!=="VERIFIED" || !c.files.some(f=>f.path==="SOURCE-COMMIT.json") || !c.files.some(f=>f.path==="postgres/supabase-ca.pem") || !c.files.some(f=>f.path==="docs/ci/integrated-release.yml" && f.sha256===expected)) throw Error("Incomplete package evidence or mismatched CI workflow digest"); console.log("Verified archive entries:",c.files.length);'
       - name: Retain verified archive, checksum and file inventory (not private logs)
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
