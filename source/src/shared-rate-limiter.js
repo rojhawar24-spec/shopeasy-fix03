@@ -1,18 +1,34 @@
 import crypto from 'node:crypto';
 import {isIP} from 'node:net';
+import {ipKeyGenerator} from 'express-rate-limit';
+
+// Keep IPv4 addresses exact and group IPv6 clients by /56, matching the
+// express-rate-limit local default. Canonicalize mapped IPv4 first so both
+// representations of the same address share the same protection.
+export function normalizeRateLimitActor(value) {
+  if(typeof value!=='string'||value.length>128)return null;
+  const ip=value.trim();
+  const version=isIP(ip);
+  if(version===4)return ip;
+  if(version!==6||ip.includes('%'))return null;
+  try {
+    const canonical=new URL('http://['+ip+']/').hostname.slice(1,-1);
+    const mapped=canonical.match(/^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/);
+    if(mapped){
+      const high=parseInt(mapped[1],16),low=parseInt(mapped[2],16);
+      return [high>>>8,high&255,low>>>8,low&255].join('.');
+    }
+    return ipKeyGenerator(canonical,56);
+  } catch {return null;}
+}
 
 function actorIp(req) {
-  const cloudflareIp = req.get?.('cf-connecting-ip') || req.headers?.['cf-connecting-ip'];
-  const candidate = typeof cloudflareIp === 'string' && cloudflareIp.trim()
-    ? cloudflareIp.trim()
-    : String(req.ip || req.socket?.remoteAddress || '').trim();
-  // Avoid an attacker-provided list/header becoming a shared unbounded key.
-  if (!candidate || candidate.length > 128 || candidate.includes(',')) return '';
-  return candidate;
+  const candidate=req.get?.('cf-connecting-ip') ?? req.headers?.['cf-connecting-ip'] ?? req.ip ?? req.socket?.remoteAddress;
+  return normalizeRateLimitActor(candidate);
 }
 
 function serviceUnavailable(res) {
-  return res.status(503).type('text/plain').send('Request protection is temporarily unavailable. Please try again later. This production deployment must use Cloudflare Workers with the SHOP_RATE_LIMITER binding or a single persistent Node.js instance configured for single-process rate limiting.');
+  return res.status(503).type('text/plain').send('Request protection is temporarily unavailable. Please try again later.');
 }
 
 /**
@@ -32,8 +48,8 @@ export function createShopRateLimiter({ name, windowMs, max, message, fallback, 
   return function shopRateLimitMiddleware(req, res, next) {
     if (!isCloudflareWorker && process.env.RATE_LIMIT_BACKEND === 'postgres-shared') {
       return (async () => {
-        const ip = process.env.VERCEL === '1' ? req.get?.('x-vercel-forwarded-for') : req.ip;
-        if (typeof ip !== 'string' || !isIP(ip)) return unavailable(req,res,next);
+        const ip = normalizeRateLimitActor(process.env.VERCEL === '1' ? req.get?.('x-vercel-forwarded-for') : req.ip);
+        if (!ip) return unavailable(req,res,next);
         const actorKey=crypto.createHash('sha256').update(name+'\0'+(scope==='global'?'store-wide':ip)).digest('hex');
         const {isPostgresStaging,db}=await import('./database.js');
         if (!isPostgresStaging) return unavailable(req,res,next);
