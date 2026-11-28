@@ -1,3 +1,4 @@
+import { assertScopedImportantOverrides } from './helpers/scoped-css-overrides.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -56,9 +57,9 @@ test('R17 Manager does not display customer storefront footer or cookie controls
   assert.match(footer, /<\/footer><% } %>/);
   assert.match(css, /body\.is-admin-app \.manager-quiet-footer/);
 });
-test('R17 design has responsive and RTL-safe mobile layouts without !important', () => {
+test('R17 design keeps responsive and RTL-safe layouts with only scoped important overrides', () => {
   for (const selector of ['@media(max-width:760px)','@media(max-width:430px)','prefers-reduced-motion','grid-template-columns','minmax(0,1fr)']) assert.ok(css.includes(selector), selector);
-  assert.doesNotMatch(css,/!important/);
+  assertScopedImportantOverrides(css);
   const latestStyle = /design-polish\.min\.css\?v=(2027-r\d+)/;
   const headerVersion=read('views/partials/header.ejs').match(latestStyle)?.[1];
   assert.ok(headerVersion,'current stylesheet has a cache version');

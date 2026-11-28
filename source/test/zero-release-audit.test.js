@@ -61,13 +61,16 @@ test('zero audit: release version metadata is aligned and stale release refs are
     'README.md', 'AUDIT-REPORT.md', 'PRE-SALE-RISK-AUDIT-2026-10-18.md', 'QA-REPORT-2.8.95.md', 'RELEASE-MANIFEST-2.8.95.txt',
     'VERIFICATION-SUMMARY-2.8.95.txt', 'DATABASE-BACKUP-RESTORE.md', 'RELEASE-VERIFICATION.md', 'PREVIEW.html', 'LICENSE.txt', 'CHANGELOG.md',
     'API-REFERENCE.md', 'QUICK-START-AND-ENV.md', 'THIRD-PARTY-NOTICES.md', 'ASSET-PROVENANCE-REGISTER.md', 'RIGHTS-CLEARANCE-REGISTER.md', 'MANAGER-GUIDE.md', 'SECURITY.md', 'ShopEasy-PRE-SALE-AUDIT-AND-REMEDIATION-PLAN-2026-10-19.md',
-    'CLOUDFLARE-DEPLOYMENT.md', 'STAFF-ACCOUNTS.md', 'RIGHTS-CLEARANCE-REGISTER.md', 'THIRD-PARTY-NOTICES.md', 'ASSET-PROVENANCE-REGISTER.md', '.env.example', 'package-lock.json', 'vercel.json', 'scripts/reject-vercel-deploy.mjs',
+    'CLOUDFLARE-DEPLOYMENT.md', 'STAFF-ACCOUNTS.md', 'RIGHTS-CLEARANCE-REGISTER.md', 'THIRD-PARTY-NOTICES.md', 'ASSET-PROVENANCE-REGISTER.md', '.env.example', 'package-lock.json', 'vercel.json', 'scripts/reject-vercel-deploy.mjs', 'scripts/build-vercel-preview.mjs', 'scripts/verify-vercel-preview.mjs',
   ];
   for (const relative of expectedFiles) {
     assert.ok(fs.existsSync(path.join(root, relative)), `${relative} is missing`);
   }
 
-  assert.match(read('vercel.json'), /reject-vercel-deploy/, 'Vercel must fail at build time with an explicit supported-host explanation');
+  assert.equal(JSON.parse(read('vercel.json')).buildCommand,'node scripts/build-vercel-preview.mjs');
+  assert.match(read('scripts/build-vercel-preview.mjs'),/import '\.\/verify-vercel-preview\.mjs'/);
+  assert.match(read('scripts/verify-vercel-preview.mjs'),/requires its verified PostgreSQL configuration/);
+  assert.match(read('scripts/verify-vercel-preview.mjs'),/RATE_LIMIT_BACKEND !== 'postgres-shared'/);
   assert.equal(fs.existsSync(path.join(root, 'api')), false, 'unsupported Vercel API adapter directory must be removed');
 
   for (const obsolete of ['IRAQ-BEAUTY-STORE-SETUP.md', 'IRAQ-BEAUTY-QA-REPORT.md', 'FINAL-QA-REPORT-2.8.45.md', 'HARD-REPAIR-REPORT-2026-10-16.md', 'QA-REPORT-2.8.46.md']) {

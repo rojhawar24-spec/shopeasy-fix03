@@ -23,7 +23,7 @@ test('login render has safe defaults and Cloudflare database guard remains valid
 
 
 
-test('optional legacy Cloudflare + Turso compatibility remains explicit and Vercel fails explicitly', () => {
+test('legacy Cloudflare + Turso remains explicit and Vercel refuses unverified database configurations', () => {
   const db = read('src/database.js');
   assert.match(db, /const isCloudflareWorker = process\.env\.CLOUDFLARE_WORKER === '1'/);
   assert.match(db, /const isRemoteProduction = isCloudflareWorker/);
@@ -31,7 +31,14 @@ test('optional legacy Cloudflare + Turso compatibility remains explicit and Verc
   assert.match(db, /does not support Vercel\/AWS Lambda serverless deployment/);
   assert.match(db, /Set TURSO_DATABASE_URL and TURSO_AUTH_TOKEN/);
   const vercelConfig = JSON.parse(read('vercel.json'));
-  assert.match(vercelConfig.buildCommand, /scripts\/reject-vercel-deploy\.mjs/);
+  assert.equal(vercelConfig.buildCommand,'node scripts/build-vercel-preview.mjs');
+  assert.match(read('scripts/build-vercel-preview.mjs'),/import '\.\/verify-vercel-preview\.mjs'/);
+  for(const environment of ['preview','production']){
+    const rejected=spawnSync(process.execPath,['scripts/verify-vercel-preview.mjs'],{cwd:root,encoding:'utf8',env:{...process.env,VERCEL:'1',VERCEL_ENV:environment,SHOP_DB_BACKEND:'',RATE_LIMIT_BACKEND:'',SHOP_POSTGRES_URL:''}});
+    assert.equal(rejected.status,1);
+    assert.match(rejected.stderr,/requires its verified PostgreSQL configuration/);
+  }
+  assert.match(db,/unsupportedServerlessTarget && !isPostgresPreview/);
   const rejectedBuild = spawnSync(process.execPath, ['scripts/reject-vercel-deploy.mjs'], { cwd: root, encoding: 'utf8' });
   assert.equal(rejectedBuild.status, 1, 'the Vercel build guard must exit non-zero');
   assert.match(rejectedBuild.stderr, /does not support Vercel\/AWS Lambda serverless deployment/);

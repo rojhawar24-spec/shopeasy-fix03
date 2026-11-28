@@ -22,7 +22,9 @@ assert.ok(!source.includes('sendPasswordResetEmail'),'Only code-based recovery e
 assert.ok(!source.includes("app.get('/reset-password'") && !source.includes("app.post('/reset-password'"),'Legacy reset-link routes must be removed');
 assert.ok(source.includes('sendPasswordResetCodeEmail'),'Six-digit password-recovery code email must exist');
 assert.ok(source.includes('resetPasswordWithCode'),'Six-digit code verification and password change must be transactional');
-assert.ok(!source.includes('sendOrderConfirmationEmail'),'Order confirmation email must not be sent');
+// Order notifications are opt-in and test orders must never enter delivery.
+const notificationSource=fs.readFileSync(path.join(root,'src','server.js'),'utf8');
+assert.match(notificationSource,/if\(!order\|\|isTestOrder\(order\)\)return \{sent:false,skipped:true\}/,'Test orders must not send email');
 assert.ok(!source.includes('sendManagerNotificationEmail'),'Manager notification email must not be sent');
 const paymentProviderSource=fs.readFileSync(path.join(root,'src','services','payment-providers.js'),'utf8');
 const paymentServerSource=fs.readFileSync(path.join(root,'src','server.js'),'utf8');
@@ -45,7 +47,7 @@ assert.ok(source.includes('createShopRateLimiter'),'Application routes must use 
 assert.ok(source.includes('SHOP_RATE_LIMITER'),'Cloudflare production must use the Durable Object rate-limit binding');
 const databaseSource=fs.readFileSync(path.join(root,'src','database.js'),'utf8');
 assert.match(databaseSource,/const isCloudflareWorker = process\.env\.CLOUDFLARE_WORKER === '1'/,'Cloudflare database mode must be explicit');
-assert.match(databaseSource,/const isRemoteProduction = isCloudflareWorker/,'Cloudflare Worker is the sole supported serverless production target');
+assert.match(databaseSource,/const isRemoteProduction = isCloudflareWorker/,'Legacy Cloudflare remote mode must stay explicit');
 assert.match(databaseSource,/does not support Vercel\/AWS Lambda serverless deployment/,'Unsupported Vercel/serverless deployment must fail fast rather than serve 503 pages');
 assert.match(databaseSource,/isRemoteProduction && \(!process\.env\.TURSO_DATABASE_URL \|\| !process\.env\.TURSO_AUTH_TOKEN\)/,'Remote production must fail closed without Turso credentials');
 assert.ok(source.includes("ESCAPE '!'"),'Search inputs must escape SQL LIKE wildcards');
@@ -134,7 +136,7 @@ assert.ok(!Object.keys(packageLock.packages).some(relative=>/(?:^|\/)node_module
 assert.ok(serverSource.includes("process.env.RESET_CODE_SECRET||''"),'Password recovery must use a dedicated RESET_CODE_SECRET');
 assert.doesNotMatch(serverSource,/RESET_CODE_SECRET\|\|process\.env\.TURSO_AUTH_TOKEN\|\|process\.env\.RESEND_API_KEY/,'Password recovery must not reuse infrastructure credentials as its code secret');
 assert.match(envExample,/^RESET_CODE_SECRET=$/m,'Example must expose an empty dedicated reset-code secret variable');
-assert.match(envExample,/^DEFAULT_LOCALE=(en|ckb|ar|nl)$/m,'Example default locale must use one of the four supported locale codes.');
+assert.match(envExample,/^DEFAULT_LOCALE=(en|ckb|ar|nl|fr|kmr)$/m,'Example default locale must use one of the six supported locale codes.');
 assert.match(envExample,/^MANAGER_NAME=Store Manager$/m,'Example must include the initial Manager display name.');
 assert.match(envExample,/^MANAGER_EMAIL=$/m,'Example must not ship a known Manager email.');
 assert.match(envExample,/^MANAGER_PASSWORD=$/m,'Example must not ship a known Manager password.');

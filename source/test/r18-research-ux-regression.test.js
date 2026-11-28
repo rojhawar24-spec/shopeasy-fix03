@@ -19,11 +19,18 @@ test('R18 filter disclosure keeps server GET route and every real input',()=>{
   assert.match(src,/class="active-filter-bar"/);
 });
 
-test('R18 mobile filters progressively disclose without locking non-JS browsing',()=>{
- const js=read('public/js/app.js'),css=read('public/css/research-polish-2027.css');
+test('R18 filters progressively disclose without locking non-JS browsing; the drawer synchronizes ARIA and focus',()=>{
+ const js=read('public/js/app.js'),css=read('public/css/research-polish-2027.css'),shop=read('views/shop.ejs');
  assert.match(js,/body\.classList\.add\('shop-filters-js-ready'\)/);
- assert.match(js,/panel\.hidden = toggle\.getAttribute\('aria-expanded'\) !== 'true'/);
- assert.match(js,/if \(!mobile\.matches\)/);
+ assert.match(js,/panel\.hidden=!open/);
+ assert.match(js,/toggle\.setAttribute\('aria-expanded',String\(open\)\)/);
+ assert.match(js,/setOpen\(false,false\)/);
+ assert.match(js,/toggle\.addEventListener\('click',\(\)=>setOpen\(panel\.hidden\)\)/);
+ assert.match(js,/panel\.setAttribute\('aria-modal','true'\)/);
+ assert.match(js,/event\.key==='Escape'[\s\S]*?setOpen\(false\)/);
+ assert.match(js,/event\.key==='Tab'/);
+ assert.match(js,/if\(restore\)toggle\.focus\(\)/);
+ assert.match(shop,/<form id="shop-filter-form" class="shop-controls" method="get" action="\/shop" aria-labelledby="shop-filter-title">/);
  assert.match(css,/body\.is-storefront-app\.shop-filters-js-ready \.shop-filter-mobile-bar\s*\{\s*display:flex/);
  assert.match(css,/\.shop-controls\[hidden\][^}]*display:none/);
 });

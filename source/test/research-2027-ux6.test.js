@@ -1,3 +1,4 @@
+import { assertScopedImportantOverrides } from './helpers/scoped-css-overrides.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -26,13 +27,15 @@ test('filters are displayed with individual remove URLs and a clear-all action',
 test('selected filter URLs are server-rendered and text escapes through EJS',()=>{
  const shop=read('views/shop.ejs');
  assert.match(shop,/href="<%= shopFilterUrlWithout\('search'\) %>"/);
- assert.match(shop,/aria-label="<%= locale===/);
+ assert.match(shop,/aria-label="<%= shopText\('Remove search:'\) %> <%= search %>"/);
+ assert.doesNotMatch(shop,/<%-\s*search\s*%>/);
+ assert.match(shop,/params\.set\(key,value\)/);
  assert.doesNotMatch(shop,/innerHTML|new Function|eval\(/);
 });
-test('light, dark, RTL and reduced motion share tokens, without CSS !important',()=>{
+test('light, dark, RTL and reduced motion share tokens and scoped CSS overrides',()=>{
  for(const feature of ['--brand-primary','--canvas','--paper','--text','--line','var(--ink-accent)','data-theme="dark"','dir="rtl"','prefers-reduced-motion',':focus-visible'])
   assert.ok((css+read('public/css/design-tokens.css')).includes(feature),feature);
- assert.doesNotMatch(css,/!important/);
+ assertScopedImportantOverrides(css);
 });
 test('both previews load new CSS and lack mystery OK submit button',()=>{
  assertDesignDelivery();

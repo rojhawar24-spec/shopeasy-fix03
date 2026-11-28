@@ -46,9 +46,10 @@ test('disabling wishlist does not remove authenticated Account navigation or cor
   assert.match(header,/form class="search" action="\/shop"/);
 });
 
-test('CI runs npm ci, audit, syntax, build and full tests on pinned Node 24', () => {
-  const ci=read('.github/workflows/ci.yml');
-  for (const text of ["node-version: '24.22.2'",'npm ci --no-fund','npm audit --omit=dev --audit-level=high','npm run check','npm run audit:static','npm run build:cloudflare','npm test']) {
-    assert.ok(ci.includes(text),`missing CI step: ${text}`);
+test('CI runs pinned Node 24, clean install, source checks, full tests, dependency audits, CSS build and PostgreSQL backup/restore', () => {
+  const ci=read('../.github/workflows/integrated-release.yml');
+  for (const step of ["node-version: '24.22.2'",'npm ci --include=dev','npm audit --omit=dev --audit-level=high','npm audit --audit-level=high','npm run check','npm run audit:static','npm run build:design-css','npm test','pg_dump','pg_restore','postgres/backend.integration.test.mjs']) {
+    assert.ok(ci.includes(step),'missing CI step: '+step);
   }
+  assert.match(ci,/permissions:\s*\n\s+contents: read/);
 });
