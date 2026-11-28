@@ -1,6 +1,12 @@
 import { cleanText, currencyMinorUnitDigits, currencyMinorUnitFactor } from './security.js';
 import { DEFAULT_STORE_CURRENCY } from './store-config.js';
 
+const CATALOG_SORTS = new Set(['featured','newest','price_low','price_high','name']);
+// Only these exact, scalar sort tokens can select an SQL ordering expression.
+export function normalizeCatalogSort(value) {
+  return typeof value==='string' && CATALOG_SORTS.has(value) ? value : 'featured';
+}
+
 /**
  * Parse public storefront filters once so product queries, result counts and
  * pagination use exactly the same validated values. Invalid ranges fail closed:

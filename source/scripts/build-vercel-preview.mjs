@@ -40,3 +40,10 @@ for(const args of checks){
   if(result.error || result.status!==0) throw new Error('Preview build regression check failed: '+args[0]);
 }
 console.info('Preview performance and upload regression checks passed.');
+// The isolated launcher strips deployment credentials and allocates disposable
+// per-worker SQLite databases before running real HTTP and database tests.
+const securityIntegration=spawnSync(process.execPath,['scripts/run-tests.mjs',"test/catalog-sql-security.integration.test.js","test/credential-issuance-race.test.js","test/manager-dashboard.integration.test.js","test/order-access-http.integration.test.js","test/fix03-security-ops-http.test.js","test/fix03-security-ops-upload.test.js","test/upload-quota.integration.test.js","test/upload-multipart-limits.test.js","test/fix03-security-ops-images.test.js"],{
+  cwd,stdio:'inherit',shell:false,timeout:180000
+});
+if(securityIntegration.error||securityIntegration.status!==0)throw new Error('Preview security integration check failed');
+console.info('Isolated security integration checks passed.');

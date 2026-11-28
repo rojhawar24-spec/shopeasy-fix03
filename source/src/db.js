@@ -11,6 +11,7 @@ import { calculateBundleDiscount, normalizeBundleRules } from './bundle-promotio
 import { allocateCouponDiscountAcrossItems, maxRefundForRequestCents, availableRefundMaximumCents } from './order-return-rules.js';
 import { normalizeProductGallery } from './product-images.js';
 import { productArrivalKey, validStoredArrival, defaultArrivalStart } from './product-arrival-policy.js';
+import { normalizeCatalogSort } from './shop-filters.js';
 import { normalizeBankTransferConfig, buildBankTransferSnapshot, normalizeBankTransactionReference, parseBankTransferSnapshot } from './services/bank-transfer.js';
 import { canCancelOpenOrder, canRequestOrderCancellation } from './order-cancellation-rules.js';
 import { validCustomerApprovalPasswordHash } from './customer-approval-rules.js';
@@ -1639,7 +1640,7 @@ export async function listProducts({search='', searchAlternatives=[], category='
   if (inStockOnly) conditions.push(`(${productAvailabilitySql}) > 0`);
   const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
   const sortMap={featured:'p.featured DESC,p.created_at DESC',newest:'p.created_at DESC',price_low:'available_price ASC,p.created_at DESC',price_high:'available_price DESC,p.created_at DESC',name:'p.name COLLATE NOCASE ASC,p.created_at DESC'};
-  const order=sortMap[sort]||sortMap.featured;
+  const order=sortMap[normalizeCatalogSort(sort)];
   params.limit = Math.min(Math.max(Number(limit) || 48, 1), 500);
   params.offset = Math.max(Number(offset) || 0, 0);
   const products=await getRows(`SELECT p.*, c.name AS category_name, c.slug AS category_slug,

@@ -53,7 +53,7 @@ import { DEFAULT_STORE_CURRENCY, SUPPORTED_UI_LOCALES, UI_LOCALE_OPTIONS, getDef
 import { normalizeNewArrivalInput, productArrivalKey } from './product-arrival-policy.js';
 import { resolvePublicBaseUrl, warnIfProductionBaseUrlMisconfigured } from './startup-config.js';
 import { resolveSettingsCurrency, resolveDeliveryCountries, readSettingsStringField, CURRENCY_SENSITIVE_COUPON_WHERE } from './settings-inputs.js';
-import { readShopFilters } from './shop-filters.js';
+import { readShopFilters, normalizeCatalogSort } from './shop-filters.js';
 import { normalizeAppearance, appearanceCss, APPEARANCE_SWITCHES, validPrimary, safeHex, allowedFonts } from './store-appearance.js';
 import { emailAddress, validActionToken, subscribeNewsletter, confirmNewsletter, unsubscribeNewsletter, createStockAlert, confirmStockAlert, claimStockAlerts, finishStockAlert, userCanReview, submitVerifiedReview, visibleReviews, reviewSummary, pendingReviews, moderateReview, createNewsletterCampaign, listNewsletterCampaigns, newsletterSubscriberCount, newsletterSubscriberActive, claimNewsletterBatch, finishNewsletterDelivery } from './customer-engagement.js';
 import { parseShippingZoneRules, parseTaxRules, selectCommerceRule, calculateConfiguredTax, normalizeCommerceRuleText, normalizeCommerceDestinationValue, normalizeCommercePostalCode } from './commerce-rules.js';
@@ -1367,7 +1367,7 @@ app.get('/category/:slug',async(req,res)=>{
   const categorySlug=cleanText(req.params.slug,80);
   const categoryInfo=await getCategoryBySlug(categorySlug,{activeOnly:true});
   if(!categoryInfo) return res.status(404).render('error',{title:'Category not found',message:'This category is not available.'});
-  const search=cleanText(req.query.search,80),sort=cleanText(req.query.sort,30)||'featured',pageSize=24;
+  const search=cleanText(req.query.search,80),sort=normalizeCatalogSort(req.query.sort),pageSize=24;
   const filters=readShopFilters(req.query,res.locals.currency||DEFAULT_STORE_CURRENCY);
   const productQuery={search,category:categorySlug,sort,onlyActive:true,minPriceCents:filters.minPriceCents,maxPriceCents:filters.maxPriceCents,inStockOnly:filters.inStockOnly};
   const resultCount=await countProducts(productQuery);
@@ -1385,7 +1385,7 @@ app.get('/category/:slug',async(req,res)=>{
   render(res,'shop',{products,categories,search,category:categorySlug,sort,...filters,page,pageSize,hasNext,hasPrev:page>1,resultCount,aiSearchUsed:false,categoryInfo,childCategories,categoryPath,cartError:safeCartError(req.query.cartError),added:req.query.added==='1',securityNotice:req.query.notice==='security-refresh'});
 });
 app.get('/shop',optionalAiShopSearchLimiter,async(req,res)=>{
-  const search=cleanText(req.query.search,80),category=cleanText(req.query.category,80),sort=cleanText(req.query.sort,30),pageSize=24;
+  const search=cleanText(req.query.search,80),category=cleanText(req.query.category,80),sort=normalizeCatalogSort(req.query.sort),pageSize=24;
   const filters=readShopFilters(req.query,res.locals.currency||DEFAULT_STORE_CURRENCY);
   // AI only expands the submitted catalog query. Autocomplete remains fast SQL;
   // this full-page search sends only the search text to the configured AI provider.
