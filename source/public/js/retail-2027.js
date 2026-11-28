@@ -247,7 +247,22 @@
       }catch{return `${(value/10**digits).toFixed(digits)} ${code}`;}
     };
     const invalidateRequest=()=>{requestVersion++;controller?.abort();list.removeAttribute('aria-busy');};
-    const closeDrawer=()=>{invalidateRequest();drawer.close();};
+    const restoreOpenerFocus=()=>{
+      // A mobile navigation link becomes hidden when its drawer opens.
+      // Resolve the visible fallback at close time (including resize).
+      const link=opener;opener=null;
+      const target=link?.getClientRects().length ? link
+        : link?.closest('[data-nav]') ? q('[data-menu-toggle]') : null;
+      if(target?.isConnected && target.getClientRects().length)target.focus();
+    };
+    const closeDrawer=()=>{
+      if(!drawer.open)return;
+      invalidateRequest();
+      drawer.close();
+      // Native close events are queued. Restore focus before returning so
+      // keyboard users never briefly lose their place to a hidden nav link.
+      restoreOpenerFocus();
+    };
     document.addEventListener('click',async event=>{
       const link=event.target.closest('[data-cart-drawer-trigger]');
       if(!link || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button!==0)return;
@@ -279,15 +294,16 @@
     });
     close.addEventListener('click',closeDrawer);
     drawer.addEventListener('click',event=>{if(event.target===drawer)closeDrawer();});
-    drawer.addEventListener('cancel',invalidateRequest);
+    drawer.addEventListener('cancel',event=>{
+      event.preventDefault();
+      closeDrawer();
+    });
     drawer.addEventListener('close',()=>{
-      if(drawer.open)return;
+      // Handle a native/external close too, but never let a queued event from
+      // our own close steal focus from a newly opened drawer or another control.
+      if(drawer.open||!opener)return;
       invalidateRequest();
-      // Mobile navigation closes when its cart link opens the drawer. Return to
-      // the visible navigation control rather than a link now hidden inside it.
-      const target=opener?.getClientRects().length ? opener
-        : opener?.closest('[data-nav]') ? q('[data-menu-toggle]') : null;
-      if(target?.getClientRects().length)target.focus();
+      restoreOpenerFocus();
     });
   }
   // Privacy-preserving suggestion: browser language only; no IP lookup/geolocation.

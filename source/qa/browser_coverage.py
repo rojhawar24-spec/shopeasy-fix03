@@ -80,6 +80,12 @@ def missing_full_coverage(report):
                                 ("Filter drawer keyboard regression", nav_widths),
                                 ("Cookie dialog keyboard regression", edge_widths),
                                 ("Cart drawer keyboard regression", edge_widths if config["cart_drawer"] else set())):
-            actual = {item.get("width") for item in checks if item["check"] == label and item.get("locale") == locale}
+            actual = {item.get("width") for item in checks if item["check"] == label and item.get("locale") == locale
+                      and (label != "Cart drawer keyboard regression" or
+                           (item.get("focus_contained") is True
+                            and item.get("escape_returns_visible_control") is True
+                            and item.get("button_returns_visible_control") is True
+                            and item.get("queued_close_preserves_focus") is True
+                            and item.get("cycles") == 6))}
             missing.extend(f"{label} {locale} {width}" for width in sorted(expected - actual))
     return missing

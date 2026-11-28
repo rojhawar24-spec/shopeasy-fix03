@@ -684,25 +684,42 @@ class Audit:
         nav = page.locator("[data-nav]")
         menu = page.locator("[data-menu-toggle]")
         mobile = menu.is_visible()
-        if mobile:
-            menu.focus()
-            page.keyboard.press("Enter")
-            require(nav.is_visible(), "drawer-mobile-menu-open")
-        opener = nav.locator("[data-cart-drawer-trigger]").filter(visible=True).first
-        require(opener.count() == 1, "drawer-enabled-visible-opener")
-        opener.focus()
-        page.keyboard.press("Enter")
         drawer = page.locator("[data-cart-drawer]")
-        drawer.wait_for(state="visible")
-        require(drawer.evaluate("e=>e.open&&e.contains(document.activeElement)"), "drawer-open-focus-contained")
-        if mobile:
-            require(not nav.is_visible(), "drawer-mobile-nav-closed-behind-modal")
-        page.keyboard.press("Escape")
-        drawer.wait_for(state="hidden")
-        target = menu if mobile else opener
-        require(target.evaluate("e=>document.activeElement===e&&e.getClientRects().length>0"), "drawer-close-returns-visible-opener")
+        # Repeat both dismissal paths. The old close-event race could appear
+        # only under particular scheduling/load, despite identical markup.
+        for mode in ("escape", "button", "escape", "button", "escape", "button"):
+            self.checkpoint = "drawer-open-" + mode
+            if mobile:
+                menu.focus()
+                page.keyboard.press("Enter")
+                require(nav.is_visible(), "drawer-mobile-menu-open")
+            opener = nav.locator("[data-cart-drawer-trigger]").first
+            require(opener.count() == 1 and opener.is_visible(), "drawer-enabled-visible-opener")
+            opener.focus()
+            page.keyboard.press("Enter")
+            drawer.wait_for(state="visible")
+            require(drawer.evaluate("e=>e.open&&e.contains(document.activeElement)"), "drawer-open-focus-contained")
+            if mobile:
+                require(not nav.is_visible(), "drawer-mobile-nav-closed-behind-modal")
+            self.checkpoint = "drawer-dismiss-" + mode
+            if mode == "escape":
+                page.keyboard.press("Escape")
+            else:
+                close = drawer.locator("[data-cart-drawer-close]")
+                close.focus()
+                page.keyboard.press("Enter")
+            drawer.wait_for(state="hidden")
+            target = menu if mobile else opener
+            require(target.evaluate("e=>document.activeElement===e&&e.getClientRects().length>0"), "drawer-close-returns-visible-opener")
+            # A queued native close event must not later steal focus.
+            outside = page.locator("#sort-filter")
+            outside.focus()
+            require(outside.evaluate("e=>document.activeElement===e"), "drawer-outside-focus-set")
+            page.evaluate("()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))")
+            require(outside.evaluate("e=>document.activeElement===e"), "drawer-queued-close-does-not-steal-focus")
         self.record("Cart drawer keyboard regression", route="/shop", locale=locale, width=width,
-                    mobile_menu=mobile, focus_contained=True, escape_returns_visible_control=True)
+                    mobile_menu=mobile, focus_contained=True, escape_returns_visible_control=True,
+                    button_returns_visible_control=True, queued_close_preserves_focus=True, cycles=6)
 
     def public(self):
         routes = ["/", "/shop", "/category/qa-collection", "/product/qa-product-1", "/product/qa-product-11", "/cart", "/login", "/register", "/forgot-password", "/order-lookup", "/stories", "/contact", "/faq", "/privacy", "/terms", "/shipping-returns", "/imprint", "/cookies", "/withdrawal-form"]

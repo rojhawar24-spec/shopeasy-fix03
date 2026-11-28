@@ -34,7 +34,9 @@ def complete(simulated=False, drawer=False):
     for width in (390, 1440):
         add("Cookie dialog keyboard regression", locale=locale, width=width)
         if drawer:
-            add("Cart drawer keyboard regression", locale=locale, width=width)
+            add("Cart drawer keyboard regression", locale=locale, width=width, focus_contained=True,
+                escape_returns_visible_control=True, button_returns_visible_control=True,
+                queued_close_preserves_focus=True, cycles=6)
     return {"configuration": {"locales": [locale], "workflow_locale": locale, "widths": widths, "simulated_email": simulated, "cart_drawer": drawer}, "checks": checks}
 
 
@@ -68,6 +70,11 @@ class CoverageTests(unittest.TestCase):
         missing = missing_full_coverage(report)
         self.assertIn("axe filled cart", missing)
         self.assertIn("Observed workflow locale kmr filled-checkout", missing)
+
+    def test_incomplete_drawer_focus_evidence_not_counted(self):
+        report = complete(drawer=True)
+        next(item for item in report["checks"] if item["check"] == "Cart drawer keyboard regression" and item["width"] == 390)["cycles"] = 1
+        self.assertIn("Cart drawer keyboard regression kmr 390", missing_full_coverage(report))
 
     def test_axe_placeholder_not_counted(self):
         report = complete()
