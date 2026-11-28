@@ -820,7 +820,11 @@ function cartAddReturnPath(req,slug) {
     return `${u.pathname}${u.search}`;
   } catch { return fallback; }
 }
-function safeNavigationTarget(value, fallback='/account') { const target=cleanText(value,200); return isSafeLocalPath(target) ? target : fallback; }
+function safeNavigationTarget(value, fallback='/account') {
+  if(typeof value!=='string'||value.length>200)return fallback;
+  const target=parseLocalRedirect(value);
+  return target ? target.pathname+target.search+target.hash : fallback;
+}
 function guestOrderCookieName(orderId) { return `guest_order_${Number(orderId)}`; }
 function isTrustedMollieCheckoutUrl(value) {
   try {

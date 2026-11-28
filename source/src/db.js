@@ -942,7 +942,9 @@ export async function getSession(id) {
     row.checkout_idempotency_key=checkoutState?.checkout_idempotency_key||nextKey;
     row.checkout_guest_token=checkoutState?.checkout_guest_token||nextGuest;
   }
-  await run('UPDATE sessions SET last_activity_at=?,expires_at=? WHERE id=?',[now,nextExpiry,id]);
+  const refreshed=await run('UPDATE sessions SET last_activity_at=?,expires_at=? WHERE id=? AND expires_at>?',[now,nextExpiry,id,now]);
+  // Revocation or expiry between SELECT and UPDATE must not authenticate a stale session.
+  if(refreshed.changes!==1)return null;
   row.last_activity_at=now; row.expires_at=nextExpiry; row.absolute_expires_at=absolute;
   let cart = [];
   try {

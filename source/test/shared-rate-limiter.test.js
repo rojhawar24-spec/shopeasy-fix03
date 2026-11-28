@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { ShopEasyRateLimiter } from '../src/rate-limit-durable-object.js';
-import { createShopRateLimiter } from '../src/shared-rate-limiter.js';
+import { createShopRateLimiter, normalizeRateLimitActor } from '../src/shared-rate-limiter.js';
 
 class FakeStorage {
   constructor() { this.values = new Map(); this.alarmAt = null; this.queue = Promise.resolve(); }
@@ -291,4 +291,15 @@ test('optional AI limiter degrades to ordinary search when the shared limiter is
     if(originalEnv===undefined)delete globalThis.__SHOP_CF_ENV;
     else globalThis.__SHOP_CF_ENV=originalEnv;
   }
+});
+
+test('shared client identity canonicalizes IPv4 and groups IPv6 within a /56 subnet',()=>{
+  assert.equal(normalizeRateLimitActor('192.0.2.10'),'192.0.2.10');
+  assert.equal(normalizeRateLimitActor('::ffff:192.0.2.10'),'192.0.2.10');
+  assert.equal(normalizeRateLimitActor('0:0:0:0:0:ffff:c000:20a'),'192.0.2.10');
+  const a=normalizeRateLimitActor('2001:db8:abcd:1200::1');
+  assert.ok(a && a.endsWith('/56'));
+  assert.equal(a,normalizeRateLimitActor('2001:0DB8:ABCD:12ff:0:0:0:2'));
+  assert.notEqual(a,normalizeRateLimitActor('2001:db8:abcd:1300::1'));
+  for(const value of [undefined,null,[],{},'', 'not-an-ip','192.0.2.1, 192.0.2.2','fe80::1%eth0','x'.repeat(129)])assert.equal(normalizeRateLimitActor(value),null);
 });

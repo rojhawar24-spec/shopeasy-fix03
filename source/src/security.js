@@ -47,7 +47,7 @@ function loginCsrfRecoveryPath(req) {
 
 export function verifyCsrf(req, res, next) {
   if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return next();
-  const token = req.body?._csrf || req.get('x-csrf-token');
+  const token = req.body?._csrf ?? req.get('x-csrf-token');
   const expected = req.session?.csrf;
   const requestProductId = validId(req.body?.id) ? Number(req.body.id) : null;
   const productFormPath = req.path === '/admin/products/save'
@@ -324,26 +324,18 @@ export function dateTimeLocalToISOString(value, timeZone=DEFAULT_STORE_TIMEZONE)
   } catch { return null; }
 }
 
-function noProtocolRelative(value) {
-  return !value.startsWith('//') && !value.includes('\\') && !/[\r\n]/.test(value);
-}
-
 export const isSafeUrl = value => {
-  if (!value) return true;
-  const s = String(value).trim();
-  if (s.startsWith('/')) return noProtocolRelative(s);
+  if (value === undefined || value === null || value === '') return true;
+  if (typeof value !== 'string' || /[\u0000-\u001f\u007f\\]/.test(value)) return false;
+  const s = value.trim();
+  if (s.startsWith('/')) return isSafeLocalPath(s);
   try {
     const u = new URL(s);
     return u.protocol === 'https:' && Boolean(u.hostname) && !u.username && !u.password;
-  } catch {
-    return false;
-  }
+  } catch { return false; }
 };
 
-export const isSafeLocalPath = value => {
-  const s = String(value ?? '');
-  return Boolean(s) && s.startsWith('/') && noProtocolRelative(s);
-};
+export const isSafeLocalPath = value => Boolean(parseLocalRedirect(value));
 
 export function assertUploadSignature(buffer, mime) {
   if (!Buffer.isBuffer(buffer) || buffer.length < 12) return false;

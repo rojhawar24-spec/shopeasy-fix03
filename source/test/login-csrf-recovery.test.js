@@ -22,9 +22,9 @@ test('stale Login CSRF redirects to a fresh GET without replaying the password',
   const target=new URL(calls[0].url,'https://shop.invalid');
   assert.equal(target.pathname,'/login');
   assert.equal(target.searchParams.get('notice'),'security-refresh');
-  assert.equal(target.searchParams.get('next'),'/checkout?from=cart#payment');
-  assert.equal(target.searchParams.get('email'),'customer@example.test');
-  assert.deepEqual([...target.searchParams.keys()].sort(),['email','next','notice']);
+  assert.equal(target.searchParams.get('next'),'/checkout');
+  assert.equal(target.searchParams.has('email'),false);
+  assert.deepEqual([...target.searchParams.keys()].sort(),['next','notice']);
   assert.ok(!calls[0].url.includes('must-never-appear'));
   assert.equal(req.session.csrf,'current-session-csrf','keep the current session token for the fresh form');
 });
@@ -65,12 +65,13 @@ for (const next of ['https://outside.example','//outside.example','/\\outside.ex
   });
 }
 
-test('recovery bounds email, strips control characters and encodes untrusted text',()=>{
+test('recovery discards submitted email and private return query parameters',()=>{
   const email='\u0000"><img src=x onerror=alert(1)> '+ 'x'.repeat(200);
-  const {calls}=submit({body:{_csrf:'old-token',email,next:'/checkout'}});
+  const {calls}=submit({body:{_csrf:'old-token',email,next:'/checkout?token=private-code#private'}});
   const target=new URL(calls[0].url,'https://shop.invalid');
-  assert.equal(target.searchParams.get('email').length,120);
-  assert.ok(!target.searchParams.get('email').includes('\u0000'));
+  assert.equal(target.searchParams.has('email'),false);
+  assert.equal(target.searchParams.get('next'),'/checkout');
+  assert.ok(!calls[0].url.includes('private-code'));
   assert.ok(!calls[0].url.includes('<img'));
 });
 
@@ -88,4 +89,16 @@ test('other routes retain their existing CSRF rejection and recovery behaviour',
   const cart=submit({body:{_csrf:'old-token'},path:'/cart/update'}).calls;
   assert.deepEqual(cart,[{kind:'redirect',code:303,url:'/cart?notice=security-refresh'}]);
   assert.deepEqual(submit({method:'GET'}).calls,[{kind:'next'}]);
+});
+
+test('invalid, oversized or explicitly empty body tokens do not fall back to a header',()=>{
+  for(const token of ['',[],{},'x'.repeat(129)]){
+    const {calls}=submit({body:{_csrf:token},header:'current-session-csrf'});
+    assert.equal(calls[0].code,403);
+  }
+  assert.equal(submit({body:{_csrf:'old-token'},sessionToken:{value:'old-token'}}).calls[0].code,403);
+});
+test('malformed admin product ID never becomes a valid edit link',()=>{
+  const {calls}=submit({body:{_csrf:'stale',id:['1']},path:'/admin/products/save'});
+  assert.equal(calls[1].model.actionUrl,'/admin/products/new');
 });
