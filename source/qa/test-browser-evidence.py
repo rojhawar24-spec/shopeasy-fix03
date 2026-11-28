@@ -1,0 +1,67 @@
+import unittest
+from browser_coverage import BASE_CHECKS, COMMERCE_AXE, MANAGER_AXE, MANAGER_ROUTES, PUBLIC_AXE, PUBLIC_ROUTES, missing_full_coverage
+
+
+def complete(simulated=False, drawer=False):
+    widths = [390, 768, 1440]
+    locale = "kmr"
+    checks = []
+    def add(check, **details):
+        checks.append({"check": check, "status": "PASS", **details})
+    def axe(name):
+        add(name, axe={"version": "4.11.0", "violations": []})
+    for check in BASE_CHECKS:
+        add(check)
+    for check in COMMERCE_AXE:
+        axe(check)
+    for check in (("SIMULATED local verification", "SIMULATED local reset and new-password login")
+                  if simulated else ("Offline Manager ownership approval",)):
+        add(check)
+    for label, routes in (("Public route responsive smoke", PUBLIC_ROUTES), ("Manager route responsive smoke", MANAGER_ROUTES)):
+        for route in routes:
+            add(label, locale=locale, route=route, widths=widths, http_status=200, javascript_errors=0)
+    for kind, routes in (("public", PUBLIC_AXE), ("Manager", MANAGER_AXE)):
+        for route in routes:
+            axe(f"axe {kind} {locale} {route}")
+    for label in ("No-JavaScript localized Login", "Seller name in quick preview"):
+        add(label, locale=locale)
+    for width in widths:
+        add("Navigation keyboard regression", locale=locale, width=width)
+    for width in (390, 1440):
+        add("Cookie dialog keyboard regression", locale=locale, width=width)
+        if drawer:
+            add("Cart drawer keyboard regression", locale=locale, width=width)
+    return {"configuration": {"locales": [locale], "widths": widths, "simulated_email": simulated, "cart_drawer": drawer}, "checks": checks}
+
+
+class CoverageTests(unittest.TestCase):
+    def test_complete_modes(self):
+        for simulated in (False, True):
+            for drawer in (False, True):
+                self.assertEqual(missing_full_coverage(complete(simulated, drawer)), [])
+
+    def test_every_missing_record_blocks_success(self):
+        report = complete(True, True)
+        for index in range(len(report["checks"])):
+            altered = dict(report, checks=report["checks"][:index] + report["checks"][index + 1:])
+            self.assertTrue(missing_full_coverage(altered), report["checks"][index])
+
+    def test_failed_or_wrong_width_not_counted(self):
+        report = complete()
+        for item in report["checks"]:
+            if item["check"] == "Manager route responsive smoke":
+                item["widths"] = [390]
+            if item["check"] == "No-JavaScript localized Login":
+                item["status"] = "FAIL"
+        missing = missing_full_coverage(report)
+        self.assertIn("Manager route responsive smoke kmr /admin", missing)
+        self.assertIn("No-JavaScript localized Login kmr", missing)
+
+    def test_axe_placeholder_not_counted(self):
+        report = complete()
+        next(item for item in report["checks"] if item["check"] == "axe public kmr /shop").pop("axe")
+        self.assertIn("axe public kmr /shop", missing_full_coverage(report))
+
+
+if __name__ == "__main__":
+    unittest.main()

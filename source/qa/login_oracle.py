@@ -6,6 +6,7 @@ LOGIN_HEADINGS = {
     "nl": "Welkom terug",
     "ar": "مرحبًا بعودتك",
     "ckb": "بەخێربێیتەوە",
+    "kmr": "ب خێر هاتیەڤە",
 }
 
 

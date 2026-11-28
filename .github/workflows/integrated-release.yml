@@ -75,6 +75,70 @@ jobs:
       - name: Measure real cold desktop and throttled mobile rendering
         run: |
           "$RUNNER_TEMP/shopeasy-browser-venv/bin/python" qa/performance-browser.py
+  browser-end-to-end:
+    name: Browser E2E (${{ matrix.locale }} / ${{ matrix.mode }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {locale: en, mode: offline}
+          - {locale: ckb, mode: offline}
+          - {locale: ar, mode: offline}
+          - {locale: nl, mode: offline}
+          - {locale: fr, mode: offline}
+          - {locale: kmr, mode: offline}
+          - {locale: en, mode: simulated-email-drawer}
+          - {locale: kmr, mode: simulated-email-drawer}
+    defaults:
+      run:
+        working-directory: source
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.22.2'
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.13'
+      - run: npm ci --include=dev
+      - name: Test full-system evidence oracle, including deliberately missing checks
+        run: python qa/test-browser-evidence.py
+      - name: Install pinned browser and axe outside the application
+        run: |
+          python -m venv "$RUNNER_TEMP/shopeasy-e2e-venv"
+          "$RUNNER_TEMP/shopeasy-e2e-venv/bin/python" -m pip install -r requirements-qa.txt
+          "$RUNNER_TEMP/shopeasy-e2e-venv/bin/python" -m playwright install --with-deps chromium
+          npm install --prefix "$RUNNER_TEMP/shopeasy-e2e-tools" --no-save --ignore-scripts axe-core@4.11.0
+      - name: Real isolated end-to-end browser workflow (no live providers)
+        env:
+          QA_LOCALE: ${{ matrix.locale }}
+          QA_MODE: ${{ matrix.mode }}
+        run: |
+          set -euo pipefail
+          args=()
+          case "$QA_MODE" in
+            offline) ;;
+            simulated-email-drawer) args+=(--simulated-email --cart-drawer) ;;
+            *) echo "Unexpected QA mode" >&2; exit 1 ;;
+          esac
+          "$RUNNER_TEMP/shopeasy-e2e-venv/bin/python" qa/run-browser-qa.py \
+            --suite all --locales "$QA_LOCALE" --widths 390,768,1440 \
+            --axe-path "$RUNNER_TEMP/shopeasy-e2e-tools/node_modules/axe-core/axe.min.js" \
+            --output "$RUNNER_TEMP/shopeasy-e2e-report" "${args[@]}"
+      - name: Retain redacted result and exact runtime fingerprint even on failures
+        if: ${{ always() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: browser-e2e-${{ matrix.locale }}-${{ matrix.mode }}
+          path: |
+            ${{ runner.temp }}/shopeasy-e2e-report/browser-results.json
+            ${{ runner.temp }}/shopeasy-e2e-report/application-runtime-manifest.json
+          if-no-files-found: error
+          retention-days: 7
   postgres:
     runs-on: ubuntu-latest
     timeout-minutes: 20

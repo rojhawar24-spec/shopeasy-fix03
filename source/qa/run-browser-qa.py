@@ -195,6 +195,7 @@ class Audit:
         self.secret_values = set()
         self.results = {"started_utc": dt.datetime.now(dt.timezone.utc).isoformat(), "status": "RUNNING", "runtime": {"python": sys.version.split()[0], "platform": sys.platform}, "configuration": {"suite": args.suite, "locales": args.locales, "widths": args.widths, "screenshots": args.screenshots, "email": "SIMULATED local intercepted provider; no actual delivery" if args.simulated_email else "DISABLED; delivery NOT TESTED"}, "checks": [], "limitations": ["Actual Windows PowerShell 5.1 execution NOT TESTED in Linux audit", "Source ownership UNKNOWN", "No live inbox delivery, provider payment/settlement/refunds, Peppol delivery, full manual WCAG review or screen-reader/device matrix tested", "Axe incomplete items require manual disposition; automated checks are not WCAG certification"]}
         self.results["configuration"]["cart_drawer"] = bool(getattr(args, "cart_drawer", False))
+        self.results["configuration"]["simulated_email"] = bool(args.simulated_email)
 
     def redact(self, value):
         if isinstance(value, str):
@@ -637,7 +638,7 @@ class Audit:
                     require(response.status == 200, "public-route-http-200")
                     require(page.locator("h1").count() == 1, "public-route-one-heading")
                     require((page.locator("html").get_attribute("lang") or "").split("-")[0] == locale, "public-route-locale")
-                    require(page.locator("html").get_attribute("dir") == ("rtl" if locale in ("ckb", "ar") else "ltr"), "public-route-direction")
+                    require(page.locator("html").get_attribute("dir") == ("rtl" if locale in ("ckb", "ar", "kmr") else "ltr"), "public-route-direction")
                     self.responsive(page)
                     require(not errors, "public-route-no-javascript-errors")
                     self.record("Public route responsive smoke", route=route, locale=locale, widths=self.args.widths, http_status=200, javascript_errors=0)
@@ -656,7 +657,7 @@ class Audit:
                             finally:
                                 page.locator("[data-quick-close]").first.click()
                         self.run(f"Seller quick preview {locale}", seller_preview)
-                    if route == "/shop" and locale in ("en", "ckb"):
+                    if route == "/shop":
                         navigation_widths = sorted({min(self.args.widths), max(self.args.widths), min(self.args.widths, key=lambda width: abs(width - 768))})
                         for width in navigation_widths:
                             self.run(f"Navigation keyboard {locale} {width}", lambda width=width: self.navigation_keyboard(page, locale, width))
@@ -687,17 +688,25 @@ class Audit:
         routes = ["/admin", "/admin/products", "/admin/products/new", f'/admin/products/{self.fixture.metadata["products"][0]}/edit', "/admin/categories", "/admin/stories", "/admin/stories/new", "/admin/orders", "/admin/returns", "/admin/coupons", "/admin/bundles", "/admin/gift-cards", "/admin/customers", "/admin/reviews", "/admin/newsletter", "/admin/e-invoicing", "/admin/audit", "/admin/gdpr", "/admin/license", "/admin/staff", "/admin/appearance", "/admin/branding", "/admin/settings"]
         if hasattr(self, "order_id"):
             routes.append("/admin/orders/" + self.order_id)
-        for route in routes:
-            def check(route=route):
-                self.manager_errors.clear()
-                require(self.goto(page, route).status == 200, "manager-route-http-200")
-                require(page.locator("h1").count() == 1, "manager-route-one-heading")
-                self.responsive(page)
-                require(not self.manager_errors, "manager-route-no-javascript-errors")
-                self.record("Manager route responsive smoke", route=route if not route.startswith("/admin/orders/") else "/admin/orders/:synthetic-id", widths=self.args.widths, http_status=200, javascript_errors=0)
-                if route in ("/admin/products", "/admin/gift-cards", "/admin/settings") or route.startswith("/admin/orders/"):
-                    self.axe(page, "axe Manager " + ("/admin/orders/:synthetic-id" if route.startswith("/admin/orders/") else route))
-            self.run("Manager smoke " + route, check)
+        for locale in self.args.locales:
+            self.manager.add_cookies([{"name": "shop_lang", "value": locale, "url": self.fixture.base}])
+            for route in routes:
+                def check(route=route):
+                    self.manager_errors.clear()
+                    require(self.goto(page, route).status == 200, "manager-route-http-200")
+                    require(page.locator("h1").count() == 1, "manager-route-one-heading")
+                    require((page.locator("html").get_attribute("lang") or "").split("-")[0] == locale, "manager-route-locale")
+                    require(page.locator("html").get_attribute("dir") == ("rtl" if locale in ("ckb", "ar", "kmr") else "ltr"), "manager-route-direction")
+                    self.responsive(page)
+                    require(not self.manager_errors, "manager-route-no-javascript-errors")
+                    report_route = re.sub(r"^/admin/products/\d+/edit$", "/admin/products/:synthetic-id/edit", route)
+                    if route.startswith("/admin/orders/"):
+                        report_route = "/admin/orders/:synthetic-id"
+                    self.record("Manager route responsive smoke", route=report_route, locale=locale, widths=self.args.widths, http_status=200, javascript_errors=0)
+                    if route in ("/admin/products", "/admin/gift-cards", "/admin/settings") or route.startswith("/admin/orders/"):
+                        page.set_viewport_size({"width": min(self.args.widths), "height": 900})
+                        self.axe(page, f"axe Manager {locale} {report_route}")
+                self.run(f"Manager smoke {locale} {route}", check)
 
     def security(self):
         context = self.context(bypass_csp=False)
@@ -826,8 +835,11 @@ class Audit:
                             self.run("Variant COD commerce workflow", self.commerce)
                         else:
                             self.results["checks"].append({"check": "Variant COD commerce workflow", "status": "NOT RUN", "reason": "Customer prerequisite failed"})
-                    if manager_ok and suite in ("all", "manager"):
-                        self.manager_smoke()
+                    if suite in ("all", "manager"):
+                        if manager_ok:
+                            self.manager_smoke()
+                        else:
+                            self.results["checks"].append({"check": "Manager route matrix", "status": "NOT RUN", "reason": "Manager authentication prerequisite failed"})
                     if suite in ("all", "public"):
                         self.public()
                     if suite in ("all", "security"):
@@ -844,7 +856,7 @@ def arguments():
     parser.add_argument("--axe-path", type=Path, help="axe-core 4.11.0 axe.min.js; required for public/manager/all")
     parser.add_argument("--output", type=Path, default=Path("qa-output") / dt.datetime.now(dt.timezone.utc).strftime("%Y%m%dT%H%M%SZ"), help="New public output directory (must not already exist)")
     parser.add_argument("--suite", choices=("all", "auth", "commerce", "public", "manager", "security"), default="all")
-    parser.add_argument("--locales", default="en,ckb,fr")
+    parser.add_argument("--locales", default="en,ckb,ar,nl,fr,kmr")
     parser.add_argument("--widths", default="390,768,1440")
     parser.add_argument("--screenshots", action="store_true")
     parser.add_argument("--simulated-email", action="store_true", help="SIMULATED local intercepted provider; no actual delivery")
@@ -853,11 +865,11 @@ def arguments():
     if sys.version_info[:2] != (3, 13):
         parser.error("Python 3.13 is required")
     args.locales = args.locales.split(",")
-    if not args.locales or any(locale not in LOGIN_HEADINGS for locale in args.locales):
+    if not args.locales or len(set(args.locales)) != len(args.locales) or any(locale not in LOGIN_HEADINGS for locale in args.locales):
         parser.error("--locales must contain supported comma-separated locale codes")
     try:
         args.widths = [int(width) for width in args.widths.split(",")]
-        if not args.widths or any(width < 320 or width > 3840 for width in args.widths):
+        if not args.widths or len(set(args.widths)) != len(args.widths) or any(width < 320 or width > 3840 for width in args.widths):
             raise ValueError()
     except ValueError:
         parser.error("--widths must contain comma-separated integers from 320 to 3840")
@@ -883,6 +895,13 @@ def arguments():
 def main():
     audit = Audit(arguments())
     completed = audit.run("QA execution", audit.execute)
+    if audit.args.suite == "all":
+        from browser_coverage import missing_full_coverage
+        missing = missing_full_coverage(audit.results)
+        if missing:
+            audit.results["checks"].append({"check": "Full-system evidence coverage", "status": "FAIL", "missing": missing})
+        else:
+            audit.record("Full-system evidence coverage", complete_for_requested_matrix=True)
     checks = audit.results["checks"]
     violations = sum(len(check.get("axe", {}).get("violations", [])) for check in checks)
     incomplete = sum(len(check.get("axe", {}).get("incomplete", [])) for check in checks)
