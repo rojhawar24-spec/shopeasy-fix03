@@ -754,10 +754,19 @@ class Audit:
                         quantity = page.locator("#product-quantity")
                         minus = page.locator('[data-product-qty-step="-1"]')
                         plus = page.locator('[data-product-qty-step="1"]')
+                        quantity_labels = {
+                            "nl": ("Aantal verminderen (−)", "Aantal verhogen (+)"),
+                            "fr": ("Diminuer la quantité (−)", "Augmenter la quantité (+)"),
+                            "ar": ("تقليل الكمية (−)", "زيادة الكمية (+)"),
+                            "ckb": ("ژمارە کەم بکەرەوە (−)", "ژمارە زیاد بکە (+)"),
+                            "kmr": ("ژمارێ کێم بکە (−)", "ژمارێ زێدە بکە (+)"),
+                            "en": ("Decrease quantity (−)", "Increase quantity (+)"),
+                        }[locale]
                         names = []
-                        for control, symbol in ((minus, "−"), (plus, "+")):
+                        for control, symbol, expected_label in ((minus, "−", quantity_labels[0]), (plus, "+", quantity_labels[1])):
                             control.wait_for(state="visible")
                             label = control.get_attribute("aria-label") or ""
+                            require(label == expected_label, "quantity-label-in-selected-language")
                             require(symbol in label and bool(label.replace(symbol, "").replace("(", "").replace(")", "").strip()), "quantity-symbol-and-description")
                             require(page.get_by_role("button", name=label, exact=True).count() == 1, "quantity-control-accessible-name")
                             names.append(label)
@@ -767,7 +776,7 @@ class Audit:
                         require(quantity.input_value() == "2" and minus.is_enabled(), "quantity-enter-increments")
                         minus.press("Space")
                         require(quantity.input_value() == "1" and minus.is_disabled(), "quantity-space-decrements")
-                        self.record("Quantity accessible controls", locale=locale, distinct_symbol_labels=True, keyboard_operates=True, minimum_enforced=True)
+                        self.record("Quantity accessible controls", locale=locale, localized_labels=True, distinct_symbol_labels=True, keyboard_operates=True, minimum_enforced=True)
                     if route in axe_routes:
                         page.set_viewport_size({"width": min(self.args.widths), "height": 900})
                         self.axe(page, f"axe public {locale} {route}")

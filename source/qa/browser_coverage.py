@@ -73,9 +73,13 @@ def missing_full_coverage(report):
                 if not has_axe(checks, name, locale):
                     missing.append(name)
         for label in ("No-JavaScript localized Login", "Seller name in quick preview",
-                      "Collection accessible group", "Quantity accessible controls"):
+                      "Collection accessible group"):
             if not any(item["check"] == label and item.get("locale") == locale for item in checks):
                 missing.append(f"{label} {locale}")
+        if not any(item["check"] == "Quantity accessible controls" and item.get("locale") == locale
+                   and all(item.get(flag) is True for flag in ("localized_labels", "distinct_symbol_labels", "keyboard_operates", "minimum_enforced"))
+                   for item in checks):
+            missing.append(f"Quantity accessible controls {locale}")
         for label, expected in (("Navigation keyboard regression", nav_widths),
                                 ("Filter drawer keyboard regression", nav_widths),
                                 ("Cookie dialog keyboard regression", edge_widths),

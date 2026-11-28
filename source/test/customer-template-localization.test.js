@@ -95,3 +95,17 @@ test('return-history names retain their seller identity instead of becoming inte
   assert.match(html,/<td data-no-translate>Featured<small/);
   assert.ok(!html.includes('À la une'));
 });
+
+test('quantity control accessible names resolve on the server for every enabled language',()=>{
+  const expected={
+    nl:['Aantal verminderen','Aantal verhogen'],
+    fr:['Diminuer la quantité','Augmenter la quantité'],
+    ar:['تقليل الكمية','زيادة الكمية'],
+    ckb:['ژمارە کەم بکەرەوە','ژمارە زیاد بکە'],
+    kmr:['ژمارێ کێم بکە','ژمارێ زێدە بکە'],
+    en:['Decrease quantity','Increase quantity'],
+  };
+  for(const [locale,labels] of Object.entries(expected)) {
+    assert.deepEqual(['Decrease quantity','Increase quantity'].map(key=>customerText(locale,key)),labels,locale);
+  }
+});

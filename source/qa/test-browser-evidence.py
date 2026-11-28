@@ -26,8 +26,10 @@ def complete(simulated=False, drawer=False):
         for route in routes:
             axe(f"axe {kind} {locale} {route}")
     for label in ("No-JavaScript localized Login", "Seller name in quick preview",
-                  "Collection accessible group", "Quantity accessible controls"):
+                  "Collection accessible group"):
         add(label, locale=locale)
+    add("Quantity accessible controls", locale=locale, localized_labels=True,
+        distinct_symbol_labels=True, keyboard_operates=True, minimum_enforced=True)
     for width in widths:
         add("Navigation keyboard regression", locale=locale, width=width)
         add("Filter drawer keyboard regression", locale=locale, width=width)
@@ -75,6 +77,12 @@ class CoverageTests(unittest.TestCase):
         report = complete(drawer=True)
         next(item for item in report["checks"] if item["check"] == "Cart drawer keyboard regression" and item["width"] == 390)["cycles"] = 1
         self.assertIn("Cart drawer keyboard regression kmr 390", missing_full_coverage(report))
+
+    def test_incomplete_quantity_accessibility_evidence_not_counted(self):
+        for flag in ("localized_labels", "distinct_symbol_labels", "keyboard_operates", "minimum_enforced"):
+            report = complete()
+            next(item for item in report["checks"] if item["check"] == "Quantity accessible controls").pop(flag)
+            self.assertIn("Quantity accessible controls kmr", missing_full_coverage(report))
 
     def test_axe_placeholder_not_counted(self):
         report = complete()
