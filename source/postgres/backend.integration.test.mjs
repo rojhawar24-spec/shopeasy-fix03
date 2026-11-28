@@ -1,6 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {db as connection, run} from '../src/database.js';
+import {verifyCheckoutSessionContract} from '../test/helpers/checkout-session-contract.mjs';
 const core = await import('../src/db.js');
 test('real PostgreSQL: settings, account, session, category, catalog', async () => {
   assert.equal(await core.getSetting('currency'), 'EUR');
@@ -92,4 +93,5 @@ test('real PostgreSQL: atomic COD checkout, duplicate token, last-unit contentio
   await assert.rejects(()=>core.createOrderAtomic({...data,clientToken:'checkout-ci-token-cccccccccccc',paymentProvider:'unknown'}),/INVALID_PAYMENT_PROVIDER/);
   await assert.rejects(()=>core.createOrderAtomic({...data,clientToken:['checkout-ci-token-dddddddddddd']}),/INVALID_IDEMPOTENCY/);
 });
+test('real PostgreSQL: stale cart and price quote cannot create an order',()=>verifyCheckoutSessionContract(core,run));
 test.after(async()=>{await connection.close();});

@@ -477,7 +477,7 @@ test('homepage shows a catalog fallback when nothing is featured and keeps newer
 
 test('stock edits and checkout reservation have atomic SQL guards against races', () => {
   const db = read('src/db.js');
-  assert.match(db, /WHERE id=\? AND reserved_stock<=\?`/);
+  assert.match(db, /WHERE id=\? AND reserved_stock<=\?\s+AND \(\?=1 OR \(reserved_stock=0 AND NOT EXISTS\(SELECT 1 FROM product_variants pv WHERE pv\.product_id=products\.id AND pv\.reserved_stock>0\)\)\)/);
   assert.match(db, /WHERE id=\? AND active=1 AND stock-reserved_stock>=\?/);
   assert.match(db, /throw new Error\('RESERVED_STOCK'\)/);
 });

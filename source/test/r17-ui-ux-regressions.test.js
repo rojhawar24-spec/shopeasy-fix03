@@ -38,7 +38,7 @@ test('R17 cart retains price, quantity, coupon, removal and checkout actions', (
   for (const action of ['/cart/update','/cart/remove','/cart/coupon']) assert.ok(cart.includes(`action="${action}"`), action);
   assert.match(cart, /class="cart-line-total"/);
   assert.match(cart, /class="summary-row total"/);
-  assert.match(cart, /class="btn btn-dark btn-wide checkout-btn" href="\/checkout"/);
+  assert.match(cart, /class="btn btn-dark btn-wide checkout-btn cart-primary-action" href="\/checkout" data-cart-studio-checkout/);
   assert.match(css, /body\.is-storefront-app \.cart-list-v5 \.cart-item \{display:grid/);
 });
 test('R17 consent remains off by default and can be reset from preferences', () => {

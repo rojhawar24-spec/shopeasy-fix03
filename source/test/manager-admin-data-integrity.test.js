@@ -9,7 +9,7 @@ const read = (file) => fs.readFileSync(new URL(`../${file}`, import.meta.url), '
 test('manager create/edit forms fail closed for malformed IDs instead of turning edits into creates', () => {
   for (const fileAndSignature of [
     ['src/server.js', "const id=optionalFormId(req.body.id),name=cleanText(req.body.name,80);"],
-    ['src/server.js', "const id=optionalFormId(req.body.id);\n    const existingProduct=id?await getProductById(id):null;"],
+    ['src/server.js', "const id=optionalFormId(req.body.id);\n    const newArrivalValue=normalizeNewArrivalInput(req.body.newArrivalMode,req.body.newArrivalDays);\n    const existingProduct=id?await getProductById(id):null;"],
     ['src/server.js', "const id=optionalFormId(req.body.id);\n    previousImage=id?(await getStory(id))?.image_url||null:null;"],
     ['src/server.js', "const id=optionalFormId(req.body.id),code=cleanText(req.body.code,40).toUpperCase()"],
     ['src/server.js', "const parentId=optionalFormId(req.body.parentId);"],

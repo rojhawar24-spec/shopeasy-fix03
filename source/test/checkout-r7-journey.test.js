@@ -56,5 +56,8 @@ test('light, dark, RTL and reduced-motion purchase styling share the existing de
  assert.match(css,/html\[data-theme=dark\]/);
  assert.match(css,/@media\(max-width:600px\)/);
  assert.match(css,/@media\(prefers-reduced-motion:reduce\)/);
- assert.doesNotMatch(css,/!important/);
+ // The old whole-file ban predated later accessibility overrides.
+ assert.match(css,/@media\(prefers-reduced-motion:reduce\)\{body\.is-storefront-app \.checkout-studio \*,body\.is-storefront-app \.checkout-hero \*\{animation:none!important;transition:none!important\}\}/);
+ assert.match(css,/body\[data-motion=off\]\.is-storefront-app \.checkout-studio \*,body\[data-motion=off\]\.is-storefront-app \.checkout-hero \*\{animation:none!important;transition:none!important\}/);
+ assert.match(css,/\.checkout-studio \[hidden\]\{display:none!important\}/);
 });

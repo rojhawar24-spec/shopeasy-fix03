@@ -1036,12 +1036,14 @@ export async function saveSessionCoupon(id, couponCode, {expectedRevision, expec
   return (await run(`UPDATE sessions SET coupon_code=?,cart_revision=cart_revision+1,checkout_quote_json='',checkout_idempotency_key=?,checkout_guest_token=?,last_activity_at=?,expires_at=MIN(absolute_expires_at,?) WHERE ${clauses.join(' AND ')}`,args)).changes===1;
 }
 export async function saveSessionCheckoutQuote(id, quote) {
-  let serialized = '';
-  if (quote && typeof quote === 'object' && !Array.isArray(quote)) {
-    serialized = JSON.stringify(quote);
-    if (serialized.length > 12000) throw new Error('CHECKOUT_QUOTE_TOO_LARGE');
-  }
-  await run('UPDATE sessions SET checkout_quote_json=?,last_activity_at=?,expires_at=MIN(absolute_expires_at,?) WHERE id=?',[serialized,Date.now(),Date.now()+2*60*60*1000,id]);
+  if(typeof id!=='string'||!id||!quote||typeof quote!=='object'||Array.isArray(quote)||
+    !Number.isSafeInteger(quote.cartRevision)||quote.cartRevision<0) return false;
+  const serialized=JSON.stringify(quote);
+  if(serialized.length>12000)throw new Error('CHECKOUT_QUOTE_TOO_LARGE');
+  const now=Date.now();
+  // Slow pricing requests must not overwrite a newer cart's quote or revive
+  // a revoked or expired session. Cart changes rotate the checkout key.
+  return (await run('UPDATE sessions SET checkout_quote_json=?,last_activity_at=?,expires_at=MIN(absolute_expires_at,?) WHERE id=? AND cart_revision=? AND expires_at>? AND absolute_expires_at>?',[serialized,now,now+2*60*60*1000,id,quote.cartRevision,now,now])).changes===1;
 }
 
 // Clear a cart only after a successful order and only if the persisted cart/coupon
@@ -2522,7 +2524,7 @@ export function effectivePrice(product, now = new Date()) {
   return applyPercentDiscountCents(base, getProductDiscountPercent(product));
 }
 
-export async function createOrderAtomic({userId, email, guestAccessTokenHash=null, customerPhone='', items, shipping, shippingCents=0, taxCents=0, taxRateBps=null, taxIncluded=false, taxRuleSnapshot='', shippingRuleSnapshot='', pricingConfiguration=null, expectedPricing=null, customerNote='', currency='EUR', coupon=null, paymentProvider='cash_on_delivery', paymentCredentialFingerprint='', bankTransferDetails=null, clientToken, termsAcceptedAt, termsLocale='en', termsPolicyHash='', giftCardCode=''}) {
+export async function createOrderAtomic({userId, email, guestAccessTokenHash=null, customerPhone='', items, shipping, shippingCents=0, taxCents=0, taxRateBps=null, taxIncluded=false, taxRuleSnapshot='', shippingRuleSnapshot='', pricingConfiguration=null, expectedPricing=null, customerNote='', currency='EUR', coupon=null, paymentProvider='cash_on_delivery', paymentCredentialFingerprint='', bankTransferDetails=null, clientToken, termsAcceptedAt, termsLocale='en', termsPolicyHash='', giftCardCode='', expectedCheckoutSession=null}) {
   if (!Array.isArray(items) || items.length === 0) throw new Error('EMPTY_CART');
   if (typeof clientToken !== 'string' || !/^[A-Za-z0-9_-]{24,100}$/.test(clientToken)) throw new Error('INVALID_IDEMPOTENCY');
   if (!['cash_on_delivery','mollie','bank_transfer','gift_card'].includes(paymentProvider)) throw new Error('INVALID_PAYMENT_PROVIDER');
@@ -2552,6 +2554,15 @@ export async function createOrderAtomic({userId, email, guestAccessTokenHash=nul
   const tx = await db.transaction('write');
   try {
     if (await getRow('SELECT id FROM orders WHERE client_token=?',[clientToken],tx)) throw new Error('IDEMPOTENCY_EXISTS');
+    // Bind HTTP checkout to its current persisted cart and token, inside the
+    // same write transaction as stock reservation and order creation.
+    if(expectedCheckoutSession!==null){
+      const {id,revision}=expectedCheckoutSession;
+      if(typeof id!=='string'||!id||!Number.isSafeInteger(revision)||revision<0)throw new Error('CHECKOUT_SESSION_CHANGED');
+      const now=Date.now();
+      const session=await getRow('SELECT user_id FROM sessions WHERE id=? AND cart_revision=? AND checkout_idempotency_key=? AND expires_at>? AND absolute_expires_at>?',[id,revision,clientToken,now,now],tx);
+      if(!session||(session.user_id??null)!==(userId??null))throw new Error('CHECKOUT_SESSION_CHANGED');
+    }
     if (pricingConfiguration && typeof pricingConfiguration === 'object') {
       const expectedSettings = [
         ['currency', String(pricingConfiguration.currency || DEFAULT_STORE_CURRENCY)],
