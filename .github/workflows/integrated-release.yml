@@ -28,6 +28,8 @@ jobs:
       - run: node scripts/build-design-css.mjs --check
       - name: Require committed generated output
         run: git diff --exit-code -- public/css/design-polish.min.css public/css/design-foundation.min.css generated/design-css-manifest.json
+      - name: Verify the scoped core TypeScript contract before packaging
+        run: npm run typecheck:core
   sqlite:
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -226,6 +228,10 @@ jobs:
       - name: Fresh install, full verification, archive and re-extraction
         working-directory: ${{ runner.temp }}/shopeasy-release-source
         run: npm run release:verify -- --output "$RUNNER_TEMP/shopeasy-verified-package"
+      - name: Report failed packaging check identities without exposing private verification logs
+        if: ${{ failure() }}
+        run: |
+          node --input-type=module -e 'import fs from "node:fs"; import path from "node:path"; const p=path.join(process.env.RUNNER_TEMP,"shopeasy-verified-package","verification-log.json"); if(!fs.existsSync(p)){console.log("Packaging did not reach the private verification log.");}else{const r=JSON.parse(fs.readFileSync(p,"utf8")); for(const c of r.results ?? [])console.log(JSON.stringify({check:c.name,exit_code:c.exit_code,signal:c.signal})); for(const c of r.results ?? [])if(c.name==="typecheck:core" && c.exit_code!==0)for(const line of String(c.output??"").split(/\r?\n/).filter(s=>/^src\/[A-Za-z0-9_./-]+\(\d+,\d+\): error TS\d+:/.test(s)).slice(0,30))console.log(line.slice(0,500));}'
       - name: Check final ZIP digest and publish only verified technical archive
         working-directory: ${{ runner.temp }}/shopeasy-verified-package
         run: |
