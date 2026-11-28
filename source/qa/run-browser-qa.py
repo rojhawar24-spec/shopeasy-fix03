@@ -96,10 +96,17 @@ class Fixture:
                 shutil.copytree(self.args.app_root / name, runtime / name, ignore=ignore)
             require(not (self.args.app_root / "package.json").is_symlink(), "runtime-package-symlink")
             shutil.copyfile(self.args.app_root / "package.json", runtime / "package.json")
+            # db.js now imports the PostgreSQL settings batcher even for SQLite.
+            # Copy only this checked-in runtime dependency, not credentials or databases.
+            postgres = self.args.app_root / "postgres"
+            batcher = postgres / "settings-batcher.mjs"
+            require(not postgres.is_symlink() and batcher.is_file() and not batcher.is_symlink(), "runtime-settings-batcher-missing-or-linked")
+            (runtime / "postgres").mkdir()
+            shutil.copyfile(batcher, runtime / "postgres" / "settings-batcher.mjs")
             source_files = sorted(path for path in runtime.rglob("*") if path.is_file())
             self.source_manifest = [{"path": path.relative_to(runtime).as_posix(), "sha256": hashlib.sha256(path.read_bytes()).hexdigest()} for path in source_files]
             manifest = "\n".join(entry["path"] + ":" + entry["sha256"] for entry in self.source_manifest)
-            self.source_fingerprint = {"sha256": hashlib.sha256(manifest.encode()).hexdigest(), "files": len(source_files), "scope": "Copied src, views, public excluding uploads, generated and package.json"}
+            self.source_fingerprint = {"sha256": hashlib.sha256(manifest.encode()).hexdigest(), "files": len(source_files), "scope": "Copied src, views, public excluding uploads, generated, package.json and postgres/settings-batcher.mjs"}
             env = safe_environment()
             env.update({"NODE_ENV": "test", "HOME": str(self.private), "USERPROFILE": str(self.private)})
             self.process = subprocess.Popen(

@@ -4,6 +4,7 @@ import {db as connection, run} from '../src/database.js';
 import {verifyCheckoutSessionContract} from '../test/helpers/checkout-session-contract.mjs';
 import {verifyCheckoutFulfillmentContract} from '../test/helpers/checkout-fulfillment-contract.mjs';
 import {verifyCartProductReadContract} from '../test/helpers/cart-product-read-contract.mjs';
+import {measureCartReads} from '../test/helpers/cart-read-benchmark.mjs';
 const core = await import('../src/db.js');
 test('real PostgreSQL: settings, account, session, category, catalog', async () => {
   assert.equal(await core.getSetting('currency'), 'EUR');
@@ -108,4 +109,5 @@ test('real PostgreSQL: combined read transaction is read-only with local schema 
     await tx.commit();
   }finally{await tx.close();}
 });
+test('real PostgreSQL: measured old and batched 20-line cart reads produce identical sale inputs',()=>measureCartReads(core,run,connection,'postgres'));
 test.after(async()=>{await connection.close();});

@@ -49,7 +49,7 @@ try {
   stage = 'database-import';
   store = await import(pathToFileURL(path.join(runtimeRoot, 'src/db.js')));
   const {hashPassword} = await import(pathToFileURL(path.join(runtimeRoot, 'src/password-hashing.js')));
-  const settings = {store_name: 'Disposable QA Store', support_email: 'support@example.test', business_phone: '+442079460000', enterprise_number: 'SYNTHETIC-QA-ONLY', legal_name: 'Disposable QA Business', business_address: '1 Test Street, London, United Kingdom', delivery_countries: 'United Kingdom', prices_include_tax: '1', shipping_fee_cents: '350', currency: 'GBP', currency_price_review_required: '0', feature_gift_cards_enabled: '1', ui_default_locale: 'en', ui_enabled_locales: '["en","ckb","fr","nl","ar"]'};
+  const settings = {store_name: 'Disposable QA Store', support_email: 'support@example.test', business_phone: '+442079460000', enterprise_number: 'SYNTHETIC-QA-ONLY', legal_name: 'Disposable QA Business', business_address: '1 Test Street, London, United Kingdom', delivery_countries: 'United Kingdom', prices_include_tax: '1', shipping_fee_cents: '350', currency: 'GBP', currency_price_review_required: '0', feature_gift_cards_enabled: '1', ui_default_locale: 'en', ui_enabled_locales: '["en","ckb","fr","nl","ar","kmr"]'};
   if (drawerMode === 'enabled-cart-drawer') settings.appearance_cartDrawer = '1';
   for (const key of ['privacy_policy', 'terms_policy', 'shipping_policy', 'returns_policy']) settings[key] = 'Synthetic test policy only. This disposable content does not describe actual business practices and has not received legal review.';
   for (const [key, value] of Object.entries(settings)) await store.setSetting(key, value);

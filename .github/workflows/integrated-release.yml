@@ -53,6 +53,28 @@ jobs:
       - name: Full dependency security audit
         if: ${{ always() }}
         run: npm audit --audit-level=high
+  browser-performance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: source
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.22.2'
+      - run: npm ci --include=dev
+      - name: Install pinned browser QA dependencies outside the application
+        run: |
+          python3 -m venv "$RUNNER_TEMP/shopeasy-browser-venv"
+          "$RUNNER_TEMP/shopeasy-browser-venv/bin/python" -m pip install -r requirements-qa.txt
+          "$RUNNER_TEMP/shopeasy-browser-venv/bin/python" -m playwright install --with-deps chromium
+      - name: Measure real cold desktop and throttled mobile rendering
+        run: |
+          "$RUNNER_TEMP/shopeasy-browser-venv/bin/python" qa/performance-browser.py
   postgres:
     runs-on: ubuntu-latest
     timeout-minutes: 20
