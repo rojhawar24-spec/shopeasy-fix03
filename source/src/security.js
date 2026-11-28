@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { parseLocalRedirect } from './local-navigation.js';
 import { DEFAULT_STORE_TIMEZONE } from './store-config.js';
 
 // Escape untrusted text before embedding it in server-generated HTML strings.
@@ -32,30 +33,23 @@ export function csrfRecoveryPath(req) {
   return null;
 }
 
-// A stale Login form must not replay credentials. Carry only a bounded email
-// and local destination to a fresh GET; final authorization of that destination
-// remains the successful sign-in handler's responsibility.
+// Never put submitted credentials or email addresses into a redirect URL.
 function loginCsrfRecoveryPath(req) {
   const submittedNext = typeof req.body?.next === 'string' ? req.body.next.trim() : '';
   let next = '/account';
   if (submittedNext.length <= 200 && isSafeLocalPath(submittedNext) &&
       !/[\u0000-\u0020\u007f]/.test(submittedNext) && !/%(?:0[0-9a-f]|1[0-9a-f]|7f|2f|5c)/i.test(submittedNext)) {
-    try {
-      const target = new URL(submittedNext, 'https://shop.invalid');
-      if (target.origin === 'https://shop.invalid') next = target.pathname + target.search + target.hash;
-    } catch { /* Keep the fixed account fallback for malformed destinations. */ }
+    const target = parseLocalRedirect(submittedNext);
+    if (target) next = target.pathname;
   }
-  const query = new URLSearchParams({ notice:'security-refresh', next });
-  const email = typeof req.body?.email === 'string' ? cleanText(req.body.email,120) : '';
-  if (email) query.set('email',email);
-  return `/login?${query}`;
+  return '/login?' + new URLSearchParams({notice:'security-refresh',next});
 }
 
 export function verifyCsrf(req, res, next) {
   if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return next();
   const token = req.body?._csrf || req.get('x-csrf-token');
-  const expected = req.session.csrf;
-  const requestProductId = Number(req.body?.id);
+  const expected = req.session?.csrf;
+  const requestProductId = validId(req.body?.id) ? Number(req.body.id) : null;
   const productFormPath = req.path === '/admin/products/save'
     ? (Number.isSafeInteger(requestProductId) && requestProductId > 0 ? `/admin/products/${requestProductId}/edit` : '/admin/products/new')
     : null;
@@ -73,7 +67,7 @@ export function verifyCsrf(req, res, next) {
       ...(productFormPath ? { actionUrl: productFormPath, actionLabel: 'Return to product form' } : {})
     });
   };
-  if (!token || !expected || typeof token !== 'string') return blockedResponse();
+  if (!token || !expected || typeof token !== 'string' || typeof expected !== 'string' || token.length > 128) return blockedResponse();
   const a = Buffer.from(String(token));
   const b = Buffer.from(String(expected));
   if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return blockedResponse(true);
