@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {db as connection, run} from '../src/database.js';
 import {verifyCheckoutSessionContract} from '../test/helpers/checkout-session-contract.mjs';
 import {verifyCheckoutFulfillmentContract} from '../test/helpers/checkout-fulfillment-contract.mjs';
+import {verifyCartProductReadContract} from '../test/helpers/cart-product-read-contract.mjs';
 const core = await import('../src/db.js');
 test('real PostgreSQL: settings, account, session, category, catalog', async () => {
   assert.equal(await core.getSetting('currency'), 'EUR');
@@ -96,4 +97,15 @@ test('real PostgreSQL: atomic COD checkout, duplicate token, last-unit contentio
 });
 test('real PostgreSQL: stale cart and price quote cannot create an order',()=>verifyCheckoutSessionContract(core,run));
 test('real PostgreSQL: COD fulfillment and test order boundaries',()=>verifyCheckoutFulfillmentContract(core,run));
+test('real PostgreSQL: bounded batched cart reads preserve stock, variants and archived lines',()=>verifyCartProductReadContract(core,run));
+test('real PostgreSQL: combined read transaction is read-only with local schema and UTC',async()=>{
+  const tx=await connection.transaction('read');
+  try{
+    const result=await tx.execute("SELECT current_setting('transaction_read_only') AS readonly,current_setting('TimeZone') AS timezone,current_setting('search_path') AS searchpath");
+    assert.equal(result.rows[0].readonly,'on');
+    assert.equal(result.rows[0].timezone,'UTC');
+    assert.equal(result.rows[0].searchpath,'pg_catalog, shopeasy, extensions');
+    await tx.commit();
+  }finally{await tx.close();}
+});
 test.after(async()=>{await connection.close();});

@@ -22,7 +22,7 @@ import { canCancelOpenOrder, canRequestOrderCancellation, hasPendingCancellation
 import { registrationNotice } from './registration-copy.js';
 import { buildStoreOrganizationStructuredData, serializeJsonLdSafely } from './organization-structured-data.js';
 import { buildProductDeleteRedirect } from './product-list-navigation.js';
-import db, { cleanupSessions, getSetting, setSetting, setSettings, saveStoreSettingsWithCurrency, baseEffectivePrice, effectivePrice as dbEffectivePrice, listCategories, createCategory, updateCategory, deleteCategory, listProducts, countProducts, getProductBySlug, getProductById, getCategoryBySlug, listProductVariants, listProductImages, getProductVariantById, getActiveStories, listStories, getStory, listCoupons, getCoupon, getCouponById, createAudit, listAuditLogs, listOrders, countOrders, getOrder, findOrderByPaymentReference, updatePendingOrderPaymentDetails, attachReconciledMolliePaymentReference, recordMolliePaymentFinancialSnapshot, markProviderOrderPaid, cancelProviderPendingOrder, listOrderStatusHistory, listOrderReturns, listOrderReturnRequests, claimOrderEmailDelivery, finishOrderEmailDelivery, createOrderReturnRequest, processOrderReturn, listLowStockInventory, listUserOrders, countUserOrders, getOrderByClientToken, createOrderAtomic, confirmBankTransferOrderPaid, cancelPendingOrder, requestOrderCancellation, decideOrderCancellationRequest, confirmLegacyPendingOrderAsCod, saveSessionCart, mutateSessionCart, saveSessionCoupon, saveSessionCheckoutQuote, clearSessionCartAfterOrder, getSessionCheckoutCredentials, rotateSessionCheckoutCredentials, createUser, deleteAdminUser, updateUserEmail, promoteBootstrapAdminToManager, setOrderStatus, saveSessionWishlist, adminCreateOrUpdateProduct, archiveProduct, restoreProduct, permanentlyDeleteProduct, restockProduct, restockProductVariant, adminCreateOrUpdateStory, deleteStory, adminCreateOrUpdateCoupon, deleteCoupon, listCustomers, countCustomers, getDashboardStats, getUserAuthByEmail, getUserMfaById, setManagerMfaSecret, createMfaLoginChallenge, getMfaLoginChallenge, activateManagerMfa, updateManagerTotpStep, replaceManagerRecoveryHashes, disableManagerMfa, consumeMfaAttempt, clearMfaAttempts, createSession, setSessionCsrf, setSessionExpiresAt, destroySession, updateUserPassword, createPasswordResetToken, resetPasswordWithCode, createEmailVerificationToken, verifyEmailToken, getCustomerForVerification, isAccountLoginBlocked, recordAccountLoginFailure, clearAccountLoginFailures, findOrderForLookup, exportGdprCustomerData, deleteGdprCustomerData, listGdprAuditLogs, deleteProductImage } from './db.js';
+import db, { cleanupSessions, getSetting, setSetting, setSettings, saveStoreSettingsWithCurrency, baseEffectivePrice, effectivePrice as dbEffectivePrice, listCategories, createCategory, updateCategory, deleteCategory, listProducts, countProducts, getProductBySlug, getProductById, getCartProductData, getCategoryBySlug, listProductVariants, listProductImages, getProductVariantById, getActiveStories, listStories, getStory, listCoupons, getCoupon, getCouponById, createAudit, listAuditLogs, listOrders, countOrders, getOrder, findOrderByPaymentReference, updatePendingOrderPaymentDetails, attachReconciledMolliePaymentReference, recordMolliePaymentFinancialSnapshot, markProviderOrderPaid, cancelProviderPendingOrder, listOrderStatusHistory, listOrderReturns, listOrderReturnRequests, claimOrderEmailDelivery, finishOrderEmailDelivery, createOrderReturnRequest, processOrderReturn, listLowStockInventory, listUserOrders, countUserOrders, getOrderByClientToken, createOrderAtomic, confirmBankTransferOrderPaid, cancelPendingOrder, requestOrderCancellation, decideOrderCancellationRequest, confirmLegacyPendingOrderAsCod, saveSessionCart, mutateSessionCart, saveSessionCoupon, saveSessionCheckoutQuote, clearSessionCartAfterOrder, getSessionCheckoutCredentials, rotateSessionCheckoutCredentials, createUser, deleteAdminUser, updateUserEmail, promoteBootstrapAdminToManager, setOrderStatus, saveSessionWishlist, adminCreateOrUpdateProduct, archiveProduct, restoreProduct, permanentlyDeleteProduct, restockProduct, restockProductVariant, adminCreateOrUpdateStory, deleteStory, adminCreateOrUpdateCoupon, deleteCoupon, listCustomers, countCustomers, getDashboardStats, getUserAuthByEmail, getUserMfaById, setManagerMfaSecret, createMfaLoginChallenge, getMfaLoginChallenge, activateManagerMfa, updateManagerTotpStep, replaceManagerRecoveryHashes, disableManagerMfa, consumeMfaAttempt, clearMfaAttempts, createSession, setSessionCsrf, setSessionExpiresAt, destroySession, updateUserPassword, createPasswordResetToken, resetPasswordWithCode, createEmailVerificationToken, verifyEmailToken, getCustomerForVerification, isAccountLoginBlocked, recordAccountLoginFailure, clearAccountLoginFailures, findOrderForLookup, exportGdprCustomerData, deleteGdprCustomerData, listGdprAuditLogs, deleteProductImage } from './db.js';
 import { getRow, getRows, run, isPostgresPreview } from './database.js';
 import { validatePeppolInvoiceForm, peppolPayloadHash, requestRecommand } from './services/peppol-recommand.js';
 import { claimPeppolSubmission, finishPeppolSubmission, listPeppolSubmissions } from './db.js';
@@ -1178,18 +1178,23 @@ async function safeProductImage(req) {
 }
 async function cartItems(req) {
   const raw=Array.isArray(req.session.cart)?req.session.cart:[];
-  const items=[];
+  const lines=[];
   for(const row of raw){
     const id=Number(row?.productId), qty=Number(row?.quantity);
     const rawVariantId=row?.variantId==null||row?.variantId===''?null:Number(row.variantId);
     const variantId=rawVariantId===0?null:rawVariantId;
     if(!Number.isSafeInteger(id)||id<1||!Number.isSafeInteger(qty)||qty<1||qty>100000000||(variantId!==null&&(!Number.isSafeInteger(variantId)||variantId<1))) continue;
-    const p=await getProductById(id);
+    lines.push({id,qty,variantId});
+  }
+  const {products,variantsByProduct}=await getCartProductData(lines.map(line=>line.id));
+  const items=[];
+  for(const {id,qty,variantId} of lines){
+    const p=products.get(id);
     // Preserve stale cart lines when a product is archived or its option is
     // disabled. Silently dropping them can make the customer place a smaller
     // order than the one they intended.
     if(!p) continue;
-    const variants=await listProductVariants(id);
+    const variants=variantsByProduct.get(id)||[];
     let variant=null;
     let availableStock=Number(p.available_stock)||0;
     let stockIssue=null;
@@ -1250,24 +1255,27 @@ async function clearCheckoutCartIfUnchanged(req, purchasedItems) {
 }
 
 async function cartSummary(req, destination=null) {
-  const items=await cartItems(req);
+  const [items,bundleSettings,rawCoupon,shippingSettings]=await Promise.all([
+    cartItems(req),
+    Promise.all([getSetting('feature_bundle_enabled','0'),getSetting('bundle_rules_json','[]')]),
+    req.session.coupon?getCoupon(req.session.coupon):Promise.resolve(null),
+    Promise.all([
+      getSetting('shipping_fee_cents','0'),getSetting('currency',DEFAULT_STORE_CURRENCY),getSetting('shipping_zone_rules',''),getSetting('tax_rules',''),getSetting('prices_include_tax','0'),getSetting('delivery_countries','')
+    ])
+  ]);
   const normalized=items.map(i=>({productId:i.productId,variantId:i.variantId,variant:i.variant,availableStock:i.availableStock,quantity:i.quantity,stockIssue:i.stockIssue,product:i.product,price:i.price,basePrice:i.basePrice,total:i.total,automaticDiscount:i.automaticDiscount,automaticDiscountPercent:i.automaticDiscountPercent}));
   const stockIssues=normalized.filter(i=>Boolean(i.stockIssue));
   const subtotalBeforeAutomaticDiscount=items.reduce((s,i)=>safeMinorUnitsAdd(s,safeMinorUnitsMultiply(i.basePrice,i.quantity)),0);
   const automaticDiscount=items.reduce((s,i)=>safeMinorUnitsAdd(s,i.automaticDiscount),0);
   const subtotal=subtotalBeforeAutomaticDiscount-automaticDiscount;
-  const bundleSettings=await Promise.all([getSetting('feature_bundle_enabled','0'),getSetting('bundle_rules_json','[]')]);
   const bundleRules=bundleSettings[0]==='1'?normalizeBundleRules(bundleSettings[1]):[];
   const bundleResult=calculateBundleDiscount(normalized,bundleRules);
   const bundleDiscount=bundleResult.discountCents;
   const bundleConfiguration={enabled:bundleSettings[0],rules:bundleSettings[1]};
-  const rawCoupon=req.session.coupon?await getCoupon(req.session.coupon):null;
   const coupon=rawCoupon && subtotal-bundleDiscount>=rawCoupon.min_subtotal_cents ? rawCoupon : null;
   let discount=0;
   if(coupon) discount=coupon.type==='percent'?Math.min(subtotal-bundleDiscount,safePercentOfMinorUnits(subtotal-bundleDiscount,coupon.value)):Math.min(subtotal-bundleDiscount,coupon.value);
-  const [shippingSetting,currency,shippingZoneRulesText,taxRulesText,pricesIncludeTaxSetting,deliveryCountriesSetting]=await Promise.all([
-    getSetting('shipping_fee_cents','0'),getSetting('currency',DEFAULT_STORE_CURRENCY),getSetting('shipping_zone_rules',''),getSetting('tax_rules',''),getSetting('prices_include_tax','0'),getSetting('delivery_countries','')
-  ]);
+  const [shippingSetting,currency,shippingZoneRulesText,taxRulesText,pricesIncludeTaxSetting,deliveryCountriesSetting]=shippingSettings;
   const deliveryCountries=normalizeDeliveryCountries(deliveryCountriesSetting)||[];
   const shippingValidation=parseShippingZoneRules(shippingZoneRulesText,currency,deliveryCountries);
   const taxValidation=parseTaxRules(taxRulesText,deliveryCountries);

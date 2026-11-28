@@ -22,13 +22,17 @@ export function createPostgresAdapter(pool) {
     const client = await pool.connect();
     let closed = false;
     try {
-      await client.query(mode === 'write' ? 'BEGIN' : 'BEGIN READ ONLY');
-      // All adapter writes, including standalone ones, take the same transaction lock.
-      // This preserves SQLite's single-writer assumption while the SQL port is validated.
-      if (mode === 'write') await client.query('SELECT pg_advisory_xact_lock(183624, 289503)');
-      // Both constant SET commands use one simple-protocol round trip.
-      // They stay scoped to this transaction, including through the pooler.
-      await client.query("SET LOCAL search_path = pg_catalog, shopeasy, extensions; SET LOCAL TIME ZONE 'UTC'");
+      const setup="SET LOCAL search_path = pg_catalog, shopeasy, extensions; SET LOCAL TIME ZONE 'UTC'";
+      if(mode==='read'){
+        // Fixed SQL only: BEGIN and both transaction-local settings use a single
+        // simple-protocol exchange. No caller-supplied SQL is interpolated here.
+        await client.query('BEGIN READ ONLY; '+setup);
+      }else{
+        await client.query('BEGIN');
+        // All adapter writes retain the same transaction lock and ordering.
+        await client.query('SELECT pg_advisory_xact_lock(183624, 289503)');
+        await client.query(setup);
+      }
     } catch (error) {
       try { await client.query('ROLLBACK'); } catch {}
       client.release(true);

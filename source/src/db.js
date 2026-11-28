@@ -1706,6 +1706,26 @@ export async function getProductById(id) {
     (SELECT COALESCE(SUM(oi.quantity),0) FROM order_items oi JOIN orders o ON o.id=oi.order_id WHERE oi.product_id=p.id AND o.status='completed' AND (o.payment_provider<>'cash_on_delivery' OR o.payment_reference LIKE 'cash_received:%')) AS sold_quantity
     FROM products p WHERE id=?`,[id]);
 }
+export async function getCartProductData(productIds) {
+  if(!Array.isArray(productIds)||productIds.some(id=>!Number.isSafeInteger(id)||id<1))throw new TypeError('Invalid cart product IDs');
+  const ids=[...new Set(productIds)],products=new Map(),variantsByProduct=new Map();
+  for(let offset=0;offset<ids.length;offset+=64){
+    const chunk=ids.slice(offset,offset+64);
+    const placeholders=chunk.map(()=>'?').join(',');
+    const [productRows,variantRows]=await Promise.all([
+      getRows(`SELECT p.*, ${productAvailabilitySql} AS available_stock,
+        (SELECT COUNT(*) FROM product_variants pv WHERE pv.product_id=p.id AND pv.active=1) AS variant_count
+        FROM products p WHERE p.id IN (${placeholders})`,chunk),
+      getRows(`SELECT id,product_id,option_name,option_value,option_name_2,option_value_2,sku,stock,reserved_stock,image_url,sort_order,active,
+        MAX(stock-reserved_stock,0) AS available_stock
+        FROM product_variants WHERE product_id IN (${placeholders}) AND active=1 ORDER BY product_id,sort_order,id`,chunk)
+    ]);
+    for(const product of productRows){products.set(Number(product.id),product);variantsByProduct.set(Number(product.id),[]);}
+    for(const variant of variantRows){const group=variantsByProduct.get(Number(variant.product_id));if(group)group.push(variant);}
+  }
+  return {products,variantsByProduct};
+}
+
 export async function listProductVariants(productId) {
   return getRows(`SELECT id,product_id,option_name,option_value,option_name_2,option_value_2,sku,stock,reserved_stock,image_url,sort_order,active,
     MAX(stock-reserved_stock,0) AS available_stock

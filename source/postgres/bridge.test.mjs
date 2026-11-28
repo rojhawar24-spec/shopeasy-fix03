@@ -37,7 +37,8 @@ test('batch commits once',async()=>{
 test('explicit read avoids the writer advisory lock; writes still take it',async()=>{
   const {log,bridge}=fixture();
   await bridge.executeRead({sql:'SELECT value FROM settings WHERE key=?',args:['currency']});
-  assert.equal(log[0],'BEGIN READ ONLY');
+  assert.equal(log[0],"BEGIN READ ONLY; SET LOCAL search_path = pg_catalog, shopeasy, extensions; SET LOCAL TIME ZONE 'UTC'");
+  assert.equal(log.filter(q=>typeof q==='string').length,2,'one read setup and one commit round trip');
   assert.ok(!log.some(q=>typeof q==='string'&&q.includes('pg_advisory_xact_lock')));
   assert.ok(log.includes('COMMIT'));
   log.length=0;
@@ -60,4 +61,14 @@ test('fixed rate limit call is a single atomic database statement, never the app
   await assert.rejects(bridge.consumeRequestLimit(key,10,60000),/Invalid request limit response/);
   pool.query=async()=>{throw Error('connection failed');};
   await assert.rejects(bridge.consumeRequestLimit(key,10,60000),/connection failed/);
+});
+
+test('failed combined read setup rolls back and discards its connection',async()=>{
+  const log=[];
+  const client={async query(q){log.push(q);if(typeof q==='string'&&q.startsWith('BEGIN READ ONLY;'))throw new Error('setup failed');},release(destroy){log.push({destroy});}};
+  const bridge=createLegacyBridge({async connect(){return client;}});
+  await assert.rejects(bridge.executeRead('SELECT 1'),/setup failed/);
+  assert.equal(log[1],'ROLLBACK');
+  assert.deepEqual(log.at(-1),{destroy:true});
+  assert.equal(log.length,3);
 });
