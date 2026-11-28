@@ -73,4 +73,23 @@ test('real PostgreSQL: product edit cannot bypass reserved-stock visibility guar
   await core.adminCreateOrUpdateProduct({...data,id,active:false});
   assert.equal(Number((await core.getProductById(id)).active),0);
 });
+test('real PostgreSQL: atomic COD checkout, duplicate token, last-unit contention and cancellation',async()=>{
+  const product=await run('INSERT INTO products(name,slug,sku,price_cents,stock,active) VALUES(?,?,?,?,?,?)',['Checkout CI item','checkout-ci-item','CHECKOUT-CI-001',1500,1,1]);
+  const id=product.lastInsertRowid;
+  const data={userId:null,email:'checkout@example.invalid',customerPhone:'+32412345678',items:[{productId:id,quantity:1}],shipping:{name:'CI Buyer',address:'1 Fixture Street',city:'Brussels',postalCode:'1000',country:'BE'},currency:'EUR',paymentProvider:'cash_on_delivery',termsAcceptedAt:new Date().toISOString()};
+  const tokens=['checkout-ci-token-aaaaaaaaaaaa','checkout-ci-token-bbbbbbbbbbbb'];
+  const results=await Promise.allSettled(tokens.map(clientToken=>core.createOrderAtomic({...data,clientToken})));
+  assert.equal(results.filter(x=>x.status==='fulfilled').length,1);
+  assert.equal(results.find(x=>x.status==='rejected').reason.message,'INSUFFICIENT_STOCK');
+  const winner=results.findIndex(x=>x.status==='fulfilled'),order=results[winner].value;
+  assert.equal(order.total,1500);
+  assert.equal(Number((await core.getProductById(id)).reserved_stock),1);
+  await assert.rejects(()=>core.createOrderAtomic({...data,clientToken:tokens[winner]}),/IDEMPOTENCY_EXISTS/);
+  assert.equal((await core.getOrder(order.orderId)).items.length,1);
+  assert.equal(await core.cancelPendingOrder(order.orderId,'CI cancellation'),true);
+  assert.equal(await core.cancelPendingOrder(order.orderId,'CI duplicate cancellation'),false);
+  assert.equal(Number((await core.getProductById(id)).reserved_stock),0);
+  await assert.rejects(()=>core.createOrderAtomic({...data,clientToken:'checkout-ci-token-cccccccccccc',paymentProvider:'unknown'}),/INVALID_PAYMENT_PROVIDER/);
+  await assert.rejects(()=>core.createOrderAtomic({...data,clientToken:['checkout-ci-token-dddddddddddd']}),/INVALID_IDEMPOTENCY/);
+});
 test.after(async()=>{await connection.close();});

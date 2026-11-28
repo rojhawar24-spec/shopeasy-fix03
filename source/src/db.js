@@ -2524,7 +2524,8 @@ export function effectivePrice(product, now = new Date()) {
 
 export async function createOrderAtomic({userId, email, guestAccessTokenHash=null, customerPhone='', items, shipping, shippingCents=0, taxCents=0, taxRateBps=null, taxIncluded=false, taxRuleSnapshot='', shippingRuleSnapshot='', pricingConfiguration=null, expectedPricing=null, customerNote='', currency='EUR', coupon=null, paymentProvider='cash_on_delivery', paymentCredentialFingerprint='', bankTransferDetails=null, clientToken, termsAcceptedAt, termsLocale='en', termsPolicyHash='', giftCardCode=''}) {
   if (!Array.isArray(items) || items.length === 0) throw new Error('EMPTY_CART');
-  if (!/^[A-Za-z0-9_-]{24,100}$/.test(clientToken || '')) throw new Error('INVALID_IDEMPOTENCY');
+  if (typeof clientToken !== 'string' || !/^[A-Za-z0-9_-]{24,100}$/.test(clientToken)) throw new Error('INVALID_IDEMPOTENCY');
+  if (!['cash_on_delivery','mollie','bank_transfer','gift_card'].includes(paymentProvider)) throw new Error('INVALID_PAYMENT_PROVIDER');
   const paymentCredentialFingerprintValue=paymentProvider==='mollie'?String(paymentCredentialFingerprint||''):'';
   if(paymentProvider==='gift_card'&&!validGiftCardCode(giftCardCode))throw new Error('GIFT_CARD_INVALID');
   if(paymentProvider!=='gift_card'&&giftCardCode)throw new Error('GIFT_CARD_UNEXPECTED');
