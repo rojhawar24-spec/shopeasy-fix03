@@ -119,7 +119,7 @@ test('every non-submit button in EJS has a matching app.js interaction handler',
     { attribute: 'class="nav-category-trigger"', handler: /trigger\.addEventListener\('click'/ },
     // These progressive-enhancement controls are handled in retail-2027.js,
     // which is loaded by the shared footer; they must not be treated as dead buttons.
-    { attribute: 'data-cart-drawer-close', handler: /const closeDrawer=\(\)=>\{invalidateRequest\(\);drawer\.close\(\);\};[\s\S]*?close\.addEventListener\('click',closeDrawer\)/, source:'retail' },
+    { attribute: 'data-cart-drawer-close', handler: /const close=q\('\[data-cart-drawer-close\]'\);[\s\S]*?const closeDrawer=\(\)=>\{\s*if\(!drawer\.open\)return;\s*invalidateRequest\(\);\s*drawer\.close\(\);[\s\S]*?restoreOpenerFocus\(\);\s*\};[\s\S]*?close\.addEventListener\('click',closeDrawer\)/, source:'retail' },
     { attribute: 'data-language-suggestion-dismiss', handler: /data-language-suggestion-dismiss[\s\S]*?addEventListener\('click'/, source:'retail' },
     { attribute: 'data-quick-close', handler: /data-quick-close[\s\S]*?addEventListener\('click'/, source:'retail' },
     { attribute: 'data-compare-open', handler: /compareButton\.addEventListener\('click'/, source:'retail' },
