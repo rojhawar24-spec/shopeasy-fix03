@@ -27,6 +27,7 @@ def complete(simulated=False, drawer=False):
         add(label, locale=locale)
     for width in widths:
         add("Navigation keyboard regression", locale=locale, width=width)
+        add("Filter drawer keyboard regression", locale=locale, width=width)
     for width in (390, 1440):
         add("Cookie dialog keyboard regression", locale=locale, width=width)
         if drawer:

@@ -53,7 +53,7 @@
         <a href="/shop" class="btn btn-dark"><%= customerText("Continue shopping") %></a>
       </div>
     <% } else { %>
-      <div class="cart-list-heading"><h2><%= bagLabels[0] %></h2><span class="cart-item-count" aria-label="<%= bagLabels[0] %>: <%= bagItemCount %>"><%= bagItemCount %></span></div><p class="cart-studio-status" data-cart-studio-status role="status" aria-live="polite" hidden></p>
+      <div class="cart-list-heading"><h2><%= bagLabels[0] %></h2><span class="cart-item-count"><span class="sr-only"><%= bagLabels[0] %>: </span><%= bagItemCount %></span></div><p class="cart-studio-status" data-cart-studio-status role="status" aria-live="polite" hidden></p>
     <% items.forEach(i=>{ %>
       <article class="cart-item cart-studio-item">
         <a class="cart-product-image" href="/product/<%= i.product.slug %>"><img src="<%= safeImageUrl(i.variant?.image_url||i.product.image_url) %>" data-fallback-src="/assets/product-placeholder.svg" alt="<%= i.product.name %>" width="120" height="150" loading="lazy" decoding="async"></a>

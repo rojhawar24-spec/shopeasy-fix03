@@ -40,14 +40,14 @@
     },
     {
       "output": "public/css/design-polish.min.css",
-      "sha256": "19482695513a2f51e9b1c4e56f91d4acfc730a598b775d1560f1cbd77458177d",
-      "inputBytes": 266037,
-      "bytes": 259564,
+      "sha256": "21f1f85be8d9ef7aebd420e2b7ef9f7942bfaed159d64b5b2c833d60b6bb4f09",
+      "inputBytes": 265992,
+      "bytes": 259519,
       "sources": [
         {
           "path": "public/css/research-polish-2027.css",
-          "bytes": 266037,
-          "sha256": "de335b717e1afde3c90a3b619c55f191a146c1c0bec5084eeb2136c9eaedc14a"
+          "bytes": 265992,
+          "sha256": "21eab06516393798e5a9ba6658ce8cb058d19b705d2a640ca5287aedbaaeebef"
         }
       ],
       "warnings": []

@@ -495,12 +495,11 @@ class Audit:
             require(not page.evaluate("document.documentElement.scrollWidth>innerWidth"), "responsive-no-horizontal-overflow")
 
     def navigation_keyboard(self, page, locale, width):
+        page.set_viewport_size({"width": width, "height": 900})
         require(self.goto(page, "/shop").status == 200, "navigation-shop-http-200")
         self.dismiss(page)
-        page.set_viewport_size({"width": width, "height": 900})
-        filter_toggle = page.locator("[data-shop-filter-toggle]")
-        if filter_toggle.is_visible() and filter_toggle.get_attribute("aria-expanded") == "false":
-            filter_toggle.click()
+        page.wait_for_function("document.body.classList.contains('shop-filters-js-ready')")
+        require(not page.locator("#shop-filter-form").is_visible(), "navigation-filter-must-start-closed")
         menu = page.locator("[data-menu-toggle]")
         nav = page.locator("#site-navigation")
         mobile = width <= 1023
@@ -535,7 +534,10 @@ class Audit:
             require(menu.evaluate("e=>document.activeElement===e"), "navigation-outer-escape-returns-toggle")
             menu.focus()
             page.keyboard.press("Enter")
-            outside = page.locator("#shop-search")
+            # The search field now lives inside a modal filter drawer. Use a
+            # visible non-modal control for the outside-focus boundary instead.
+            outside = page.locator("#sort-filter")
+            require(outside.is_visible(), "navigation-outside-control-visible")
             outside.focus()
             page.keyboard.press("Escape")
             require(nav.is_visible() and outside.evaluate("e=>document.activeElement===e"), "navigation-escape-outside-does-not-steal-focus")
@@ -543,7 +545,43 @@ class Audit:
             outside.click()
             require(not nav.is_visible() and menu.get_attribute("aria-expanded") == "false", "navigation-outside-click-closes")
             require(outside.evaluate("e=>document.activeElement===e"), "navigation-outside-click-preserves-focus")
+            page.keyboard.press("Escape")
         self.record("Navigation keyboard regression", route="/shop", locale=locale, width=width, mobile_menu=mobile, category_explicit_disclosure=True, category_escape_returns_focus=True, outer_escape_returns_focus=True if mobile else "NOT APPLICABLE (desktop)", outside_focus_preserved=True if mobile else "NOT APPLICABLE (desktop)", screen_reader="NOT TESTED")
+
+    def filter_keyboard(self, page, locale, width):
+        # Isolate the modal from navigation so neither focus contract is weakened.
+        page.set_viewport_size({"width": width, "height": 900})
+        require(self.goto(page, "/shop").status == 200, "filter-keyboard-shop-http-200")
+        self.dismiss(page)
+        page.wait_for_function("document.body.classList.contains('shop-filters-js-ready')")
+        opener = page.locator("[data-shop-filter-toggle]")
+        panel = page.locator("#shop-filter-form")
+        close = panel.locator("[data-filter-close]")
+        require(opener.is_visible() and not panel.is_visible(), "filter-initial-closed")
+        opener.focus()
+        page.keyboard.press("Enter")
+        panel.wait_for(state="visible")
+        require(opener.get_attribute("aria-expanded") == "true", "filter-enter-expanded")
+        require(panel.get_attribute("role") == "dialog" and panel.get_attribute("aria-modal") == "true", "filter-modal-semantics")
+        require(close.evaluate("e=>document.activeElement===e"), "filter-initial-close-focus")
+        items = panel.locator('a[href],button:not([disabled]),input:not([type=hidden]):not([disabled]),select:not([disabled])').filter(visible=True)
+        require(items.count() >= 3, "filter-visible-tabbable-controls")
+        items.first.focus()
+        page.keyboard.press("Shift+Tab")
+        require(items.last.evaluate("e=>document.activeElement===e"), "filter-reverse-tab-wrap")
+        page.keyboard.press("Tab")
+        require(items.first.evaluate("e=>document.activeElement===e"), "filter-forward-tab-wrap")
+        page.keyboard.press("Escape")
+        panel.wait_for(state="hidden")
+        require(opener.get_attribute("aria-expanded") == "false" and opener.evaluate("e=>document.activeElement===e"), "filter-escape-restores-focus")
+        page.keyboard.press("Space")
+        panel.wait_for(state="visible")
+        require(panel.locator("#shop-search").is_visible(), "filter-search-visible-after-space")
+        close.click()
+        panel.wait_for(state="hidden")
+        require(opener.evaluate("e=>document.activeElement===e"), "filter-close-restores-focus")
+        self.record("Filter drawer keyboard regression", route="/shop", locale=locale, width=width,
+                    modal_semantics=True, tab_wrap=True, escape_and_close_restore_focus=True)
 
     def cookie_keyboard(self, page, locale, width):
         require(self.goto(page, "/login").status == 200, "cookie-keyboard-login-http-200")
@@ -661,6 +699,7 @@ class Audit:
                         navigation_widths = sorted({min(self.args.widths), max(self.args.widths), min(self.args.widths, key=lambda width: abs(width - 768))})
                         for width in navigation_widths:
                             self.run(f"Navigation keyboard {locale} {width}", lambda width=width: self.navigation_keyboard(page, locale, width))
+                            self.run(f"Filter drawer keyboard {locale} {width}", lambda width=width: self.filter_keyboard(page, locale, width))
                     if route == "/shop" and getattr(self.args, "cart_drawer", False):
                         for width in sorted({min(self.args.widths), max(self.args.widths)}):
                             self.run(f"Cart drawer keyboard {locale} {width}", lambda width=width: self.cart_drawer_keyboard(page, locale, width))

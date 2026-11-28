@@ -66,6 +66,7 @@ def missing_full_coverage(report):
             if not any(item["check"] == label and item.get("locale") == locale for item in checks):
                 missing.append(f"{label} {locale}")
         for label, expected in (("Navigation keyboard regression", nav_widths),
+                                ("Filter drawer keyboard regression", nav_widths),
                                 ("Cookie dialog keyboard regression", edge_widths),
                                 ("Cart drawer keyboard regression", edge_widths if config["cart_drawer"] else set())):
             actual = {item.get("width") for item in checks if item["check"] == label and item.get("locale") == locale}
