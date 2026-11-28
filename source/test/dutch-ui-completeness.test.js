@@ -1,3 +1,4 @@
+import { customerText } from '../src/customer-page-copy.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -78,7 +79,8 @@ test('Dutch locale is exposed as Dutch (Belgium), LTR, and has localized storefr
   assert.match(header, /locale==='nl'\?'nl-BE':locale==='fr'\?'fr-BE':'en-GB'/);
   assert.match(header, /nl_BE/);
   assert.match(footer, /i18n-nl\.js/);
-  assert.match(footer, /Alle rechten voorbehouden\./, 'dynamic licensor copyright suffix is rendered in Dutch');
+  assert.match(footer, /footerText\('All rights reserved\.'\)/);
+  assert.equal(customerText('nl','All rights reserved.'),'Alle rechten voorbehouden.');
   assert.match(footer, /locale===\'nl\'[\s\S]*Noodzakelijke opslag ondersteunt je account/);
   assert.match(footer, /Noodzakelijke opslag ondersteunt je account/);
   assert.match(footer, /locale===\'nl\'[\s\S]*De browseropslag is niet beschikbaar/);

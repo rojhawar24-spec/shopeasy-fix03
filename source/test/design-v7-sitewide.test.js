@@ -17,17 +17,19 @@ test('2027 layered CSS, matching preview versions and accessibility remain intac
 
 test('home page is shopper-first and does not expose manager/control-room messaging', () => {
   const home = read('views/home.ejs');
-  assert.ok(home.indexOf('category-grid') < home.indexOf('product-grid-signature'));
-  assert.ok(home.indexOf('product-grid-signature') < home.indexOf('trust-row-four'));
+  const ordered=['home-category-section','product-grid-signature','shop-service-strip'].map(key=>home.indexOf(key));
+  assert.ok(ordered.every(i=>i>=0) && ordered[0]<ordered[1] && ordered[1]<ordered[2]);
   assert.doesNotMatch(home, /CONTROL ROOM|Manage products, prices|Server-verified pricing|Secure session|Prices, stock and discounts are verified by the server/i);
   assert.match(home, /الدفع عند الاستلام/);
   assert.match(home, /راجع معلومات الشحن والإرجاع/);
-  assert.match(home, /class="trust-item" href="\/shipping-returns"/);
+  assert.match(home, /class="service-item service-link" href="\/shipping-returns"/);
 });
 
 test('catalog result summary is customer-facing instead of implementation detail', () => {
   const shop = read('views/shop.ejs');
-  assert.match(shop, /Explore by category or search/);
+  assert.match(shop, /Find your favourites\. Explore, compare and shop at your own pace\./);
+  assert.match(shop, /class="toolbar-note shop-total-count"><strong><%= resultCount %>/);
+  assert.match(shop, /name="search" value="<%= search %>"/);
   assert.doesNotMatch(shop, /shopServerNote|shop-server-note|Prices and availability update from the server/);
 });
 

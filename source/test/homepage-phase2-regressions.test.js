@@ -7,12 +7,17 @@ import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = rel => fs.readFileSync(path.join(root, rel), 'utf8');
 
-test('homepage requests enough active products for an eight-card primary catalogue row', () => {
+test('homepage requests active catalogue candidates and five distinct new arrivals; primary grid remains bounded to eight', () => {
   const server = read('src/server.js');
-  assert.match(server, /listProducts\(\{onlyActive:true,featured:true,sort:'featured',limit:8,offset:0\}\)/);
-  assert.match(server, /listProducts\(\{onlyActive:true,sort:'newest',limit:32,offset:0\}\)/);
-  assert.match(server, /const products=featuredProducts\.length \? featuredProducts : latestProducts\.slice\(0,8\)/);
-  assert.match(server, /const newProducts=latestProducts\.filter\(product=>!homepageIds\.has\(Number\(product\.id\)\)\)\.slice\(0,4\)/);
+  const home=server.slice(server.indexOf("app.get('/',"),server.indexOf("app.get('/category/:slug'"));
+  assert.match(home,/listProducts\(\{onlyActive:true,sort:'featured',limit:48,offset:0\}\)/);
+  assert.match(home,/listProducts\(\{onlyActive:true,sort:'newest',limit:32,offset:0\}\)/);
+  assert.match(home,/listProducts\(\{onlyActive:true,newOnly:true,sort:'newest',limit:5,offset:0\}\)/);
+  assert.match(home,/new Map\(\[\.\.\.featuredProducts,\.\.\.latestProducts\]\.map\(p=>\[Number\(p\.id\),p\]\)\)/);
+  assert.match(home,/const ordinary=catalogue\.filter\(p=>!newIds\.has\(Number\(p\.id\)\)\)/);
+  assert.match(home,/const arrivals=catalogue\.filter\(p=>newIds\.has\(Number\(p\.id\)\)\)/);
+  assert.match(home,/const products=\[\.\.\.ordinary,\.\.\.arrivals\]\.slice\(0,8\)/);
+  assert.match(read('views/home.ejs'),/products\.forEach\(p=>/);
 });
 
 test('homepage keeps Stories on their dedicated page and puts trust information before new arrivals', () => {
@@ -25,7 +30,7 @@ test('homepage keeps Stories on their dedicated page and puts trust information 
 
 test('homepage trust row contains four localized customer-information items', () => {
   const home = read('views/home.ejs');
-  const start = home.indexOf('class="container trust-row trust-row-four"');
+  const start = home.indexOf('class="container shop-service-strip"');
   const end = home.indexOf('</section>', start);
   const trust = home.slice(start, end);
   assert.equal((trust.match(/<strong>/g) || []).length, 4);

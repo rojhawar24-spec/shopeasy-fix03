@@ -19,7 +19,8 @@ test('homepage hero prefers the real newest catalogue product image when no cust
   assert.match(home,/heroProduct\.image_url/);
   assert.match(home,/class="v17-spotlight-details"/);
   assert.match(home,/id="new-arrivals"/);
-  assert.match(server,/const newProducts=latestProducts\.filter/);
+  assert.match(server,/listProducts\(\{onlyActive:true,newOnly:true,sort:'newest',limit:5,offset:0\}\)/);
+  assert.match(home,/newProducts\.forEach\(p=>/);
   assert.match(css,/\.v17-spotlight-details p[\s\S]*?overflow-wrap:\s*anywhere/);
   assert.match(css,/\.v17-spotlight-details p[\s\S]*?line-height:\s*1\.6/);
 });

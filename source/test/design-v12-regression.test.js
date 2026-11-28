@@ -46,9 +46,13 @@ test('successful Add to cart returns to a safe shopping page with a success noti
   assert.match(server,/function cartAddReturnPath\(req,slug\)/);
   assert.match(server,/u\.searchParams\.set\('added','1'\)/);
   assert.match(server,/const allowed=u\.pathname==='\/' \|\| u\.pathname==='\/shop'/);
-  assert.match(read('views/product.ejs'),/Added to your bag/);
-  assert.match(read('views/shop.ejs'),/Continue shopping/);
-  assert.match(read('views/home.ejs'),/View bag/);
+  const notice=read('views/partials/cart-confirmation.ejs');
+  for(const view of ['product','shop','home']) assert.match(read('views/'+view+'.ejs'),/include\('partials\/cart-confirmation'\)/);
+  assert.match(notice,/added&&Number\(cartCount\)>0/);
+  assert.match(notice,/customerText\('Added to your bag'\)/);
+  assert.match(notice,/href="\/shop"[^>]*>[\s\S]*?customerText\('Continue shopping'\)/);
+  assert.match(notice,/href="\/cart"[^>]*>[\s\S]*?customerText\('View bag'\)/);
+  assert.match(notice,/role="status" aria-live="polite"/);
   assert.match(read('views/product.ejs'), /method="post" action="\/cart\/add"/);
   assert.match(read('views/partials/product-card.ejs'), /href="\/product\//);
   assert.match(read('views/partials/product-card.ejs'), /View product/);

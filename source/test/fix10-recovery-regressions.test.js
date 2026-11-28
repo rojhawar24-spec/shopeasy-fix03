@@ -1,3 +1,4 @@
+import { customerText } from '../src/customer-page-copy.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -62,7 +63,9 @@ test('FIX10 preview documents contain no dead relative links', async () => {
 
 test('FIX10 French server-rendered AI notices do not silently default to English',()=>{
   assert.match(read('views/admin/settings.ejs'),/else if\(locale==='fr'\)/);
-  assert.match(read('views/partials/header.ejs'),/locale==='fr'\?'Recherche assistée par IA/);
+  const phrase='AI-assisted results on full search; only your search phrase is sent to the configured AI service.';
+  assert.ok(read('views/partials/header.ejs').includes("customerText('"+phrase+"')"));
+  assert.equal(customerText('fr',phrase),'Recherche assistée par IA ; seule votre requête est transmise au service d’IA configuré.');
 });
 
 test('FIX10 rate limiter package and lockfile pin patched version with verified integrity',()=>{
