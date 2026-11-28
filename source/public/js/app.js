@@ -1354,11 +1354,13 @@
   const initialize = () => {
     const toggle = document.querySelector('[data-shop-filter-toggle]');
     const panel = document.getElementById('shop-filter-form');
-    if (toggle && panel) {
+    const disclosure=toggle?.closest('details[data-shop-filter-disclosure]');
+    if (toggle && panel && disclosure) {
       const overlay=document.querySelector('[data-filter-overlay]');
       const close=panel.querySelector('[data-filter-close]');
       document.body.classList.add('shop-filters-js-ready');
       const setOpen=(open,restore=true)=>{
+        disclosure.open=open;
         panel.hidden=!open;
         if(overlay)overlay.hidden=!open;
         toggle.setAttribute('aria-expanded',String(open));
@@ -1367,7 +1369,7 @@
         else{panel.removeAttribute('role');panel.removeAttribute('aria-modal');if(restore)toggle.focus();}
       };
       setOpen(false,false);
-      toggle.addEventListener('click',()=>setOpen(panel.hidden));
+      toggle.addEventListener('click',event=>{event.preventDefault();setOpen(!disclosure.open);});
       close?.addEventListener('click',()=>setOpen(false));
       overlay?.addEventListener('click',()=>setOpen(false));
       document.addEventListener('keydown',event=>{

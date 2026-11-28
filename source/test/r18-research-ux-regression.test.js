@@ -25,7 +25,14 @@ test('R18 filters progressively disclose without locking non-JS browsing; the dr
  assert.match(js,/panel\.hidden=!open/);
  assert.match(js,/toggle\.setAttribute\('aria-expanded',String\(open\)\)/);
  assert.match(js,/setOpen\(false,false\)/);
- assert.match(js,/toggle\.addEventListener\('click',\(\)=>setOpen\(panel\.hidden\)\)/);
+ assert.match(js,/toggle\.addEventListener\('click',event=>\{event\.preventDefault\(\);setOpen\(!disclosure\.open\);\}\)/);
+ assert.match(js,/disclosure\.open=open/);
+ assert.match(shop,/<details class="shop-filter-disclosure" data-shop-filter-disclosure><summary[^>]*data-shop-filter-toggle>/);
+ const disclosure=shop.slice(shop.indexOf('<details class="shop-filter-disclosure"'),shop.indexOf('</details>',shop.indexOf('<details class="shop-filter-disclosure"')));
+ assert.match(disclosure,/<form id="shop-filter-form"/);
+ assert.doesNotMatch(disclosure,/<details[^>]*\bopen(?:=|\s|>)/);
+ assert.match(css,/\.shop-filter-disclosure:not\(\[open\]\)>\.shop-controls/);
+ assert.match(css,/\.shop-filter-disclosure\[open\]>\.shop-controls:not\(\[hidden\]\)\{position:fixed/);
  assert.match(js,/panel\.setAttribute\('aria-modal','true'\)/);
  assert.match(js,/event\.key==='Escape'[\s\S]*?setOpen\(false\)/);
  assert.match(js,/event\.key==='Tab'/);

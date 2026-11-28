@@ -68,6 +68,7 @@ test('bounded mixed storefront and manager HTTP workload, complete response bodi
   assert.equal(requests,96);
   assert.deepEqual(errors,[]);
   assert.equal(all.length,requests);
+  assert.ok(report.p95Ms<=1000,'local mixed workload p95 exceeds the 1s engineering budget');
   assert.deepEqual(Object.keys(samples).sort(),[...publicRoutes,...managerRoutes].sort());
   assert.equal(Number((await getRow('SELECT COUNT(*) AS c FROM orders')).c),Number(before.c),'read workload cannot create orders');
   for(const session of sessions){

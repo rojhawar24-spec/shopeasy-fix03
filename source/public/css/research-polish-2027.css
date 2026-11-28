@@ -2185,3 +2185,19 @@ body.is-storefront-app .arrival-loop .arrival-studio-viewport:focus-within .arri
 body[data-motion=off].is-storefront-app .arrival-loop .arrival-studio-track{animation:none;transform:none;will-change:auto;width:100%}
 body[data-motion=off].is-storefront-app .arrival-loop .arrival-studio-group[data-arrival-copy],body[data-motion=off].is-storefront-app .arrival-studio-pause{display:none}
 body[data-motion=off].is-storefront-app .arrival-loop .arrival-studio-viewport{overflow-x:auto}
+
+/* Step 4: local rail sizing and native, first-paint filter disclosure. */
+body.is-storefront-app .arrival-ribbon,body.is-storefront-app .arrival-studio-viewport,body.is-storefront-app #featured .home-product-rail,body.is-storefront-app .related-products-section .related-products-grid,body.is-storefront-app .home-category-rail{position:relative;inline-size:100%;max-inline-size:100%;min-inline-size:0;contain:inline-size}
+body.is-storefront-app .new-arrivals-section,body.is-storefront-app .product-mini-arrivals,body.is-storefront-app .related-products-section,body.is-storefront-app #featured{min-inline-size:0;max-inline-size:100%}
+body.is-storefront-app .shop-filter-refined .shop-filter-disclosure{position:relative;flex:0 0 auto;min-inline-size:0;max-inline-size:100%}
+body.is-storefront-app .shop-filter-refined>.shop-filter-toolbar .shop-filter-disclosure>summary{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:8px 14px;gap:8px;background:var(--paper);color:var(--text);border:1px solid var(--line);border-radius:8px;font-size:.86rem;font-weight:650;cursor:pointer;list-style:none}
+body.is-storefront-app .shop-filter-disclosure>summary::-webkit-details-marker{display:none}
+body.is-storefront-app .shop-filter-disclosure>summary:focus-visible{outline:2px solid var(--focus,var(--brand-primary));outline-offset:2px}
+body.is-storefront-app .shop-filter-disclosure[open]>summary{border-color:var(--brand-primary)}
+body.is-storefront-app .shop-filter-refined .shop-filter-disclosure:not([open])>.shop-controls,body.is-storefront-app .shop-filter-refined .shop-filter-disclosure>.shop-controls[hidden]{display:none}
+body.is-storefront-app .shop-filter-refined .shop-filter-disclosure[open]>.shop-controls:not([hidden]){position:absolute;inset-block-start:calc(100% + 8px);inset-inline-start:0;z-index:35;display:grid;grid-template-columns:minmax(0,1fr);inline-size:min(440px,calc(100vw - 32px));max-inline-size:none;max-block-size:70vh;overflow:auto;overscroll-behavior:contain;margin:0;padding:16px;gap:14px;border:1px solid var(--line);border-radius:12px;background:var(--paper);box-shadow:var(--shadow-soft)}
+body.is-storefront-app .shop-filter-disclosure .shop-filter-fields{grid-template-columns:minmax(0,1fr)}
+body.is-storefront-app.shop-filters-js-ready .shop-filter-refined .shop-filter-disclosure[open]>.shop-controls:not([hidden]){position:fixed;inset-block:0;inset-inline-start:auto;inset-inline-end:0;z-index:1101;display:flex;flex-direction:column;align-items:stretch;width:min(440px,100%);height:100dvh;max-height:100dvh;max-block-size:100dvh;margin:0;padding:0;gap:0;border:0;border-radius:0;background:var(--paper);box-shadow:-16px 0 64px #0002;overflow:hidden;animation:filterDrawerIn .24s cubic-bezier(.2,.8,.2,1)}
+body.is-storefront-app.shop-filters-js-ready .shop-filter-refined .shop-sort-submit{display:inline-flex;align-items:center;justify-content:center}
+@media(max-width:600px){body.is-storefront-app.shop-filters-js-ready .shop-filter-refined .shop-filter-disclosure[open]>.shop-controls:not([hidden]){width:100%;inline-size:100%}}
+@media(prefers-reduced-motion:reduce){body.is-storefront-app.shop-filters-js-ready .shop-filter-refined .shop-filter-disclosure[open]>.shop-controls:not([hidden]){animation:none}}

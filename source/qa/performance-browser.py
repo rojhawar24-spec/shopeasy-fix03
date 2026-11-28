@@ -14,7 +14,7 @@ spec.loader.exec_module(qa)
 from playwright.sync_api import sync_playwright
 
 OBSERVER = """() => {
-  const values = {lcpMs: null, cls: 0, shiftStart: null, lastShift: null, shiftSum: 0, longTasks: []};
+  const values = {lcpMs: null, cls: 0, shiftStart: null, lastShift: null, shiftSum: 0, longTasks: [], shiftSources: []};
   window.__shopLab = values;
   const observe = (type, fn) => { if (PerformanceObserver.supportedEntryTypes.includes(type)) new PerformanceObserver(list => list.getEntries().forEach(fn)).observe({type, buffered:true}); };
   observe('largest-contentful-paint', e => { values.lcpMs = e.startTime; });
@@ -22,6 +22,7 @@ OBSERVER = """() => {
     if (e.hadRecentInput) return;
     if (values.shiftStart === null || e.startTime - values.lastShift > 1000 || e.startTime - values.shiftStart > 5000) { values.shiftStart=e.startTime; values.shiftSum=0; }
     values.shiftSum+=e.value; values.lastShift=e.startTime; values.cls=Math.max(values.cls,values.shiftSum);
+    if(values.shiftSources.length<20)for(const source of e.sources||[]){const node=source.node;if(node instanceof Element)values.shiftSources.push({tag:node.tagName,classes:[...node.classList].slice(0,5),value:e.value});}
   });
   observe('longtask', e => values.longTasks.push(e.duration));
 }"""
@@ -31,7 +32,7 @@ COLLECT = """() => {
   return {ttfbMs:round(n.responseStart-n.requestStart),domContentLoadedMs:round(n.domContentLoadedEventEnd),loadMs:round(n.loadEventEnd),
     fcpMs:p?round(p.startTime):null,lcpMs:v.lcpMs===null?null:round(v.lcpMs),cls:round(v.cls),longTaskCount:v.longTasks.length,
     longTaskTotalMs:round(v.longTasks.reduce((a,b)=>a+b,0)),blockingOver50Ms:round(v.longTasks.reduce((a,b)=>a+Math.max(0,b-50),0)),resourceCount:resources.length,
-    sameOriginTransferBytes:n.transferSize+resources.reduce((a,b)=>a+b.transferSize,0),horizontalOverflow:Math.max(0,document.documentElement.scrollWidth-innerWidth)};
+    sameOriginTransferBytes:n.transferSize+resources.reduce((a,b)=>a+b.transferSize,0),layoutWidth:document.documentElement.clientWidth,scrollWidth:document.documentElement.scrollWidth,visualViewportWidth:visualViewport?.width||innerWidth,horizontalOverflow:Math.max(0,document.documentElement.scrollWidth-document.documentElement.clientWidth),shiftSources:v.shiftSources,overflowCandidates:[...document.querySelectorAll('body *')].map(e=>{const r=e.getBoundingClientRect();return {tag:e.tagName,classes:[...e.classList].slice(0,5),left:round(r.left),right:round(r.right),width:round(r.width),overflow:round(Math.max(0,-r.left,r.right-document.documentElement.clientWidth))};}).filter(r=>r.width>0&&r.overflow>1).sort((a,b)=>b.overflow-a.overflow).slice(0,8)};
 }"""
 
 def main():
@@ -40,6 +41,7 @@ def main():
         raise RuntimeError("Node executable unavailable")
     args = SimpleNamespace(node=node, app_root=Path(__file__).resolve().parent.parent, simulated_email=False, cart_drawer=False)
     results = []
+    failures = []
     with qa.Fixture(args) as fixture, sync_playwright() as pw:
         browser = pw.chromium.launch(headless=True)
         try:
@@ -50,6 +52,7 @@ def main():
                     for route in ("/", "/shop", "/product/qa-product-1"):
                         for repeat in range(2):
                             context=browser.new_context(viewport=viewport,device_scale_factor=1,is_mobile=mobile,has_touch=mobile)
+                            stage = 'context-setup'
                             try:
                                 # Prevent all external browser traffic, including any external asset.
                                 context.route("**/*",lambda req: req.continue_() if urlsplit(req.request.url).netloc==urlsplit(fixture.base).netloc else req.abort())
@@ -62,17 +65,30 @@ def main():
                                     cdp.send("Network.emulateNetworkConditions",{"offline":False,"latency":100,"downloadThroughput":200000,"uploadThroughput":93750,"connectionType":"cellular4g"})
                                     cdp.send("Emulation.setCPUThrottlingRate",{"rate":4})
                                 url=fixture.base+route+("?lang="+locale)
-                                response=page.goto(url,wait_until="load",timeout=30000)
-                                if response is None or response.status!=200: raise RuntimeError("Browser route did not return 200")
-                                page.wait_for_timeout(1000)
+                                stage = "navigation"
+                                response=page.goto(url,wait_until="load",timeout=45000)
+                                if response is None or response.status!=200:
+                                    stage = "HTTP-" + str(response.status if response else 0)
+                                    raise RuntimeError("Browser route did not return 200")
+                                stage = "paint-observer"
+                                page.wait_for_function("() => window.__shopLab?.lcpMs !== null && performance.getEntriesByName('first-contentful-paint').length > 0", timeout=15000)
+                                page.wait_for_timeout(1500)
                                 values=page.evaluate(COLLECT)
                                 lang=page.locator("html").get_attribute("lang") or ""
                                 direction=page.locator("html").get_attribute("dir")
+                                stage = "locale-or-direction"
                                 if not lang.startswith(locale) or (locale=="kmr" and direction!="rtl"): raise RuntimeError("Unexpected locale or direction")
+                                stage = "paint-metrics"
                                 if values["lcpMs"] is None or values["fcpMs"] is None: raise RuntimeError("Required paint measurement unavailable")
+                                # Mobile auto-zoom must not turn a wide layout into a false pass.
+                                values["horizontalOverflow"]=max(values["horizontalOverflow"], values["scrollWidth"]-viewport["width"])
                                 result={"profile":profile,"locale":locale,"route":route,"repeat":repeat+1,**values}
                                 results.append(result)
                                 print("PERF_BROWSER_SAMPLE "+json.dumps(result,separators=(",",":")),flush=True)
+                            except Exception as error:
+                                failure={"profile":profile,"locale":locale,"route":route,"repeat":repeat+1,"stage":stage,"type":type(error).__name__}
+                                failures.append(failure)
+                                print("PERF_BROWSER_SAMPLE_FAILED "+json.dumps(failure,separators=(",",":")),flush=True)
                             finally:
                                 context.close()
         finally:
@@ -82,9 +98,9 @@ def main():
     # The laboratory reports each measurement; it never equates it with field
     # Core Web Vitals. Fail explicit budgets, not missing or slow measurements.
     violations=[{"profile":r["profile"],"locale":r["locale"],"route":r["route"],"repeat":r["repeat"]} for r in results if r["lcpMs"]>2500 or r["cls"]>0.1 or r["horizontalOverflow"]>1]
-    report={"scope":"disposable local SQLite / headless Chromium; cold per route; mobile 100ms latency, 1.6Mbps download, 4x CPU throttle","browser":browser_version,"source":fingerprint,"samples":len(results),"budgetViolations":violations,"fieldINP":"NOT MEASURED","fieldCWV":"NOT MEASURED"}
+    report={"scope":"disposable local SQLite / headless Chromium; cold per route; mobile 100ms latency, 1.6Mbps download, 4x CPU throttle","browser":browser_version,"source":fingerprint,"samples":len(results),"sampleFailures":failures,"budgetViolations":violations,"fieldINP":"NOT MEASURED","fieldCWV":"NOT MEASURED"}
     print("PERF_BROWSER_SUMMARY "+json.dumps(report,separators=(",",":")),flush=True)
-    return 1 if violations or len(results)!=24 else 0
+    return 1 if violations or failures or len(results)!=24 else 0
 
 if __name__=="__main__":
     try:
