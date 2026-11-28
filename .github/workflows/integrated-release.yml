@@ -20,6 +20,8 @@ jobs:
         with:
           node-version: '24.22.2'
       - run: npm ci --include=dev
+      - name: Capture public PostgreSQL dependency notices
+        run: node scripts/capture-postgres-notices.mjs
       - run: npm run build:design-css
       - run: node scripts/build-design-css.mjs --check
       - name: Require committed generated output

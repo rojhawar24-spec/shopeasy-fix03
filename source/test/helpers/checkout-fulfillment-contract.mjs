@@ -15,7 +15,13 @@ export async function verifyCheckoutFulfillmentContract(store,run){
   await run('UPDATE users SET mfa_enabled=0 WHERE id=?',[managerId]);
   await assert.rejects(()=>store.createOrderAtomic(test),/INVALID_TEST_ORDER/);
   await run('UPDATE users SET mfa_enabled=1 WHERE id=?',[managerId]);
+  const before=await store.getDashboardStats();
   const testResult=await store.createOrderAtomic(test);
+  const afterTest=await store.getDashboardStats();
+  assert.equal(Number(afterTest.orders.total),Number(before.orders.total));
+  assert.equal(Number(afterTest.orders.pending||0),Number(before.orders.pending||0));
+  assert.equal(Number(afterTest.testOrders.total),Number(before.testOrders.total)+1);
+  assert.equal(Number(afterTest.testOrders.pending),Number(before.testOrders.pending)+1);
   assert.equal(isTestOrder(await store.getOrder(testResult.orderId)),true);
   // Direct database calls must reject test mail even if a future route omits its guard.
   const recipient='fulfillment-buyer@example.invalid';
@@ -30,6 +36,12 @@ export async function verifyCheckoutFulfillmentContract(store,run){
   assert.equal(await store.markProviderOrderPaid(testResult.orderId,'mollie','tr_fixture',1500,'EUR'),false);
   await run("UPDATE orders SET payment_provider='cash_on_delivery',payment_reference=NULL WHERE id=?",[testResult.orderId]);
   assert.equal((await store.getOrder(testResult.orderId)).status,'pending');
+  // An old incorrectly fulfilled fixture must not distort actual revenue or product profit.
+  await run("UPDATE orders SET status='completed',payment_reference=? WHERE id=?",['cash_received:fixture',testResult.orderId]);
+  const legacy=await store.getDashboardStats();
+  assert.equal(Number(legacy.orders.revenue),Number(before.orders.revenue));
+  assert.deepEqual(legacy.accounting,before.accounting);
+  await run("UPDATE orders SET status='pending',payment_reference=NULL WHERE id=?",[testResult.orderId]);
   assert.equal(Number((await store.getProductById(productId)).reserved_stock),1);
   for(const status of ['processing','shipped','completed'])assert.equal(await store.setOrderStatus(testResult.orderId,status,managerId),false);
   assert.equal(await store.setOrderStatus(testResult.orderId,'cancelled',managerId),true);
@@ -39,4 +51,8 @@ export async function verifyCheckoutFulfillmentContract(store,run){
   for(const status of ['processing','shipped','completed'])assert.equal(await store.setOrderStatus(ordinary.orderId,status,managerId),true,status);
   p=await store.getProductById(productId);assert.equal(Number(p.stock),2);assert.equal(Number(p.reserved_stock),0);
   assert.equal((await store.getOrder(ordinary.orderId)).status,'completed');
+  const final=await store.getDashboardStats();
+  assert.equal(Number(final.orders.total),Number(before.orders.total)+1);
+  assert.equal(Number(final.orders.revenue),Number(before.orders.revenue)+Number(ordinary.total));
+  assert.equal(Number(final.testOrders.pending),Number(before.testOrders.pending));
 }

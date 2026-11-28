@@ -1,19 +1,19 @@
 # Third-party dependency inventory — ShopEasy R28 candidate
 
-**Inventory date:** 2026-11-22  
+**Inventory date:** 2026-11-28 (locked metadata updated; notice evidence review remains open)  
 **Source:** current exact `package-lock.json` plus version-bound source/notice records in `third-party/provenance.json`.  
-**Scope:** all 107 locked `node_modules` entries, including optional native platforms and the separately classified local first-party alias. Counts and metadata are inventory evidence, not a legal certification or an effective commercial grant.
+**Scope:** all 121 locked `node_modules` entries, including optional native platforms and the separately classified local first-party alias. Counts and metadata are inventory evidence, not a legal certification or an effective commercial grant.
 
 ## Summary
 
-- Locked package entries: **107**.
-- External third-party entries: **106**, each with retained full notice-text evidence. Native entries use the documented companion mapping and remain subject to the nine open embedded-component gates.
+- Locked package entries: **121**.
+- External third-party entries: **120**; 106 previously registered, 14 PostgreSQL-related entries with full notice evidence pending. Native entries use the documented companion mapping and remain subject to the nine open embedded-component gates.
 - First-party local entries: **1**, private/UNLICENSED with existing rights **UNKNOWN**.
 - External lock metadata `Apache-2.0`: **4** entries.
 - External lock metadata `BSD-2-Clause`: **1** entries.
 - External lock metadata `BSD-3-Clause`: **3** entries.
-- External lock metadata `ISC`: **4** entries.
-- External lock metadata `MIT`: **92** entries.
+- External lock metadata `ISC`: **6** entries.
+- External lock metadata `MIT`: **104** entries.
 - External lock metadata `NOASSERTION`: **2** entries.
 - Native optional package entries with open embedded-component review: **9**.
 - The source ZIP excludes installed `node_modules`; use `npm ci`. Preserve applicable copyright/license/NOTICE texts when redistributing dependency code.
@@ -28,7 +28,7 @@ The missing lock licence metadata for **busboy@1.6.0** and **streamsearch@1.1.0*
 
 All nine native `@libsql/*@0.5.29` archives declare MIT but omit a full licence file. The full MIT text from the locked `libsql@0.5.29` companion is captured and its exact optional-dependency/target mapping is checked. **The complete components and legal obligations embedded inside those binaries are UNKNOWN. All nine native review gates remain OPEN.** Companion mapping is not an authoritative per-binary SBOM.
 
-For the current Linux installation, the generator includes **107 entries**, **106 external entries with 114 texts**, **1 first-party alias**, **7 absent optional packages**, **0 unresolved collector items**, and **9 open native review gates**. Exit 0 covers those registered collection checks; it does not close ownership, native composition, compatibility, asset or transaction-specific legal review.
+For the historical 2026-11-22 Linux installation, the generator included **107 entries**, **106 external entries with 114 texts**, **1 first-party alias**, **7 absent optional packages**, **0 unresolved collector items**, and **9 open native review gates**. That historical exit 0 covered only the then-registered collection checks; it does not close ownership, native composition, compatibility, asset or transaction-specific legal review. The current generator must remain non-zero until the additional 14 locked PostgreSQL dependency notices have been captured and reviewed. Lock licence fields are not a substitute for full notice evidence.
 
 ## R28 upgrades and build dependencies
 
@@ -154,9 +154,24 @@ The installed alias `promise-limit` links to newly authored `@shopeasy/task-limi
 | `wrappy` | `node_modules/wrappy` | `1.0.2` | ISC | no | [https://registry.npmjs.org/wrappy/-/wrappy-1.0.2.tgz](https://registry.npmjs.org/wrappy/-/wrappy-1.0.2.tgz) |
 | `ws` | `node_modules/ws` | `8.22.0` | MIT | no | [https://registry.npmjs.org/ws/-/ws-8.22.0.tgz](https://registry.npmjs.org/ws/-/ws-8.22.0.tgz) |
 
+| `pg` | `node_modules/pg` | `8.16.3` | MIT (notice evidence pending) | no | [https://registry.npmjs.org/pg/-/pg-8.16.3.tgz](https://registry.npmjs.org/pg/-/pg-8.16.3.tgz) |
+| `pg-cloudflare` | `node_modules/pg-cloudflare` | `1.4.1` | MIT (notice evidence pending) | yes | [https://registry.npmjs.org/pg-cloudflare/-/pg-cloudflare-1.4.1.tgz](https://registry.npmjs.org/pg-cloudflare/-/pg-cloudflare-1.4.1.tgz) |
+| `pg-connection-string` | `node_modules/pg-connection-string` | `2.14.1` | MIT (notice evidence pending) | no | [https://registry.npmjs.org/pg-connection-string/-/pg-connection-string-2.14.1.tgz](https://registry.npmjs.org/pg-connection-string/-/pg-connection-string-2.14.1.tgz) |
+| `pg-int8` | `node_modules/pg-int8` | `1.0.1` | ISC (notice evidence pending) | no | [https://registry.npmjs.org/pg-int8/-/pg-int8-1.0.1.tgz](https://registry.npmjs.org/pg-int8/-/pg-int8-1.0.1.tgz) |
+| `pg-pool` | `node_modules/pg-pool` | `3.14.0` | MIT (notice evidence pending) | no | [https://registry.npmjs.org/pg-pool/-/pg-pool-3.14.0.tgz](https://registry.npmjs.org/pg-pool/-/pg-pool-3.14.0.tgz) |
+| `pg-protocol` | `node_modules/pg-protocol` | `1.16.1` | MIT (notice evidence pending) | no | [https://registry.npmjs.org/pg-protocol/-/pg-protocol-1.16.1.tgz](https://registry.npmjs.org/pg-protocol/-/pg-protocol-1.16.1.tgz) |
+| `pg-types` | `node_modules/pg-types` | `2.2.0` | MIT (notice evidence pending) | no | [https://registry.npmjs.org/pg-types/-/pg-types-2.2.0.tgz](https://registry.npmjs.org/pg-types/-/pg-types-2.2.0.tgz) |
+| `pgpass` | `node_modules/pgpass` | `1.0.5` | MIT (notice evidence pending) | no | [https://registry.npmjs.org/pgpass/-/pgpass-1.0.5.tgz](https://registry.npmjs.org/pgpass/-/pgpass-1.0.5.tgz) |
+| `postgres-array` | `node_modules/postgres-array` | `2.0.0` | MIT (notice evidence pending) | no | [https://registry.npmjs.org/postgres-array/-/postgres-array-2.0.0.tgz](https://registry.npmjs.org/postgres-array/-/postgres-array-2.0.0.tgz) |
+| `postgres-bytea` | `node_modules/postgres-bytea` | `1.0.1` | MIT (notice evidence pending) | no | [https://registry.npmjs.org/postgres-bytea/-/postgres-bytea-1.0.1.tgz](https://registry.npmjs.org/postgres-bytea/-/postgres-bytea-1.0.1.tgz) |
+| `postgres-date` | `node_modules/postgres-date` | `1.0.7` | MIT (notice evidence pending) | no | [https://registry.npmjs.org/postgres-date/-/postgres-date-1.0.7.tgz](https://registry.npmjs.org/postgres-date/-/postgres-date-1.0.7.tgz) |
+| `postgres-interval` | `node_modules/postgres-interval` | `1.2.0` | MIT (notice evidence pending) | no | [https://registry.npmjs.org/postgres-interval/-/postgres-interval-1.2.0.tgz](https://registry.npmjs.org/postgres-interval/-/postgres-interval-1.2.0.tgz) |
+| `split2` | `node_modules/split2` | `4.2.0` | ISC (notice evidence pending) | no | [https://registry.npmjs.org/split2/-/split2-4.2.0.tgz](https://registry.npmjs.org/split2/-/split2-4.2.0.tgz) |
+| `xtend` | `node_modules/xtend` | `4.0.2` | MIT (notice evidence pending) | no | [https://registry.npmjs.org/xtend/-/xtend-4.0.2.tgz](https://registry.npmjs.org/xtend/-/xtend-4.0.2.tgz) |
+
 ## Font packaging and first-party rights
 
-The current release contains **zero font binaries**. `public/fonts/INTER-LICENSE.txt` and `public/fonts/NOTO-LICENSE.txt` are retained historical upstream notices; the interface uses operating-system font stacks. Earlier descriptions of nine self-hosted WOFF2 subsets are historical. See `public/fonts/README-FONTS.md` before adding fonts.
+The source release contains **zero committed font binaries**. The Vercel build separately fetches Noto Sans Arabic 5.3.0 and its OFL notice; its runtime asset provenance must be reviewed separately. `public/fonts/INTER-LICENSE.txt` and `public/fonts/NOTO-LICENSE.txt` are retained historical upstream notices; the interface uses operating-system font stacks. Earlier descriptions of nine self-hosted WOFF2 subsets are historical. See `public/fonts/README-FONTS.md` before adding fonts.
 
 The seller supplied no documentary source/asset ownership evidence. This inventory does not establish rights to ShopEasy source, documentation, branding, SVG illustrations, generated imagery or buyer uploads. Buyer editing/rebranding intent is recorded only in `SELLER-PROTECTION-PACK/BUYER-USE-INTENT.md`. Existing grants remain UNKNOWN and `LICENSE.txt` stays draft-only. See `RIGHTS-CLEARANCE-REGISTER.md` and `ASSET-PROVENANCE-REGISTER.md`.
 

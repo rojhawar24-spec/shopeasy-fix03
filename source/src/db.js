@@ -12,7 +12,7 @@ import { allocateCouponDiscountAcrossItems, maxRefundForRequestCents, availableR
 import { normalizeProductGallery } from './product-images.js';
 import { productArrivalKey, validStoredArrival, defaultArrivalStart } from './product-arrival-policy.js';
 import { normalizeCatalogSort } from './shop-filters.js';
-import { isTestOrder, mayCreateTestOrder } from './services/checkout-access.js';
+import { isTestOrder, mayCreateTestOrder, TEST_ORDER_PREFIX } from './services/checkout-access.js';
 import { normalizeBankTransferConfig, buildBankTransferSnapshot, normalizeBankTransactionReference, parseBankTransferSnapshot } from './services/bank-transfer.js';
 import { canCancelOpenOrder, canRequestOrderCancellation } from './order-cancellation-rules.js';
 import { validCustomerApprovalPasswordHash } from './customer-approval-rules.js';
@@ -1438,8 +1438,8 @@ async function getCompletedProductAccounting(productIds=null) {
   const rows=await getRows(`SELECT o.id AS accounting_order_id,o.discount_cents,o.bundle_discount_cents,o.tax_cents,o.product_tax_cents,o.tax_included,o.tax_rate_bps,o.tax_rule_snapshot,o.shipping_cents,
     oi.id,oi.product_id,oi.quantity,oi.unit_cost_cents,oi.total_cents
     FROM orders o JOIN order_items oi ON oi.order_id=o.id
-    WHERE o.status='completed' AND (o.payment_provider<>'cash_on_delivery' OR o.payment_reference LIKE 'cash_received:%')${filter}
-    ORDER BY o.id,oi.id`,productIds||[]);
+    WHERE o.status='completed' AND (o.payment_provider<>'cash_on_delivery' OR o.payment_reference LIKE 'cash_received:%') AND substr(COALESCE(o.customer_note,''),1,?)<>?${filter}
+    ORDER BY o.id,oi.id`,[TEST_ORDER_PREFIX.length,TEST_ORDER_PREFIX,...(productIds||[])]);
   const orders=new Map();
   for(const row of rows){
     if(!orders.has(Number(row.accounting_order_id))) orders.set(Number(row.accounting_order_id),{order:row,items:[]});
@@ -1467,15 +1467,16 @@ async function getCompletedProductAccounting(productIds=null) {
 }
 
 export async function getDashboardStats() {
-  const [products,orders,customers,stories,accounting,lowStock] = await Promise.all([
+  const [products,orders,testOrders,customers,stories,accounting,lowStock] = await Promise.all([
     getRow(`SELECT COUNT(*) AS total, SUM(CASE WHEN p.active=1 THEN 1 ELSE 0 END) AS active, SUM(CASE WHEN p.active=1 AND (CASE WHEN EXISTS(SELECT 1 FROM product_variants pv WHERE pv.product_id=p.id AND pv.active=1) THEN (SELECT COALESCE(SUM(MAX(pv.stock-pv.reserved_stock,0)),0) FROM product_variants pv WHERE pv.product_id=p.id AND pv.active=1) ELSE MAX(p.stock-p.reserved_stock,0) END)<=0 THEN 1 ELSE 0 END) AS sold_out FROM products p`),
-    getRow(`SELECT COUNT(*) AS total, SUM(CASE WHEN status='pending' THEN 1 ELSE 0 END) AS pending, COALESCE(SUM(CASE WHEN status IN ('paid','processing','shipped','completed') AND (payment_provider<>'cash_on_delivery' OR payment_reference LIKE 'cash_received:%') THEN total_cents ELSE 0 END),0) AS revenue FROM orders`),
+    getRow(`SELECT COUNT(*) AS total, SUM(CASE WHEN status='pending' THEN 1 ELSE 0 END) AS pending, COALESCE(SUM(CASE WHEN status IN ('paid','processing','shipped','completed') AND (payment_provider<>'cash_on_delivery' OR payment_reference LIKE 'cash_received:%') THEN total_cents ELSE 0 END),0) AS revenue FROM orders WHERE substr(COALESCE(customer_note,''),1,?)<>?`,[TEST_ORDER_PREFIX.length,TEST_ORDER_PREFIX]),
+    getRow("SELECT COUNT(*) AS total, COALESCE(SUM(CASE WHEN status='pending' THEN 1 ELSE 0 END),0) AS pending FROM orders WHERE substr(COALESCE(customer_note,''),1,?)=?",[TEST_ORDER_PREFIX.length,TEST_ORDER_PREFIX]),
     getRow("SELECT COUNT(*) AS total FROM users WHERE role='customer'"),
     getRow("SELECT COUNT(*) AS total, SUM(CASE WHEN active=1 AND datetime(published_at)<=datetime('now') AND datetime(expires_at)>=datetime('now') THEN 1 ELSE 0 END) AS live FROM stories"),
     getCompletedProductAccounting().then(result=>result.accounting),
     getRow(`SELECT COUNT(*) AS count FROM (SELECT p.id FROM products p WHERE p.active=1 AND NOT EXISTS(SELECT 1 FROM product_variants pv WHERE pv.product_id=p.id AND pv.active=1) AND MAX(p.stock-p.reserved_stock,0)<=p.reorder_level UNION ALL SELECT pv.id FROM product_variants pv JOIN products p ON p.id=pv.product_id WHERE p.active=1 AND pv.active=1 AND MAX(pv.stock-pv.reserved_stock,0)<=p.reorder_level)`)
   ]);
-  return { products, orders, customers, stories, accounting, lowStock };
+  return { products, orders, testOrders, customers, stories, accounting, lowStock };
 }
 
 export async function listCategories({activeOnly=false}={}) {
