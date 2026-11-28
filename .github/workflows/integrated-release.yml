@@ -33,6 +33,8 @@ jobs:
   sqlite:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    outputs:
+      test_count: ${{ steps.complete-tests.outputs.test_count }}
     defaults:
       run:
         working-directory: source
@@ -45,7 +47,14 @@ jobs:
           node-version: '24.22.2'
       - run: npm ci --include=dev
       - run: npm run check
-      - run: npm test
+      - name: Run every SQLite test and require complete non-skipped evidence
+        id: complete-tests
+        run: |
+          set -euo pipefail
+          npm test 2>&1 | tee "$RUNNER_TEMP/shopeasy-sqlite-tests.log"
+          node scripts/release-test-evidence.mjs test-output "$RUNNER_TEMP/shopeasy-sqlite-tests.log" > "$RUNNER_TEMP/shopeasy-sqlite-evidence.json"
+          cat "$RUNNER_TEMP/shopeasy-sqlite-evidence.json"
+          node --input-type=module -e 'import fs from "node:fs";const evidence=JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP+"/shopeasy-sqlite-evidence.json","utf8"));fs.appendFileSync(process.env.GITHUB_OUTPUT,"test_count="+evidence.counts.tests+"\n");'
       - name: Source security and release audit
         if: ${{ always() }}
         run: npm run audit:static
@@ -228,10 +237,14 @@ jobs:
       - name: Fresh install, full verification, archive and re-extraction
         working-directory: ${{ runner.temp }}/shopeasy-release-source
         run: npm run release:verify -- --output "$RUNNER_TEMP/shopeasy-verified-package"
-      - name: Report failed packaging check identities without exposing private verification logs
-        if: ${{ failure() }}
+      - name: Require package tests to match the complete SQLite test count and report safe failure locations
+        if: ${{ always() }}
+        env:
+          EXPECTED_SQLITE_TEST_COUNT: ${{ needs.sqlite.outputs.test_count }}
         run: |
-          node --input-type=module -e 'import fs from "node:fs"; import path from "node:path"; const p=path.join(process.env.RUNNER_TEMP,"shopeasy-verified-package","verification-log.json"); if(!fs.existsSync(p)){console.log("Packaging did not reach the private verification log.");}else{const r=JSON.parse(fs.readFileSync(p,"utf8")); for(const c of r.results ?? [])console.log(JSON.stringify({check:c.name,exit_code:c.exit_code,signal:c.signal})); for(const c of r.results ?? [])if(c.name==="typecheck:core" && c.exit_code!==0)for(const line of String(c.output??"").split(/\r?\n/).filter(s=>/^src\/[A-Za-z0-9_./-]+\(\d+,\d+\): error TS\d+:/.test(s)).slice(0,30))console.log(line.slice(0,500));}'
+          set -euo pipefail
+          test -n "$EXPECTED_SQLITE_TEST_COUNT"
+          node source/scripts/release-test-evidence.mjs package-log "$RUNNER_TEMP/shopeasy-verified-package/verification-log.json" "$EXPECTED_SQLITE_TEST_COUNT"
       - name: Check final ZIP digest and publish only verified technical archive
         working-directory: ${{ runner.temp }}/shopeasy-verified-package
         run: |

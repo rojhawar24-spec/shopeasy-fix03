@@ -20,7 +20,7 @@ try {
   const environment=isolatedEnvironment(process.env,directory);
   environment.SHOPEASY_TEST_ROOT=directory;
   const preload=pathToFileURL(path.join(root,'scripts/test-environment.mjs')).href;
-  child=spawn(process.execPath,['--import',preload,'--test',...files],{cwd:root,env:environment,stdio:'inherit',windowsHide:true});
+  child=spawn(process.execPath,['--import',preload,'--test','--test-reporter=spec',...files],{cwd:root,env:environment,stdio:'inherit',windowsHide:true});
   process.once('SIGINT',onInterrupt);process.once('SIGTERM',onTerminate);
   const result=await new Promise((resolve,reject)=>{child.once('error',reject);child.once('exit',(code,signal)=>resolve({code,signal}));});
   process.exitCode=result.code??(result.signal==='SIGINT'?130:1);
