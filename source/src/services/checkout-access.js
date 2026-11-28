@@ -4,6 +4,19 @@ export function resolveCheckoutAccess({postgresDeployment=false,environment='',d
   if(!postgresDeployment)return {managerTest:false,quoteOnly:false};
   if(environment!=='production')return {managerTest:false,quoteOnly:true};
   if(!demoIdentity)return {managerTest:false,quoteOnly:false};
-  const managerTest=user?.role==='manager'&&Number(user.mfa_enabled)===1;
+  const managerTest=mayCreateTestOrder(user);
   return {managerTest,quoteOnly:!managerTest};
+}
+
+// The prefix is reserved for server-created, explicitly non-fulfillable orders.
+// Preserve compatibility with previously stored test orders without a migration.
+export const TEST_ORDER_PREFIX='[TEST ORDER - DO NOT SHIP]';
+export function isTestOrder(order){
+  return typeof order?.customer_note==='string'&&order.customer_note.startsWith(TEST_ORDER_PREFIX);
+}
+export function testOrderNote(note=''){
+  return (TEST_ORDER_PREFIX+' '+String(note)).slice(0,500);
+}
+export function mayCreateTestOrder(user){
+  return user?.role==='manager'&&Number(user.mfa_enabled)===1;
 }

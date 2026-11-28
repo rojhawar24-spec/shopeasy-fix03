@@ -113,7 +113,13 @@
       </div>
     <% } %>
 
-    <% if (order.status === 'pending' && order.payment_provider === 'bank_transfer') { %>
+    <% if (typeof isTestOrder==='function' && isTestOrder(order)) { %>
+      <div class="alert" role="status"><strong>TEST ORDER — DO NOT SHIP</strong><p>This order is for testing only. Do not collect payment or arrange delivery. Only cancellation is available for open test orders.</p></div>
+      <% if(['pending','processing'].includes(order.status)){ %><form method="post" action="/admin/orders/status" data-confirm="Cancel test order and release reserved stock?"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="id" value="<%= order.id %>"><input type="hidden" name="status" value="cancelled"><button type="submit" class="btn btn-danger">Cancel test order</button></form><% } %>
+    <% } else if (order.status === 'pending' && order.payment_provider === 'cash_on_delivery') { %>
+      <div class="tip-box" role="status"><strong>Cash on delivery — awaiting acceptance</strong><p>Verify the delivery details and reserved stock before accepting. No cash payment has been recorded.</p></div>
+      <div class="form-actions"><form method="post" action="/admin/orders/status" data-confirm="Accept this cash-on-delivery order?"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="id" value="<%= order.id %>"><input type="hidden" name="status" value="processing"><button type="submit" class="btn btn-dark">Accept order</button></form><form method="post" action="/admin/orders/status" data-confirm="Cancel this order and release reserved stock?"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="id" value="<%= order.id %>"><input type="hidden" name="status" value="cancelled"><button type="submit" class="btn btn-danger">Cancel order</button></form></div>
+    <% } else if (order.status === 'pending' && order.payment_provider === 'bank_transfer') { %>
       <div class="alert" role="status">
         <strong>Bank transfer awaiting manual verification</strong>
         <p>The order is still unpaid. Compare the real incoming bank statement with this order. Confirm only after the exact amount has settled and the transaction reference is visible in your bank account. A customer screenshot or their statement is not proof of receipt.</p>

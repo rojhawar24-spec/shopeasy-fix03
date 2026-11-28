@@ -12,6 +12,7 @@ import { allocateCouponDiscountAcrossItems, maxRefundForRequestCents, availableR
 import { normalizeProductGallery } from './product-images.js';
 import { productArrivalKey, validStoredArrival, defaultArrivalStart } from './product-arrival-policy.js';
 import { normalizeCatalogSort } from './shop-filters.js';
+import { isTestOrder, mayCreateTestOrder } from './services/checkout-access.js';
 import { normalizeBankTransferConfig, buildBankTransferSnapshot, normalizeBankTransactionReference, parseBankTransferSnapshot } from './services/bank-transfer.js';
 import { canCancelOpenOrder, canRequestOrderCancellation } from './order-cancellation-rules.js';
 import { validCustomerApprovalPasswordHash } from './customer-approval-rules.js';
@@ -2524,10 +2525,12 @@ export function effectivePrice(product, now = new Date()) {
   return applyPercentDiscountCents(base, getProductDiscountPercent(product));
 }
 
-export async function createOrderAtomic({userId, email, guestAccessTokenHash=null, customerPhone='', items, shipping, shippingCents=0, taxCents=0, taxRateBps=null, taxIncluded=false, taxRuleSnapshot='', shippingRuleSnapshot='', pricingConfiguration=null, expectedPricing=null, customerNote='', currency='EUR', coupon=null, paymentProvider='cash_on_delivery', paymentCredentialFingerprint='', bankTransferDetails=null, clientToken, termsAcceptedAt, termsLocale='en', termsPolicyHash='', giftCardCode='', expectedCheckoutSession=null}) {
+export async function createOrderAtomic({userId, email, guestAccessTokenHash=null, customerPhone='', items, shipping, shippingCents=0, taxCents=0, taxRateBps=null, taxIncluded=false, taxRuleSnapshot='', shippingRuleSnapshot='', pricingConfiguration=null, expectedPricing=null, customerNote='', currency='EUR', coupon=null, paymentProvider='cash_on_delivery', paymentCredentialFingerprint='', bankTransferDetails=null, clientToken, termsAcceptedAt, termsLocale='en', termsPolicyHash='', giftCardCode='', expectedCheckoutSession=null, testOrder=false}) {
   if (!Array.isArray(items) || items.length === 0) throw new Error('EMPTY_CART');
   if (typeof clientToken !== 'string' || !/^[A-Za-z0-9_-]{24,100}$/.test(clientToken)) throw new Error('INVALID_IDEMPOTENCY');
   if (!['cash_on_delivery','mollie','bank_transfer','gift_card'].includes(paymentProvider)) throw new Error('INVALID_PAYMENT_PROVIDER');
+  if(typeof testOrder!=='boolean'||testOrder!==isTestOrder({customer_note:customerNote}))throw new Error('INVALID_TEST_ORDER');
+  if(testOrder&&(!userId||!expectedCheckoutSession||paymentProvider!=='cash_on_delivery'))throw new Error('INVALID_TEST_ORDER');
   const paymentCredentialFingerprintValue=paymentProvider==='mollie'?String(paymentCredentialFingerprint||''):'';
   if(paymentProvider==='gift_card'&&!validGiftCardCode(giftCardCode))throw new Error('GIFT_CARD_INVALID');
   if(paymentProvider!=='gift_card'&&giftCardCode)throw new Error('GIFT_CARD_UNEXPECTED');
@@ -2562,6 +2565,10 @@ export async function createOrderAtomic({userId, email, guestAccessTokenHash=nul
       const now=Date.now();
       const session=await getRow('SELECT user_id FROM sessions WHERE id=? AND cart_revision=? AND checkout_idempotency_key=? AND expires_at>? AND absolute_expires_at>?',[id,revision,clientToken,now,now],tx);
       if(!session||(session.user_id??null)!==(userId??null))throw new Error('CHECKOUT_SESSION_CHANGED');
+    }
+    if(testOrder){
+      const manager=await getRow('SELECT role,mfa_enabled FROM users WHERE id=?',[userId],tx);
+      if(!mayCreateTestOrder(manager))throw new Error('INVALID_TEST_ORDER');
     }
     if (pricingConfiguration && typeof pricingConfiguration === 'object') {
       const expectedSettings = [
@@ -2785,8 +2792,8 @@ async function acceptPendingCashOnDeliveryOrder(id, actorUserId=null) {
   // after their inventory reservation has gone missing.
   const tx=await db.transaction('write');
   try {
-    const order=await getRow("SELECT id,status,payment_provider FROM orders WHERE id=?",[id],tx);
-    if(!order||order.status!=='pending'||order.payment_provider!=='cash_on_delivery') {
+    const order=await getRow("SELECT id,status,payment_provider,customer_note FROM orders WHERE id=?",[id],tx);
+    if(!order||isTestOrder(order)||order.status!=='pending'||order.payment_provider!=='cash_on_delivery') {
       await tx.rollback();
       return false;
     }
@@ -2818,7 +2825,7 @@ async function completeCashOnDeliveryOrder(id, actorUserId=null) {
   const tx=await db.transaction('write');
   try {
     const order=await getRow("SELECT * FROM orders WHERE id=? AND status='shipped' AND payment_provider='cash_on_delivery'",[id],tx);
-    if(!order){await tx.rollback();return false;}
+    if(!order||isTestOrder(order)){await tx.rollback();return false;}
     const items=await getRows('SELECT * FROM order_items WHERE order_id=?',[id],tx);
     for(const item of items){
       const changed = item.variant_id
@@ -2927,7 +2934,7 @@ async function completePaidGiftCardOrder(id, actorUserId=null) {
 
 
 export async function setOrderStatus(id,status,actorUserId=null) {
-  const order=await getRow('SELECT status,payment_provider,cancellation_request_reason FROM orders WHERE id=?',[id]);
+  const order=await getRow('SELECT status,payment_provider,cancellation_request_reason,customer_note FROM orders WHERE id=?',[id]);
   const current=order?.status;
   const allowed = {
     paid: new Set(['processing']),
@@ -2938,6 +2945,8 @@ export async function setOrderStatus(id,status,actorUserId=null) {
     pending: new Set(['cancelled'])
   };
   if (!current) return false;
+  // Test orders can be cancelled to release stock, but never fulfilled or paid.
+  if(isTestOrder(order)&&status!=='cancelled')return false;
   if(current==='pending'&&status==='processing') {
     if(order.payment_provider!=='cash_on_delivery') return false;
     return acceptPendingCashOnDeliveryOrder(id,actorUserId);

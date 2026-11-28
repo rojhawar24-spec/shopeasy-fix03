@@ -52,7 +52,7 @@ const checkoutIntegration=spawnSync(process.execPath,['scripts/run-tests.mjs',
   'test/checkout-template-recovery.test.js','test/order-hardening.test.js','test/payment-providers.test.js',
   'test/order-return-currency-and-discount.test.js','test/cart-coupon-bundle-minimum.test.js',
   'test/checkout-r7-journey.test.js','test/r22-fix4-checkout-variant-regression.test.js',
-  'test/checkout-access.test.js','test/checkout-session-revision.integration.test.js'
+  'test/checkout-access.test.js','test/checkout-session-revision.integration.test.js','test/checkout-fulfillment.integration.test.js'
 ],{cwd,stdio:'inherit',shell:false,timeout:180000});
 if(checkoutIntegration.error||checkoutIntegration.status!==0)throw new Error('Preview checkout integration check failed');
 console.info('Isolated checkout integration checks passed.');
