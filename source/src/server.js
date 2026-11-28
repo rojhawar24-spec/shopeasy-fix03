@@ -1,4 +1,5 @@
 import { customerText } from './customer-page-copy.js';
+import { createPriceFormatter, readPolicySet } from './storefront-read-optimizations.js';
 import { pageText } from './home-login-copy.js';
 import { privacyActionCopy } from './privacy-action-copy.js';
 import express from 'express';
@@ -656,7 +657,7 @@ app.locals.formatDateTimeDisplay = formatDateTimeDisplay;
 app.locals.formatRelativeTime = (value)=>{ const timestamp=parseStoredTimestamp(value).getTime(); if(!Number.isFinite(timestamp)) return 'Unknown date'; const seconds=Math.max(0,Math.floor((Date.now()-timestamp)/1000)); if(seconds<60) return 'Just now'; if(seconds<3600){const n=Math.floor(seconds/60);return `${n} ${n===1?'minute':'minutes'} ago`;} if(seconds<86400){const n=Math.floor(seconds/3600);return `${n} ${n===1?'hour':'hours'} ago`;} if(seconds<2592000){const n=Math.floor(seconds/86400);return `${n} ${n===1?'day':'days'} ago`;} if(seconds<31536000){const n=Math.floor(seconds/2592000);return `${n} ${n===1?'month':'months'} ago`;} const n=Math.floor(seconds/31536000);return `${n} ${n===1?'year':'years'} ago`; };
 app.locals.storeTimeZone = storeTimeZone;
 app.locals.licenseInfo = licenseInfo;
-app.locals.formatPrice = (minorUnits,currency=DEFAULT_STORE_CURRENCY) => { const code=isValidCurrency(currency)?String(currency).toUpperCase():'EUR'; const digits=currencyMinorUnitDigits(code); return new Intl.NumberFormat('en-GB',{style:'currency',currency:code,minimumFractionDigits:digits,maximumFractionDigits:digits}).format(Number(minorUnits||0)/currencyMinorUnitFactor(code)); };
+app.locals.formatPrice = createPriceFormatter('en-GB');
 app.locals.formatMoneyInput = formatMoneyInput;
 app.locals.baseEffectivePrice = (p) => baseEffectivePrice(p);
 app.locals.effectivePrice = (p) => dbEffectivePrice(p);
@@ -764,7 +765,7 @@ app.use(async(req,res,next)=>{
   // Keep language formatting separate from store currency/time-zone configuration.
   const displayLocale=getIntlLocaleForUi(locale);
   res.locals.formatDateTimeDisplay=(value,timeZone=storeTimeZone)=>formatDateTimeDisplay(value,timeZone,displayLocale);
-  res.locals.formatPrice = (minorUnits,currency=DEFAULT_STORE_CURRENCY) => { const code=isValidCurrency(currency)?String(currency).toUpperCase():DEFAULT_STORE_CURRENCY; const loc=displayLocale; const digits=currencyMinorUnitDigits(code); return new Intl.NumberFormat(loc,{style:'currency',currency:code,minimumFractionDigits:digits,maximumFractionDigits:digits}).format(Number(minorUnits||0)/currencyMinorUnitFactor(code)); };
+  res.locals.formatPrice = createPriceFormatter(displayLocale);
   const filterDigits = currencyMinorUnitDigits(res.locals.currency);
   res.locals.priceFilterStep = filterDigits === 0 ? '1' : `0.${'0'.repeat(filterDigits-1)}1`;
   res.locals.formatMoneyInput = formatMoneyInput;
@@ -983,9 +984,10 @@ const POLICY_LABELS = Object.freeze({
 });
 async function resolvePolicy(field, locale='en') {
   const baseKey=POLICY_FIELDS[field];
-  const [rawFallback,setupMode]=await Promise.all([
+  const [rawFallback,setupMode,translated]=await Promise.all([
     getSetting(baseKey,''),
-    getSetting('market_setup_mode',MARKET_SETUP_MODES.STANDARD)
+    getSetting('market_setup_mode',MARKET_SETUP_MODES.STANDARD),
+    locale==='en'?null:getSetting(`${baseKey}_${locale}`,'')
   ]);
   // Incomplete admin drafts must not be published to customers. The English terms
   // threshold follows the selected checkout profile; other policies need 40 chars.
@@ -994,22 +996,14 @@ async function resolvePolicy(field, locale='en') {
     : 40;
   const fallbackText=String(rawFallback||'').trim().length>=fallbackMinimum?String(rawFallback):'';
   if(locale==='en') return { body:fallbackText, actualLocale:'en', fallback:false };
-  const translated=await getSetting(`${baseKey}_${locale}`,'');
   if(String(translated).trim().length>=40) return { body:translated, actualLocale:locale, fallback:false };
   return { body:fallbackText, actualLocale:'en', fallback:Boolean(String(fallbackText).trim()), requestedLocale:locale };
 }
 
 async function policySetForSettings() {
-  const values={};
-  for(const field of Object.keys(POLICY_FIELDS)){
-    values[field]={};
-    values[field].en=await getSetting(POLICY_FIELDS[field],'');
-    values[field].ckb=await getSetting(`${POLICY_FIELDS[field]}_ckb`,'');
-    values[field].ar=await getSetting(`${POLICY_FIELDS[field]}_ar`,'');
-    values[field].nl=await getSetting(`${POLICY_FIELDS[field]}_nl`,'');
-    values[field].fr=await getSetting(`${POLICY_FIELDS[field]}_fr`,'');
-  }
-  return values;
+  // Start all policy reads in the same microtask so the PostgreSQL settings
+  // batcher can coalesce them. Preserve every existing policy key and fallback.
+  return readPolicySet(POLICY_FIELDS,getSetting);
 }
 
 async function buildAdminSettingsData(overrides={}) {

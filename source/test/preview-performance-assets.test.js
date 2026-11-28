@@ -23,3 +23,10 @@ test('preview cache busting and product editor script scoping are present',()=>{
   assert.ok(footer.includes('(?:new|save|[0-9]+'));
   assert.ok(footer.includes('product-image-preview.js'));
 });
+
+test('all newly shipped route-specific public scripts have explicit Vercel cache headers',()=>{
+  const config=JSON.parse(read('vercel.json'));
+  const sources=config.headers.map(entry=>entry.source);
+  assert.equal(new Set(sources).size,sources.length);
+  for(const name of ["cart-studio.js","category-scroll.js","checkout-auto-price-v1.js","checkout-studio.js","easy-photo-upload-v1.js","i18n-kmr.js"]) assert.ok(sources.includes('/js/'+name),name);
+});
