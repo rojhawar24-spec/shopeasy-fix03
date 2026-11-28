@@ -25,7 +25,8 @@ def complete(simulated=False, drawer=False):
     for kind, routes in (("public", PUBLIC_AXE), ("Manager", MANAGER_AXE)):
         for route in routes:
             axe(f"axe {kind} {locale} {route}")
-    for label in ("No-JavaScript localized Login", "Seller name in quick preview"):
+    for label in ("No-JavaScript localized Login", "Seller name in quick preview",
+                  "Collection accessible group", "Quantity accessible controls"):
         add(label, locale=locale)
     for width in widths:
         add("Navigation keyboard regression", locale=locale, width=width)

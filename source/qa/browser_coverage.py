@@ -72,7 +72,8 @@ def missing_full_coverage(report):
                 name = f"axe {kind} {locale} {route}"
                 if not has_axe(checks, name, locale):
                     missing.append(name)
-        for label in ("No-JavaScript localized Login", "Seller name in quick preview"):
+        for label in ("No-JavaScript localized Login", "Seller name in quick preview",
+                      "Collection accessible group", "Quantity accessible controls"):
             if not any(item["check"] == label and item.get("locale") == locale for item in checks):
                 missing.append(f"{label} {locale}")
         for label, expected in (("Navigation keyboard regression", nav_widths),

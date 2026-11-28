@@ -725,6 +725,32 @@ class Audit:
                     self.responsive(page)
                     require(not errors, "public-route-no-javascript-errors")
                     self.record("Public route responsive smoke", route=route, locale=locale, widths=self.args.widths, http_status=200, javascript_errors=0)
+                    if route == "/":
+                        heading = page.locator("#featured-collection-heading")
+                        require(heading.count() == 1 and heading.is_visible(), "collection-heading-present")
+                        name = heading.inner_text().strip()
+                        group = page.get_by_role("group", name=name, exact=True)
+                        require(bool(name) and group.count() == 1 and group.locator(".product-card").count() > 0, "collection-named-product-group")
+                        self.record("Collection accessible group", locale=locale, named_by_visible_heading=True)
+                    if route == "/product/qa-product-11":
+                        page.locator("[data-option-one-select]").select_option(value="Small")
+                        quantity = page.locator("#product-quantity")
+                        minus = page.locator('[data-product-qty-step="-1"]')
+                        plus = page.locator('[data-product-qty-step="1"]')
+                        names = []
+                        for control, symbol in ((minus, "−"), (plus, "+")):
+                            control.wait_for(state="visible")
+                            label = control.get_attribute("aria-label") or ""
+                            require(symbol in label and bool(label.replace(symbol, "").replace("(", "").replace(")", "").strip()), "quantity-symbol-and-description")
+                            require(page.get_by_role("button", name=label, exact=True).count() == 1, "quantity-control-accessible-name")
+                            names.append(label)
+                        require(names[0] != names[1] and quantity.input_value() == "1", "quantity-distinct-controls-at-minimum")
+                        require(minus.is_disabled() and plus.is_enabled(), "quantity-minimum-boundary")
+                        plus.press("Enter")
+                        require(quantity.input_value() == "2" and minus.is_enabled(), "quantity-enter-increments")
+                        minus.press("Space")
+                        require(quantity.input_value() == "1" and minus.is_disabled(), "quantity-space-decrements")
+                        self.record("Quantity accessible controls", locale=locale, distinct_symbol_labels=True, keyboard_operates=True, minimum_enforced=True)
                     if route in axe_routes:
                         page.set_viewport_size({"width": min(self.args.widths), "height": 900})
                         self.axe(page, f"axe public {locale} {route}")
