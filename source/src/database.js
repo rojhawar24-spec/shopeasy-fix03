@@ -64,6 +64,9 @@ const isLocalFileDatabase = /^file:/i.test(String(url || ''));
 // recommended journal mode for this single-instance file-backed deployment.
 // Do not send local SQLite PRAGMAs to the remote Turso/Cloudflare client.
 if (isLocalFileDatabase) {
+  // Independent processes can briefly hold the startup/schema write lock.
+  // Wait for that lock rather than immediately failing a valid cold start.
+  await rawClient.execute('PRAGMA busy_timeout = 5000');
   await rawClient.execute('PRAGMA journal_mode = WAL');
 }
 

@@ -30,6 +30,8 @@ const tokenB = 'sqlite-concurrency-token-checkout-b-002';
 before(async () => {
   store = await import('../src/db.js');
   database = store.default;
+  const timeout=await database.execute('PRAGMA busy_timeout');
+  assert.equal(Number(timeout.rows?.[0]?.timeout),5000,'local startup must tolerate a short cross-process lock');
   const journal = await database.execute('PRAGMA journal_mode');
   assert.equal(String(journal.rows?.[0]?.journal_mode || '').toLowerCase(), 'wal',
     'file-backed SQLite must use WAL so a read lock cannot strand a COMMIT');

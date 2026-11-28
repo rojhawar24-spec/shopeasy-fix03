@@ -45,7 +45,9 @@ function gatedImport(database) {
     child.once('exit',(status,signal)=>{
       clearTimeout(timer);
       if(signal||status!==0) {
-        const error=new Error(`Migration fixture did not complete: status=${status}, signal=${signal}`);
+        let diagnostic='unavailable';
+        try { const parsed=JSON.parse(output.trim()); diagnostic=JSON.stringify({code:parsed.code,constraint_failure:parsed.constraint_failure}); } catch {}
+        const error=new Error(`Migration fixture did not complete: status=${status}, signal=${signal}, diagnostic=${diagnostic}`);
         readyReject(error);reject(error);return;
       }
       try {resolve(JSON.parse(output.trim()));}
