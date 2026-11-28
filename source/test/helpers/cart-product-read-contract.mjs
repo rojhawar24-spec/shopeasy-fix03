@@ -29,4 +29,11 @@ export async function verifyCartProductReadContract(store,run){
   assert.equal(Number(fresh.variantsByProduct.get(second)[1].available_stock),2);
   assert.equal((await store.getCartProductData([])).products.size,0);
   await assert.rejects(store.getCartProductData(['1']),/Invalid cart product IDs/);
+  const exact=await store.countSellableProducts();
+  assert.ok(exact>=2);
+  assert.equal(await store.countSellableProducts({exact:false}),1);
+  const all=await store.listCategories(),nav=await store.listNavigationCategories();
+  const project=({id,parent_id,active,name,slug,sort_order})=>({id,parent_id,active,name,slug,sort_order});
+  assert.deepEqual(nav,all.map(project));
+  assert.ok(nav.every(row=>!Object.hasOwn(row,'product_count')&&!Object.hasOwn(row,'child_count')));
 }

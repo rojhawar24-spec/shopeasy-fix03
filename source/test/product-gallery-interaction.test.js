@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-function harness(source, {rtl=false, count=3, motion=false}={}) {
+function harness(source, {rtl=false, count=3, motion=false, connection={saveData:true}, loaded=true}={}) {
   class Element {
     constructor(tag='div') {
       this.tag=tag; this.dataset={}; this.attrs={}; this.children=[]; this.events={}; this.matches={};
@@ -33,17 +33,18 @@ function harness(source, {rtl=false, count=3, motion=false}={}) {
   root.append(stage,dialog,strip);stage.append(main,link);dialog.append(inner);inner.append(large,close);
   root.matches={'[data-product-main-image]':main,'[data-product-photo-expand]':link,'[data-product-photo-dialog]':dialog};
   dialog.matches={'[data-product-photo-large]':large,'[data-product-photo-close]':close};
-  main.src='/photo-1.jpg';main.alt='Original';main.dataset.gallerySelectionUrl=main.src;
+  main.src='/photo-1.jpg';main.alt='Original';main.dataset.gallerySelectionUrl=main.src;main.complete=loaded;main.naturalWidth=loaded?800:0;
   let observer=()=>{};
   const thumbs=Array.from({length:count},(_,i)=>{const b=new Element('button');b.dataset.imageUrl='/photo-'+(i+1)+'.jpg';b.addEventListener('click',()=>{main.dataset.gallerySelectionUrl=b.dataset.imageUrl;main.src=b.dataset.imageUrl;main.alt='Photo '+(i+1);observer();});strip.append(b);return b;});
   root.thumbs=thumbs;
   const document={querySelector:s=>s==='[data-product-gallery]'?root:null,documentElement:{lang:rtl?'kmr-Arab':'en-GB',dir:rtl?'rtl':'ltr'},body:{dataset:{motion:motion?'on':'off'}},baseURI:'https://shop.example/',createElement:t=>new Element(t),createElementNS:(ns,t)=>{const el=new Element(t);el.namespaceURI=ns;return el;}};
   class MutationObserver {constructor(fn){observer=fn;}observe(){}}
-  class Image extends Element {}
-  new Function('document','navigator','matchMedia','MutationObserver','Image','URL',source)(document,{connection:{saveData:true}},()=>({matches:false}),MutationObserver,Image,URL);
+  const warmImages=[],idleTasks=[];
+  class Image extends Element {constructor(){super('img');warmImages.push(this);}}
+  new Function('document','navigator','matchMedia','MutationObserver','Image','URL','requestIdleCallback',source)(document,{connection},()=>({matches:false}),MutationObserver,Image,URL,fn=>idleTasks.push(fn));
   const nav=root.children.find(el=>el.className==='product-gallery-nav is-stage');
   const dialogNav=inner.children.find(el=>el.className==='product-gallery-nav is-dialog');
-  return {root,stage,main,link,dialog,large,thumbs,nav,dialogNav,observer};
+  return {root,stage,main,link,dialog,large,thumbs,nav,dialogNav,observer,warmImages,idleTasks};
 }
 const source=readFileSync(new URL('../public/js/product-photo-zoom.js',import.meta.url),'utf8');
 
@@ -123,4 +124,25 @@ test('rapid photo changes cancel obsolete overlays and keep only the current tra
   await Promise.resolve();await Promise.resolve();await Promise.resolve();
   assert.equal(h.stage.children.filter(el=>el.className==='product-gallery-outgoing').length,0);
   assert.equal(h.main.src,'/photo-3.jpg');
+});
+
+test('gallery neighbour warmup waits for main image and browser idle time',()=>{
+  const h=harness(source,{loaded:false,connection:{effectiveType:'4g'}});
+  assert.equal(h.idleTasks.length,0);
+  h.main.complete=true;h.main.naturalWidth=800;h.main.emit('load');
+  assert.equal(h.idleTasks.length,1);
+  assert.equal(h.warmImages.length,0);
+  h.idleTasks.shift()({timeRemaining:()=>10});
+  assert.equal(h.warmImages.length,2);
+  assert.ok(h.warmImages.every(i=>i.fetchPriority==='low'));
+  h.observer();h.idleTasks.shift()({timeRemaining:()=>10});
+  assert.equal(h.warmImages.length,2);
+});
+test('gallery warmup never starts on data saver or slow networks',()=>{
+  for(const connection of [{saveData:true},{effectiveType:'slow-2g'},{effectiveType:'2g'},{effectiveType:'3g'}]){
+    const h=harness(source,{connection});
+    h.main.emit('load');
+    assert.equal(h.idleTasks.length,0);
+    assert.equal(h.warmImages.length,0);
+  }
 });

@@ -1479,6 +1479,13 @@ export async function getDashboardStats() {
   return { products, orders, testOrders, customers, stories, accounting, lowStock };
 }
 
+// Navigation needs the full parent graph, including inactive ancestors, but
+// never needs per-category product counts or management history.
+export async function listNavigationCategories() {
+  return getRows(`SELECT c.id,c.parent_id,c.active,c.name,c.slug,c.sort_order
+    FROM categories c
+    ORDER BY CASE WHEN c.parent_id IS NULL THEN 0 ELSE 1 END,c.sort_order,c.name COLLATE NOCASE`);
+}
 export async function listCategories({activeOnly=false}={}) {
   const where=activeOnly?'WHERE c.active=1':'';
   const productCountWhere=activeOnly?' AND pr.active=1':'';
@@ -1691,6 +1698,13 @@ export async function countProducts({search='', searchAlternatives=[], category=
 const productAvailabilitySql = `CASE WHEN EXISTS(SELECT 1 FROM product_variants pv WHERE pv.product_id=p.id AND pv.active=1)
   THEN (SELECT COALESCE(SUM(MAX(pv.stock-pv.reserved_stock,0)),0) FROM product_variants pv WHERE pv.product_id=p.id AND pv.active=1)
   ELSE MAX(p.stock-p.reserved_stock,0) END`;
+// Public navigation only needs the existence of a sellable product. Manager
+// readiness retains the exact count; never cache the result across requests.
+export async function countSellableProducts({exact=true}={}) {
+  const predicate=`FROM products p WHERE p.active=1 AND p.price_cents>0 AND (${productAvailabilitySql})>0`;
+  const result=await getRow(exact?`SELECT COUNT(*) AS c ${predicate}`:`SELECT 1 AS c ${predicate} LIMIT 1`);
+  return Number(result?.c||0);
+}
 export async function getProductBySlug(slug) {
   return getRow(`SELECT p.*, c.name AS category_name, c.slug AS category_slug, ${productAvailabilitySql} AS available_stock,
     (SELECT COUNT(*) FROM product_variants pv WHERE pv.product_id=p.id AND pv.active=1) AS variant_count

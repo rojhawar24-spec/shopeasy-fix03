@@ -35,8 +35,11 @@
     if (layer) { layer.remove(); layer = null; }
   };
   const warm = new Set();
+  let warmScheduled=false;
+  const mayWarm = () => thumbs.length>1 && !navigator.connection?.saveData &&
+    !['slow-2g','2g','3g'].includes(navigator.connection?.effectiveType) && !document.hidden;
   const preload = () => {
-    if (thumbs.length < 2 || navigator.connection?.saveData) return;
+    if (!mayWarm() || !main.complete || !main.naturalWidth) return;
     const i = index();
     for (const n of new Set(i < 0 ? [0,thumbs.length-1] : [(i+1+thumbs.length)%thumbs.length,(i-1+thumbs.length)%thumbs.length])) {
       const url = abs(thumbs[n].dataset.imageUrl);
@@ -44,6 +47,17 @@
       warm.add(url);
       const img = new Image(); img.decoding = 'async'; img.fetchPriority = 'low'; img.src = url;
     }
+  };
+  // Don't compete with the main product photograph or a slow/mobile connection.
+  // An idle task reads the current selection, not a stale queued selection.
+  const scheduleWarm = () => {
+    if (warmScheduled || !mayWarm() || !main.complete || !main.naturalWidth) return;
+    if (typeof requestIdleCallback !== 'function') return;
+    warmScheduled=true;
+    requestIdleCallback(deadline=>{
+      warmScheduled=false;
+      if(deadline.timeRemaining()>5)preload();
+    });
   };
   const syncDialog = () => {
     if (!dialog.open) return;
@@ -65,7 +79,7 @@
     });
     for (const c of counters) c.textContent = i < 0 ? words[3] : (i+1) + ' / ' + thumbs.length;
     syncDialog();
-    preload();
+    scheduleWarm();
   };
   const changed = () => {
     const url = current();
@@ -145,7 +159,7 @@
     };
     swipe(stage); swipe(large);
   }
-  main.addEventListener('load',()=>{ if (!displayed) displayed=current(); });
+  main.addEventListener('load',()=>{ if (!displayed) displayed=current(); scheduleWarm(); });
   main.addEventListener('error',removeLayer);
   new MutationObserver(changed).observe(main,{attributes:true,attributeFilter:['src','alt','data-gallery-selection-url']});
   link.addEventListener('click', event => {
