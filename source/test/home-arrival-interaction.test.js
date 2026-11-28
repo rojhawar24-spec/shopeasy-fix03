@@ -7,7 +7,7 @@ const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
 const retail=read('public/js/retail-2027.js'),home=read('views/home.ejs'),server=read('src/server.js');
 const renderEjs=(template,locals)=>ejs.render(template,locals);
 
-function harness(source,{checked=false,reduced=false,missing=false,legacy=false}={}){
+function harness(source,{checked=false,reduced=false,missing=false,legacy=false,readyState='loading'}={}){
   const events=new Map(),add=(target,event,fn)=>events.set(target+':'+event,fn);
   const style=()=>({removeProperty(k){delete this[k.replace(/-([a-z])/g,(_,s)=>s.toUpperCase())];}});
   const label={title:''};
@@ -15,13 +15,16 @@ function harness(source,{checked=false,reduced=false,missing=false,legacy=false}
   const clone={style:style(),addEventListener:(e,f)=>add('clone',e,f)};
   const track={style:style(),getBoundingClientRect:()=>({left:-160}),querySelector:()=>clone};
   const ribbon={style:style(),scrollLeft:0,scrollWidth:900,clientWidth:320,getBoundingClientRect:()=>({left:0}),querySelector:()=>track,contains:n=>n==='inside',addEventListener:(e,f)=>add('ribbon',e,f)};
-  const section={querySelector:s=>s==='.arrival-ribbon'?ribbon:pause};
+  const frames=[],classes=new Set();
+  const section={querySelector:s=>s==='.arrival-ribbon'?ribbon:pause,classList:{add:name=>classes.add(name),contains:name=>classes.has(name)}};
+  const advanceFrame=()=>{const pending=frames.splice(0);for(const cb of pending)cb();};
   const media={matches:reduced,addListener:f=>add('media','change',f)};
   if(!legacy)media.addEventListener=(e,f)=>add('media',e,f);
   const begin=source.indexOf('// HOME ARRIVALS START'),end=source.indexOf('// HOME ARRIVALS END');
   if(begin<0||end<=begin)throw new Error('Missing arrival behavior');
-  new Function('q','window',source.slice(begin,end))(s=>missing?null:section,{matchMedia:()=>media});
-  return {pause,clone,track,ribbon,label,media,events,emit:(target,event,data)=>events.get(target+':'+event)?.(data)};
+  const win={matchMedia:()=>media,addEventListener:(e,fn)=>add('window',e,fn)};
+  new Function('q','window','document','requestAnimationFrame',source.slice(begin,end))(s=>missing?null:section,win,{readyState},fn=>frames.push(fn));
+  return {pause,clone,track,ribbon,label,media,events,frames,classes,advanceFrame,emit:(target,event,data)=>events.get(target+':'+event)?.(data)};
 }
 function arrivalTemplate(home){
   const start=home.indexOf('<% if (newProducts && newProducts.length) {');
@@ -75,6 +78,24 @@ test('duplicate links do not steal focus and real links retain keyboard navigati
   h.ribbon.scrollLeft=90;h.emit('ribbon','focusout',{relatedTarget:null});
   assert.equal(h.ribbon.scrollLeft,90);
   assert.equal(harness(retail,{missing:true}).events.size,0);
+});
+
+test('arrivals animation waits for the load event and two browser frames',()=>{
+  const h=harness(retail);
+  assert.equal(h.frames.length,0);
+  assert.equal(h.classes.has('arrival-motion-ready'),false);
+  h.emit('window','load');
+  assert.equal(h.frames.length,1);
+  h.advanceFrame();
+  assert.equal(h.classes.has('arrival-motion-ready'),false);
+  assert.equal(h.frames.length,1);
+  h.advanceFrame();
+  assert.equal(h.classes.has('arrival-motion-ready'),true);
+  const loaded=harness(retail,{readyState:'complete'});
+  assert.equal(loaded.frames.length,1);
+  loaded.advanceFrame();
+  loaded.advanceFrame();
+  assert.equal(loaded.classes.has('arrival-motion-ready'),true);
 });
 
 test('arrival template handles zero, one and five products without duplicate static cards',()=>{

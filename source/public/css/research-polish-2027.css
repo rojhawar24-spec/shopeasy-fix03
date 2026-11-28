@@ -1464,8 +1464,8 @@ body.is-storefront-app #featured .home-empty-state{grid-column:1/-1}
 @media(max-width:320px){body.is-storefront-app :is(#featured,.shop-editorial) .product-grid-signature{grid-template-columns:minmax(0,1fr)}}
 
 /* Home collection rail: stable card widths, native touch scrolling. */
-body.is-storefront-app #featured .home-product-rail{display:flex;flex-wrap:nowrap;align-items:stretch;gap:clamp(12px,1.6vw,24px);overflow-x:auto;overflow-y:hidden;scroll-snap-type:x proximity;scroll-behavior:smooth;overscroll-behavior-inline:contain;scrollbar-width:thin;padding:4px 2px 14px;min-width:0;max-width:100%}
-body.is-storefront-app #featured .home-product-rail>.product-card-signature{flex:0 0 clamp(210px,23%,310px);min-width:0;scroll-snap-align:start}
+body.is-storefront-app #featured .home-product-rail{display:flex;flex-wrap:nowrap;align-items:stretch;gap:clamp(12px,1.6vw,24px);overflow-x:auto;overflow-y:hidden;scroll-snap-type:none;overflow-anchor:none;scroll-behavior:smooth;overscroll-behavior-inline:contain;scrollbar-width:thin;padding:4px 2px 14px;min-width:0;max-width:100%}
+body.is-storefront-app #featured .home-product-rail>.product-card-signature{flex:0 0 clamp(210px,23%,310px);min-width:0;scroll-snap-align:none}
 body.is-storefront-app #featured .section-head>.text-link{margin-inline-start:auto}
 body.is-storefront-app #featured .section-head{display:flex;align-items:center;gap:12px}
 body.is-storefront-app .category-scroll-arrow svg{display:block;width:18px;height:18px;pointer-events:none}

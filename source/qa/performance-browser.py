@@ -87,6 +87,18 @@ def main():
                                 # Mobile auto-zoom must not turn a wide layout into a false pass.
                                 values["horizontalOverflow"]=max(values["horizontalOverflow"], values["scrollWidth"]-viewport["width"])
                                 result={"profile":profile,"locale":locale,"route":route,"repeat":repeat+1,**values}
+                                # Exercise the actual mobile rail AFTER collecting cold paint metrics.
+                                # The CSS must never snap the rail to a card before the first user action.
+                                if mobile and route=="/":
+                                    stage="home-rail-initial-position"
+                                    rail=page.locator("#featured .home-product-rail")
+                                    initial=rail.evaluate("""e=>({offset:e.scrollLeft,overflow:e.scrollWidth-e.clientWidth,snap:getComputedStyle(e).scrollSnapType})""")
+                                    if initial["snap"]!="none" or abs(initial["offset"])>1 or initial["overflow"]<10:
+                                        raise RuntimeError("Unexpected initial rail geometry")
+                                    stage="home-rail-manual-interaction"
+                                    page.locator("#featured .category-scroll-controls button:not([disabled])").first.click(timeout=10000)
+                                    page.wait_for_function("""initial=>Math.abs(document.querySelector('#featured .home-product-rail').scrollLeft-initial)>10""",arg=initial["offset"],timeout=5000)
+                                    result["homeRailInteraction"]={"initialOffset":initial["offset"],"manualOffset":rail.evaluate("e=>e.scrollLeft"),"snap":initial["snap"]}
                                 results.append(result)
                                 print("PERF_BROWSER_SAMPLE "+json.dumps(result,separators=(",",":")),flush=True)
                             except Exception as error:
