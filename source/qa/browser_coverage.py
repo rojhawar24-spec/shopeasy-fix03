@@ -24,10 +24,13 @@ BASE_CHECKS = {
     "Stale Login form recovery", "No-JavaScript oracle negative controls",
 }
 COMMERCE_AXE = {"axe filled cart", "axe filled checkout", "axe COD success", "axe customer owned order"}
+WORKFLOW_LOCALE_STAGES = {"login", "registration", "customer-account", "manager-mfa", "manager-dashboard", "variant-product", "filled-cart", "filled-checkout", "cod-success", "owned-order"}
 
 
-def has_axe(checks, name):
-    return any(item["check"] == name and isinstance(item.get("axe"), dict)
+def has_axe(checks, name, locale):
+    return any(item["check"] == name and item.get("locale") == locale
+               and item.get("direction") == ("rtl" if locale in ("ckb", "ar", "kmr") else "ltr")
+               and isinstance(item.get("axe"), dict)
                and item["axe"].get("version") == "4.11.0"
                and item["axe"].get("violations") == [] for item in checks)
 
@@ -47,7 +50,14 @@ def missing_full_coverage(report):
         if config["simulated_email"] else {"Offline Manager ownership approval"}
     )
     missing.extend(sorted(required - names))
-    missing.extend(name for name in sorted(COMMERCE_AXE) if not has_axe(checks, name))
+    workflow_locale = config["locales"][0]
+    if config.get("workflow_locale") != workflow_locale:
+        missing.append("Workflow locale configuration")
+    observed_stages = {item.get("stage") for item in checks if item["check"] == "Observed workflow locale"
+                       and item.get("locale") == workflow_locale
+                       and item.get("direction") == ("rtl" if workflow_locale in ("ckb", "ar", "kmr") else "ltr")}
+    missing.extend(f"Observed workflow locale {workflow_locale} {stage}" for stage in sorted(WORKFLOW_LOCALE_STAGES - observed_stages))
+    missing.extend(name for name in sorted(COMMERCE_AXE) if not has_axe(checks, name, workflow_locale))
     for locale in locales:
         for label, routes in (("Public route responsive smoke", PUBLIC_ROUTES),
                               ("Manager route responsive smoke", MANAGER_ROUTES)):
@@ -60,7 +70,7 @@ def missing_full_coverage(report):
         for kind, routes in (("public", PUBLIC_AXE), ("Manager", MANAGER_AXE)):
             for route in sorted(routes):
                 name = f"axe {kind} {locale} {route}"
-                if not has_axe(checks, name):
+                if not has_axe(checks, name, locale):
                     missing.append(name)
         for label in ("No-JavaScript localized Login", "Seller name in quick preview"):
             if not any(item["check"] == label and item.get("locale") == locale for item in checks):

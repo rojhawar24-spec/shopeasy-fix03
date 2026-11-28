@@ -192,10 +192,13 @@ class Audit:
     def __init__(self, args):
         self.args = args
         self.phase = "setup"
+        self.checkpoint = ""
+        self.workflow_locale = args.locales[0]
         self.secret_values = set()
         self.results = {"started_utc": dt.datetime.now(dt.timezone.utc).isoformat(), "status": "RUNNING", "runtime": {"python": sys.version.split()[0], "platform": sys.platform}, "configuration": {"suite": args.suite, "locales": args.locales, "widths": args.widths, "screenshots": args.screenshots, "email": "SIMULATED local intercepted provider; no actual delivery" if args.simulated_email else "DISABLED; delivery NOT TESTED"}, "checks": [], "limitations": ["Actual Windows PowerShell 5.1 execution NOT TESTED in Linux audit", "Source ownership UNKNOWN", "No live inbox delivery, provider payment/settlement/refunds, Peppol delivery, full manual WCAG review or screen-reader/device matrix tested", "Axe incomplete items require manual disposition; automated checks are not WCAG certification"]}
         self.results["configuration"]["cart_drawer"] = bool(getattr(args, "cart_drawer", False))
         self.results["configuration"]["simulated_email"] = bool(args.simulated_email)
+        self.results["configuration"]["workflow_locale"] = self.workflow_locale
 
     def redact(self, value):
         if isinstance(value, str):
@@ -222,14 +225,16 @@ class Audit:
 
     def run(self, name, function):
         self.phase = name
+        self.checkpoint = ""
         try:
             function()
             return True
         except Exception as error:
             # Raw Playwright exceptions contain locator values, URLs and source excerpts.
-            self.results["checks"].append({"check": name, "status": "FAIL", "reason": str(error) if isinstance(error, QaFailure) else type(error).__name__})
+            reason = str(error) if isinstance(error, QaFailure) else type(error).__name__
+            self.results["checks"].append({"check": name, "status": "FAIL", "reason": reason, "checkpoint": self.checkpoint})
             self.save()
-            print(f"FAIL: {name}", flush=True)
+            print(f"FAIL: {name} [{reason}; checkpoint={self.checkpoint or 'unspecified'}]", flush=True)
             return False
 
     def goto(self, page, route):
@@ -248,7 +253,16 @@ class Audit:
         base = self.fixture.base
         context.route("**/*", lambda route: route.continue_() if route.request.url.startswith(base + "/") else route.abort())
         context.set_default_timeout(15000)
+        context.add_cookies([{"name": "shop_lang", "value": self.workflow_locale, "url": base}])
         return context
+
+    def observed_workflow_locale(self, page, stage):
+        html = page.locator("html")
+        locale = (html.get_attribute("lang") or "").split("-")[0]
+        direction = html.get_attribute("dir")
+        require(locale == self.workflow_locale, "workflow-locale-" + stage)
+        require(direction == ("rtl" if locale in ("ckb", "ar", "kmr") else "ltr"), "workflow-direction-" + stage)
+        self.record("Observed workflow locale", stage=stage, locale=locale, direction=direction)
 
     @staticmethod
     def dismiss(page):
@@ -262,6 +276,7 @@ class Audit:
 
     def login(self, page, credentials):
         require(self.goto(page, "/login").status == 200, "login-form-status")
+        self.observed_workflow_locale(page, "login")
         self.dismiss(page)
         form = page.locator('form[action="/login"]')
         form.locator('[name="email"]').fill(credentials["email"])
@@ -287,6 +302,7 @@ class Audit:
         self.credentials = {"email": "customer-" + secrets.token_hex(8) + "@example.test", "password": secrets.token_urlsafe(24)}
         self.secret_values.update(self.credentials.values())
         require(self.goto(page, "/register").status == 200, "signup-form-status")
+        self.observed_workflow_locale(page, "registration")
         self.dismiss(page)
         form = page.locator('form[action="/register"]')
         for key, value in {"fullName": "Synthetic QA Customer", "email": self.credentials["email"], "password": self.credentials["password"], "confirmPassword": self.credentials["password"]}.items():
@@ -334,6 +350,7 @@ class Audit:
             require(urlsplit(page.url).path == "/account", "approved-customer-fresh-password-login")
             self.record("Offline Manager ownership approval", original_password_rejected=True, fresh_password_login=True, identity_confirmation="SYNTHETIC fixture customer")
         require(urlsplit(page.url).path == "/account", "verified-customer-login-account")
+        self.observed_workflow_locale(page, "customer-account")
         self.record("Customer signup and verified login", registration_pending=True, signed_in_after_verification=True)
         self.goto(page, "/account/security")
         form = page.locator('form[action="/account/security"]')
@@ -377,6 +394,7 @@ class Audit:
         page.on("pageerror", lambda _: self.manager_errors.append(True))
         self.login(page, self.fixture.metadata["manager"])
         require(urlsplit(page.url).path == "/mfa/setup", "manager-mfa-enrollment-required")
+        self.observed_workflow_locale(page, "manager-mfa")
         seed = page.locator("#manual-secret").inner_text().replace(" ", "")
         self.secret_values.add(seed)
         # Avoid a code expiring between calculation and browser submission.
@@ -389,6 +407,7 @@ class Audit:
         require(len(codes) >= 2, "manager-recovery-codes-created")
         self.secret_values.update(codes)
         require(self.goto(page, "/admin").status == 200, "manager-dashboard-after-totp")
+        self.observed_workflow_locale(page, "manager-dashboard")
         self.record("Manager password and real TOTP enrollment", dashboard_access=True, recovery_codes_displayed=True)
         for code, accepted in ((codes[0], True), (codes[0], False), (codes[1], True)):
             if accepted or code == codes[0] and urlsplit(page.url).path != "/mfa/verify":
@@ -409,7 +428,7 @@ class Audit:
         values = {"customerEmail": self.credentials["email"], "customerPhone": "+442079460000", "shippingName": "Synthetic QA Customer", "shippingAddress": "1 Test Street", "shippingCity": "London", "shippingPostalCode": "SW1A 1AA"}
         for key, value in values.items():
             form.locator(f'[name="{key}"]').fill(value)
-        form.locator('[name="shippingCountry"]').select_option(label="United Kingdom")
+        form.locator('[name="shippingCountry"]').select_option(value="United Kingdom")
         form.locator('[name="paymentMethod"][value="cash_on_delivery"]').check()
         form.locator('[name="termsAccepted"]').check()
         require(form.evaluate("form=>form.checkValidity()"), "checkout-valid-form")
@@ -418,13 +437,16 @@ class Audit:
     def commerce(self):
         page = self.customer_page
         require(self.goto(page, "/product/qa-product-11").status == 200, "variant-product-status")
-        page.locator("[data-option-one-select]").select_option(label="Small")
+        self.observed_workflow_locale(page, "variant-product")
+        page.locator("[data-option-one-select]").select_option(value="Small")
         self.submit(page, page.locator('form[action="/cart/add"]'))
         require(self.goto(page, "/cart").status == 200, "cart-status")
+        self.observed_workflow_locale(page, "filled-cart")
         require("QA product 11" in page.locator("main").inner_text() and "Small" in page.locator("main").inner_text(), "cart-selected-variant")
         if self.axe_source:
             self.axe(page, "axe filled cart")
-        self.goto(page, "/checkout")
+        require(self.goto(page, "/checkout").status == 200, "checkout-status")
+        self.observed_workflow_locale(page, "filled-checkout")
         form = self.fill_checkout(page)
         if self.axe_source:
             self.axe(page, "axe filled checkout")
@@ -446,6 +468,7 @@ class Audit:
         page.reload(wait_until="domcontentloaded")
         self.submit(page, self.fill_checkout(page))
         require(urlsplit(page.url).path == "/checkout/success", "cod-order-success")
+        self.observed_workflow_locale(page, "cod-success")
         self.order_id = parse_qs(urlsplit(page.url).query)["order"][0]
         require(self.order_id.isdigit(), "cod-order-id")
         if self.axe_source:
@@ -455,6 +478,7 @@ class Audit:
         self.record("Variant cart, COD order and owner access", owner_order_status=200, customer_manager_status=403, live_payment="NOT TESTED")
         if self.axe_source:
             require(self.goto(page, "/account/order/" + self.order_id).status == 200, "owned-order-page-status")
+            self.observed_workflow_locale(page, "owned-order")
             self.axe(page, "axe customer owned order")
         guest = self.context()
         guest_page = guest.new_page()
@@ -487,7 +511,9 @@ class Audit:
           return {version:axe.version,rule_count:ids.length,label_content_name_mismatch_included:ids.includes('label-content-name-mismatch'),violations:map(result.violations),incomplete:map(result.incomplete)};
         }""")
         require(result["version"] == "4.11.0", "axe-pinned-version")
-        self.record(name, status="FAIL" if result["violations"] else "PASS", axe=result, manual_review="PENDING" if result["incomplete"] else "No incomplete items returned; manual conformance NOT TESTED")
+        observed_locale = (page.locator("html").get_attribute("lang") or "").split("-")[0]
+        observed_direction = page.locator("html").get_attribute("dir")
+        self.record(name, locale=observed_locale, direction=observed_direction, status="FAIL" if result["violations"] else "PASS", axe=result, manual_review="PENDING" if result["incomplete"] else "No incomplete items returned; manual conformance NOT TESTED")
 
     def responsive(self, page):
         for width in self.args.widths:
@@ -495,6 +521,7 @@ class Audit:
             require(not page.evaluate("document.documentElement.scrollWidth>innerWidth"), "responsive-no-horizontal-overflow")
 
     def navigation_keyboard(self, page, locale, width):
+        self.checkpoint = "navigation-load"
         page.set_viewport_size({"width": width, "height": 900})
         require(self.goto(page, "/shop").status == 200, "navigation-shop-http-200")
         self.dismiss(page)
@@ -504,6 +531,7 @@ class Audit:
         nav = page.locator("#site-navigation")
         mobile = width <= 1023
         if mobile:
+            self.checkpoint = "navigation-open-mobile"
             require(menu.is_visible(), "navigation-mobile-toggle-visible")
             menu.focus()
             page.keyboard.press("Enter")
@@ -514,9 +542,11 @@ class Audit:
         category = nav.locator(".nav-category-trigger")
         panel = nav.locator(".nav-category-panel")
         require(category.count() == 1 and panel.count() == 1, "navigation-seeded-category-disclosure-present")
+        self.checkpoint = "navigation-category-focus-hover"
         category.focus()
         category.hover()
         require(category.get_attribute("aria-expanded") == "false" and not panel.is_visible(), "navigation-category-closed-despite-focus-hover")
+        self.checkpoint = "navigation-category-keyboard"
         page.keyboard.press("Enter")
         require(category.get_attribute("aria-expanded") == "true" and panel.is_visible(), "navigation-category-enter-opens")
         page.keyboard.press("Enter")
@@ -528,24 +558,39 @@ class Audit:
         require(category.get_attribute("aria-expanded") == "false" and not panel.is_visible(), "navigation-category-escape-closes")
         require(category.evaluate("e=>document.activeElement===e"), "navigation-category-escape-returns-trigger")
         if mobile:
+            self.checkpoint = "navigation-close-mobile"
             require(nav.is_visible() and menu.get_attribute("aria-expanded") == "true", "navigation-category-escape-keeps-outer-menu")
             page.keyboard.press("Escape")
             require(not nav.is_visible() and menu.get_attribute("aria-expanded") == "false", "navigation-outer-escape-closes")
             require(menu.evaluate("e=>document.activeElement===e"), "navigation-outer-escape-returns-toggle")
             menu.focus()
             page.keyboard.press("Enter")
-            # The search field now lives inside a modal filter drawer. Use a
-            # visible non-modal control for the outside-focus boundary instead.
-            outside = page.locator("#sort-filter")
+            # The sticky open header can legitimately obscure the sort selector
+            # near the top of the page. A real compare control in the product grid
+            # can be scrolled below the disclosure. Never force a covered click.
+            self.checkpoint = "navigation-outside-focus"
+            outside = page.locator("main [data-compare-add]").last
             require(outside.is_visible(), "navigation-outside-control-visible")
+            outside.evaluate("e=>e.scrollIntoView({block:'center',behavior:'instant'})")
             outside.focus()
             page.keyboard.press("Escape")
             require(nav.is_visible() and outside.evaluate("e=>document.activeElement===e"), "navigation-escape-outside-does-not-steal-focus")
-            outside.evaluate("e=>e.scrollIntoView({block:'end',behavior:'instant'})")
+            initial_pressed = outside.get_attribute("aria-pressed")
+            require(initial_pressed in ("true", "false"), "navigation-outside-compare-state")
+            self.checkpoint = "navigation-outside-hit-test"
+            outside.evaluate("e=>e.scrollIntoView({block:'center',behavior:'instant'})")
+            require(outside.evaluate("""e=>{
+              const r=e.getBoundingClientRect();
+              const hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);
+              return hit===e||e.contains(hit);
+            }"""), "navigation-outside-control-unobscured")
+            self.checkpoint = "navigation-outside-click"
             outside.click()
             require(not nav.is_visible() and menu.get_attribute("aria-expanded") == "false", "navigation-outside-click-closes")
             require(outside.evaluate("e=>document.activeElement===e"), "navigation-outside-click-preserves-focus")
-            page.keyboard.press("Escape")
+            require(outside.get_attribute("aria-pressed") != initial_pressed, "navigation-outside-click-activates-real-control")
+            outside.click()
+            require(outside.get_attribute("aria-pressed") == initial_pressed, "navigation-outside-compare-state-restored")
         self.record("Navigation keyboard regression", route="/shop", locale=locale, width=width, mobile_menu=mobile, category_explicit_disclosure=True, category_escape_returns_focus=True, outer_escape_returns_focus=True if mobile else "NOT APPLICABLE (desktop)", outside_focus_preserved=True if mobile else "NOT APPLICABLE (desktop)", screen_reader="NOT TESTED")
 
     def filter_keyboard(self, page, locale, width):

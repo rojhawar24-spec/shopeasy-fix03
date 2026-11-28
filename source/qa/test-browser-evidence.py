@@ -1,5 +1,5 @@
 import unittest
-from browser_coverage import BASE_CHECKS, COMMERCE_AXE, MANAGER_AXE, MANAGER_ROUTES, PUBLIC_AXE, PUBLIC_ROUTES, missing_full_coverage
+from browser_coverage import BASE_CHECKS, COMMERCE_AXE, MANAGER_AXE, MANAGER_ROUTES, PUBLIC_AXE, PUBLIC_ROUTES, WORKFLOW_LOCALE_STAGES, missing_full_coverage
 
 
 def complete(simulated=False, drawer=False):
@@ -9,9 +9,11 @@ def complete(simulated=False, drawer=False):
     def add(check, **details):
         checks.append({"check": check, "status": "PASS", **details})
     def axe(name):
-        add(name, axe={"version": "4.11.0", "violations": []})
+        add(name, locale=locale, direction="rtl", axe={"version": "4.11.0", "violations": []})
     for check in BASE_CHECKS:
         add(check)
+    for stage in WORKFLOW_LOCALE_STAGES:
+        add("Observed workflow locale", stage=stage, locale=locale, direction="rtl")
     for check in COMMERCE_AXE:
         axe(check)
     for check in (("SIMULATED local verification", "SIMULATED local reset and new-password login")
@@ -32,7 +34,7 @@ def complete(simulated=False, drawer=False):
         add("Cookie dialog keyboard regression", locale=locale, width=width)
         if drawer:
             add("Cart drawer keyboard regression", locale=locale, width=width)
-    return {"configuration": {"locales": [locale], "widths": widths, "simulated_email": simulated, "cart_drawer": drawer}, "checks": checks}
+    return {"configuration": {"locales": [locale], "workflow_locale": locale, "widths": widths, "simulated_email": simulated, "cart_drawer": drawer}, "checks": checks}
 
 
 class CoverageTests(unittest.TestCase):
@@ -57,6 +59,14 @@ class CoverageTests(unittest.TestCase):
         missing = missing_full_coverage(report)
         self.assertIn("Manager route responsive smoke kmr /admin", missing)
         self.assertIn("No-JavaScript localized Login kmr", missing)
+
+    def test_wrong_workflow_locale_or_direction_not_counted(self):
+        report = complete()
+        next(item for item in report["checks"] if item["check"] == "axe filled cart")["locale"] = "en"
+        next(item for item in report["checks"] if item["check"] == "Observed workflow locale" and item["stage"] == "filled-checkout")["direction"] = "ltr"
+        missing = missing_full_coverage(report)
+        self.assertIn("axe filled cart", missing)
+        self.assertIn("Observed workflow locale kmr filled-checkout", missing)
 
     def test_axe_placeholder_not_counted(self):
         report = complete()

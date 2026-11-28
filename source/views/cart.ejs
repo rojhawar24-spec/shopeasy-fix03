@@ -66,7 +66,7 @@
               <strong><%= formatPrice(i.price,currency) %> <%= customerText(locale==='nl'?'per stuk na ':'each after ') %><%= i.automaticDiscountPercent %>% <%= customerText(locale==='nl'?'korting':'off') %></strong>
             <% } else { %><strong><%= formatPrice(i.price,currency) %><%= customerText(" each") %></strong><% } %>
           </p>
-          <% if(i.variant){ %><p class="cart-variant"><span class="cart-option-chip"><%= i.variant.option_name %>: <strong><%= i.variant.option_value %></strong></span><% if(i.variant.option_value_2){ %><span class="cart-option-chip"><%= i.variant.option_name_2 %>: <strong><%= i.variant.option_value_2 %></strong></span><% } %></p><% } %>
+          <% if(i.variant){ %><p class="cart-variant"><span class="cart-option-chip" translate="no" data-no-translate><%= i.variant.option_name %>: <strong><%= i.variant.option_value %></strong></span><% if(i.variant.option_value_2){ %><span class="cart-option-chip" translate="no" data-no-translate><%= i.variant.option_name_2 %>: <strong><%= i.variant.option_value_2 %></strong></span><% } %></p><% } %>
           <% if(i.stockIssue==='product_unavailable'){ %><p class="alert" role="status"><%= customerText("This product is no longer available. Remove it from your cart.") %></p>
           <% } else if(i.stockIssue==='variant_unavailable'){ %><p class="alert" role="status"><%= customerText("This option is no longer available. Remove it and choose an available option again.") %></p>
           <% } else if(i.stockIssue==='out_of_stock'){ %><p class="alert" role="status"><%= customerText("This option is out of stock. Remove it from your cart.") %></p>
