@@ -199,3 +199,46 @@ jobs:
           done
           docker exec "$PG_CONTAINER" psql -U postgres -d shopeasy_restore_ci -At -c "SELECT count(*) FROM shopeasy.products WHERE sku='WISH-CI-001'" | grep -Fx 1
           rm -f "$RUNNER_TEMP/shopeasy-ci.dump"
+
+  release-package:
+    name: Verify clean release ZIP (no production deployment)
+    needs: [css-rebuild, sqlite, browser-performance, browser-end-to-end, postgres]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.22.2'
+      - name: Stage exact tracked source and generate a fresh input checksum manifest
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          stage="$RUNNER_TEMP/shopeasy-release-source"
+          mkdir "$stage"
+          git archive "$GITHUB_SHA:source" | tar -xf - -C "$stage"
+          export SOURCE_TREE="$(git rev-parse "$GITHUB_SHA:source")"
+          cd "$stage"
+          node --input-type=module -e 'import fs from "node:fs"; import {writeChecksumManifest} from "./scripts/release-files.mjs"; fs.writeFileSync("SOURCE-COMMIT.json", JSON.stringify({commit:process.env.GITHUB_SHA,source_tree:process.env.SOURCE_TREE,ci_run_id:process.env.GITHUB_RUN_ID,scope:"tracked source; final package contains verified generated outputs"},null,2)+"\n"); writeChecksumManifest(process.cwd());'
+          node scripts/verify-release-files.mjs
+      - name: Fresh install, full verification, archive and re-extraction
+        working-directory: ${{ runner.temp }}/shopeasy-release-source
+        run: npm run release:verify -- --output "$RUNNER_TEMP/shopeasy-verified-package"
+      - name: Check final ZIP digest and publish only verified technical archive
+        working-directory: ${{ runner.temp }}/shopeasy-verified-package
+        run: |
+          set -euo pipefail
+          sha256sum --check ShopEasy-2.8.95-technical-checks.zip.sha256
+          node --input-type=module -e 'import fs from "node:fs"; const c=JSON.parse(fs.readFileSync("CONTENTS.json")); if(c.label!=="VERIFIED" || !c.files.some(f=>f.path==="SOURCE-COMMIT.json") || !c.files.some(f=>f.path==="postgres/supabase-ca.pem")) throw Error("Incomplete package evidence"); console.log("Verified archive entries:",c.files.length);'
+      - name: Retain verified archive, checksum and file inventory (not private logs)
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: shopeasy-technical-release-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/shopeasy-verified-package/ShopEasy-2.8.95-technical-checks.zip
+            ${{ runner.temp }}/shopeasy-verified-package/ShopEasy-2.8.95-technical-checks.zip.sha256
+            ${{ runner.temp }}/shopeasy-verified-package/CONTENTS.json
+          if-no-files-found: error
+          retention-days: 7

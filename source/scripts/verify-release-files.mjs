@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { safeReleasePath } from './release-files.mjs';
+import { safeReleasePath, isPinnedPublicPostgresCA } from './release-files.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const failures = [];
@@ -14,6 +14,7 @@ const required = [
   'src/bootstrap.js', 'src/server.js', 'src/db.js', 'src/security.js',
   'views/home.ejs', 'public/css/app.css', 'public/js/app.js',
   'generated/cloudflare-views.js', 'Dockerfile', 'deploy.sh', 'backup.sh',
+  'postgres/supabase-ca.pem', 'postgres/schema-candidate.sql', 'postgres/runtime-compat.sql',
   'FINALIZE-AND-VERIFY-WINDOWS.ps1', 'RELEASE-VERIFY-WINDOWS.ps1',
   'scripts/verify-release-files.mjs', 'scripts/release-files.mjs', 'scripts/release-archive.mjs',
   'scripts/verify-and-package.mjs', 'scripts/prepare-deployment.mjs',
@@ -38,7 +39,7 @@ function filesIn(directory, prefix = '') {
         failures.push(`Private, generated or unsupported archive folder: ${rel}`);
       } else names.push(...filesIn(path.join(directory, entry.name), `${rel}/`));
     } else if (entry.isFile()) {
-      if ((prohibitedFiles.test(rel) && rel!=='.env.example') || rel.startsWith(privateUploadPrefix)) failures.push(`Private or temporary file: ${rel}`);
+      if ((prohibitedFiles.test(rel) && rel!=='.env.example' && !isPinnedPublicPostgresCA(root,rel)) || rel.startsWith(privateUploadPrefix)) failures.push(`Private or temporary file: ${rel}`);
       names.push(rel.replaceAll('\\', '/'));
     } else failures.push(`Unsupported archive entry: ${rel}`);
   }

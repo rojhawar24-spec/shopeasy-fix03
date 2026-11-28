@@ -12,6 +12,22 @@ export function safeReleasePath(relative) {
     relative.split('/').every(part => part && part !== '.' && part !== '..' &&
       !/[. ]$/.test(part) && !/^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(part));
 }
+// The PostgreSQL TLS trust anchor is public, not a private key. Permit exactly
+// this reviewed path and certificate; reject any appended material, substituted
+// trust anchor, expired certificate or other PEM/key file.
+export function isPinnedPublicPostgresCA(directory, relative) {
+  if(relative !== 'postgres/supabase-ca.pem') return false;
+  try {
+    const file=path.join(directory,relative);
+    const stat=fs.lstatSync(file);
+    if(!stat.isFile() || stat.isSymbolicLink() || stat.size>4096) return false;
+    const pem=fs.readFileSync(file,'utf8');
+    if(!/^-----BEGIN CERTIFICATE-----\r?\n(?:[A-Za-z0-9+/=]+\r?\n)+-----END CERTIFICATE-----\r?\n?$/.test(pem)) return false;
+    const cert=new crypto.X509Certificate(pem);
+    return cert.ca && cert.fingerprint256.replace(/:/g,'').toLowerCase()==='807025ad50d4ed219d2c9c7d299c004f824eb00cf7f65afef607d07b72e6cafa'
+      && Date.parse(cert.validFrom)<=Date.now() && Date.parse(cert.validTo)>Date.now();
+  } catch {return false;}
+}
 export function releaseFiles(directory, {rejectPrivate = true} = {}) {
   const found = [];
   const portableNames=new Set();
@@ -31,7 +47,7 @@ export function releaseFiles(directory, {rejectPrivate = true} = {}) {
         }
         walk(path.join(current,entry.name), relative + '/');
       } else if (entry.isFile()) {
-        if (privateFiles.test(relative) && relative !== '.env.example') throw new Error(`Private/temporary file exists; use a fresh source extraction: ${relative}`);
+        if (privateFiles.test(relative) && relative !== '.env.example' && !isPinnedPublicPostgresCA(directory,relative)) throw new Error(`Private/temporary file exists; use a fresh source extraction: ${relative}`);
         found.push(relative);
       } else throw new Error(`Unsupported release entry: ${relative}`);
     }
