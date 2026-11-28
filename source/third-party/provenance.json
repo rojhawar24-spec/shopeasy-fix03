@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "capturedAt": "2026-11-20",
+  "capturedAt": "2026-11-28",
   "scope": "Offline notice snapshots for every locked npm entry. File hashes protect captured texts; installed name/version and notice-file hashes are checked. This is evidence collection, not legal clearance or a complete embedded/native component audit.",
   "packages": {
     "node_modules/@libsql/client": {
@@ -818,6 +818,49 @@
       "installedNoticeFiles": [
         "LICENSE"
       ]
+    },
+    "node_modules/clean-css": {
+      "name": "clean-css",
+      "version": "5.3.3",
+      "integrity": "sha512-D5J+kHaVb/wKSFcyyV75uCn8fiY4sV38XJoe4CUyGQ+mOU/fMVYUdH1hJC+CJQ5uY3EnW27SbJYS4X8BiLrAFg==",
+      "resolved": "https://registry.npmjs.org/clean-css/-/clean-css-5.3.3.tgz",
+      "optional": false,
+      "declaredLicense": "MIT",
+      "texts": [
+        {
+          "file": "third-party/texts/clean-css-5.3.3/LICENSE",
+          "sha256": "7b43b9a9057033055cf8a6b4e032f932727e0576db2426303c800d73c2ac733f",
+          "label": "LICENSE",
+          "installedSource": {
+            "path": "LICENSE",
+            "sha256": "7b43b9a9057033055cf8a6b4e032f932727e0576db2426303c800d73c2ac733f"
+          },
+          "source": {
+            "kind": "exact-package-tarball",
+            "url": "https://registry.npmjs.org/clean-css/-/clean-css-5.3.3.tgz",
+            "path": "package/LICENSE",
+            "retrievedAt": "2026-11-20T22:53:03.930127+00:00",
+            "lockedIntegrity": "sha512-D5J+kHaVb/wKSFcyyV75uCn8fiY4sV38XJoe4CUyGQ+mOU/fMVYUdH1hJC+CJQ5uY3EnW27SbJYS4X8BiLrAFg=="
+          }
+        }
+      ],
+      "installedNoticeFiles": [
+        "LICENSE"
+      ],
+      "packageSource": {
+        "metadata_url": "https://registry.npmjs.org/clean-css/5.3.3",
+        "utc": "2026-11-20T22:53:03.930127+00:00",
+        "gitHead": "1f0692ee48a68404e9c7f2764d95b863a891f17b",
+        "declared_license": "MIT",
+        "metadata_sha256": "bf04db6b7df6b9f3d7c6be7c8a2f579e77af8754a9d92f4b743ae983c7e71953",
+        "tarball_url": "https://registry.npmjs.org/clean-css/-/clean-css-5.3.3.tgz",
+        "tarball_sha256": "ff3ac576c8fc823fc250777ab31a06509a849e840b6341e1a972e1469bdc79a0",
+        "locked_integrity_verified": true,
+        "packageJsonSnapshot": {
+          "file": "third-party/evidence/clean-css-5.3.3-package.json",
+          "sha256": "92530c40adb9a95b692f4b8c2910e20801131e0b444be7b3e68b020b8af6a91a"
+        }
+      }
     },
     "node_modules/content-disposition": {
       "name": "content-disposition",
@@ -2418,6 +2461,328 @@
         "LICENSE"
       ]
     },
+    "node_modules/pg": {
+      "name": "pg",
+      "version": "8.16.3",
+      "integrity": "sha512-enxc1h0jA/aq5oSDMvqyW3q89ra6XIIDZgCX9vkMrnz5DFTw/Ny3Li2lFQ+pt3L6MCgm/5o2o8HW9hiJji+xvw==",
+      "resolved": "https://registry.npmjs.org/pg/-/pg-8.16.3.tgz",
+      "optional": false,
+      "declaredLicense": "MIT",
+      "texts": [
+        {
+          "file": "third-party/texts/pg-8.16.3/LICENSE",
+          "sha256": "192b8f5c96900f04a1271dec39688655d7416c1c6ea84a508e18b50d2b6751f3",
+          "label": "LICENSE",
+          "source": {
+            "kind": "installed-package",
+            "path": "LICENSE",
+            "basis": "Captured after clean npm ci on GitHub Actions run 46194695342, css-rebuild job 141133133376; version and lock fields matched. Archive integrity was not independently recomputed."
+          },
+          "installedSource": {
+            "path": "LICENSE",
+            "sha256": "192b8f5c96900f04a1271dec39688655d7416c1c6ea84a508e18b50d2b6751f3"
+          }
+        }
+      ],
+      "installedNoticeFiles": [
+        "LICENSE"
+      ]
+    },
+    "node_modules/pg-cloudflare": {
+      "name": "pg-cloudflare",
+      "version": "1.4.1",
+      "integrity": "sha512-6PQbsFWZcp9EmJEwy5cGQ2La+AMWpP46lgbb8X+U/XsHIUweYDNCpeuKck5RxL2MdVFi7krbbEi5nX4Zh7JhrQ==",
+      "resolved": "https://registry.npmjs.org/pg-cloudflare/-/pg-cloudflare-1.4.1.tgz",
+      "optional": true,
+      "declaredLicense": "MIT",
+      "texts": [
+        {
+          "file": "third-party/texts/pg-cloudflare-1.4.1/LICENSE",
+          "sha256": "192b8f5c96900f04a1271dec39688655d7416c1c6ea84a508e18b50d2b6751f3",
+          "label": "LICENSE",
+          "source": {
+            "kind": "installed-package",
+            "path": "LICENSE",
+            "basis": "Captured after clean npm ci on GitHub Actions run 46194695342, css-rebuild job 141133133376; version and lock fields matched. Archive integrity was not independently recomputed."
+          },
+          "installedSource": {
+            "path": "LICENSE",
+            "sha256": "192b8f5c96900f04a1271dec39688655d7416c1c6ea84a508e18b50d2b6751f3"
+          }
+        }
+      ],
+      "installedNoticeFiles": [
+        "LICENSE"
+      ]
+    },
+    "node_modules/pg-connection-string": {
+      "name": "pg-connection-string",
+      "version": "2.14.1",
+      "integrity": "sha512-qR3kGNPBLpCNtz0evbKA0Y/MRFXwSSdT+pTJvYp/bXTcReZbvX1kzF0IyTc1QnxqF7AZbOeBhNL8R5mYQZV/MA==",
+      "resolved": "https://registry.npmjs.org/pg-connection-string/-/pg-connection-string-2.14.1.tgz",
+      "optional": false,
+      "declaredLicense": "MIT",
+      "texts": [
+        {
+          "file": "third-party/texts/pg-connection-string-2.14.1/LICENSE",
+          "sha256": "2244b5486c4427001b6756a87b9a297d427c111dcc3ba64a097492a8979c23d0",
+          "label": "LICENSE",
+          "source": {
+            "kind": "installed-package",
+            "path": "LICENSE",
+            "basis": "Captured after clean npm ci on GitHub Actions run 46194695342, css-rebuild job 141133133376; version and lock fields matched. Archive integrity was not independently recomputed."
+          },
+          "installedSource": {
+            "path": "LICENSE",
+            "sha256": "2244b5486c4427001b6756a87b9a297d427c111dcc3ba64a097492a8979c23d0"
+          }
+        }
+      ],
+      "installedNoticeFiles": [
+        "LICENSE"
+      ]
+    },
+    "node_modules/pg-int8": {
+      "name": "pg-int8",
+      "version": "1.0.1",
+      "integrity": "sha512-WCtabS6t3c8SkpDBUlb1kjOs7l66xsGdKpIPZsg4wR+B3+u9UAum2odSsF9tnvxg80h4ZxLWMy4pRjOsFIqQpw==",
+      "resolved": "https://registry.npmjs.org/pg-int8/-/pg-int8-1.0.1.tgz",
+      "optional": false,
+      "declaredLicense": "ISC",
+      "texts": [
+        {
+          "file": "third-party/texts/pg-int8-1.0.1/LICENSE",
+          "sha256": "4e8e87ccdfc7e4b47fd89015f78468aa53b6bf43ab6e6e12d43e8f55294911de",
+          "label": "LICENSE",
+          "source": {
+            "kind": "installed-package",
+            "path": "LICENSE",
+            "basis": "Captured after clean npm ci on GitHub Actions run 46194695342, css-rebuild job 141133133376; version and lock fields matched. Archive integrity was not independently recomputed."
+          },
+          "installedSource": {
+            "path": "LICENSE",
+            "sha256": "4e8e87ccdfc7e4b47fd89015f78468aa53b6bf43ab6e6e12d43e8f55294911de"
+          }
+        }
+      ],
+      "installedNoticeFiles": [
+        "LICENSE"
+      ]
+    },
+    "node_modules/pg-pool": {
+      "name": "pg-pool",
+      "version": "3.14.0",
+      "integrity": "sha512-gKtPkFdQPU3DksooVLi9LsjZxrsBUZIpa+7aVx+LV5pNh0KzP4Zleud2po+ConrxbuXGBJ6Hfer6hdgpIBpBaw==",
+      "resolved": "https://registry.npmjs.org/pg-pool/-/pg-pool-3.14.0.tgz",
+      "optional": false,
+      "declaredLicense": "MIT",
+      "texts": [
+        {
+          "file": "third-party/texts/pg-pool-3.14.0/LICENSE",
+          "sha256": "4f15ee7fc2a72082859d7e0d12dfa4bcdd70b1c744ad3850d07780730ac08557",
+          "label": "LICENSE",
+          "source": {
+            "kind": "installed-package",
+            "path": "LICENSE",
+            "basis": "Captured after clean npm ci on GitHub Actions run 46194695342, css-rebuild job 141133133376; version and lock fields matched. Archive integrity was not independently recomputed."
+          },
+          "installedSource": {
+            "path": "LICENSE",
+            "sha256": "4f15ee7fc2a72082859d7e0d12dfa4bcdd70b1c744ad3850d07780730ac08557"
+          }
+        }
+      ],
+      "installedNoticeFiles": [
+        "LICENSE"
+      ]
+    },
+    "node_modules/pg-protocol": {
+      "name": "pg-protocol",
+      "version": "1.16.1",
+      "integrity": "sha512-p9VOFMiHB/ZbJATetbg+99PxssTVSQRnyuPSQ67mN1+1KBOjZaZ83ZQzltnxPhJwSsC3nwVjJ10DVJlerbFzLg==",
+      "resolved": "https://registry.npmjs.org/pg-protocol/-/pg-protocol-1.16.1.tgz",
+      "optional": false,
+      "declaredLicense": "MIT",
+      "texts": [
+        {
+          "file": "third-party/texts/pg-protocol-1.16.1/LICENSE",
+          "sha256": "192b8f5c96900f04a1271dec39688655d7416c1c6ea84a508e18b50d2b6751f3",
+          "label": "LICENSE",
+          "source": {
+            "kind": "installed-package",
+            "path": "LICENSE",
+            "basis": "Captured after clean npm ci on GitHub Actions run 46194695342, css-rebuild job 141133133376; version and lock fields matched. Archive integrity was not independently recomputed."
+          },
+          "installedSource": {
+            "path": "LICENSE",
+            "sha256": "192b8f5c96900f04a1271dec39688655d7416c1c6ea84a508e18b50d2b6751f3"
+          }
+        }
+      ],
+      "installedNoticeFiles": [
+        "LICENSE"
+      ]
+    },
+    "node_modules/pg-types": {
+      "name": "pg-types",
+      "version": "2.2.0",
+      "integrity": "sha512-qTAAlrEsl8s4OiEQY69wDvcMIdQN6wdz5ojQiOy6YRMuynxenON0O5oCpJI6lshc6scgAY8qvJ2On/p+CXY0GA==",
+      "resolved": "https://registry.npmjs.org/pg-types/-/pg-types-2.2.0.tgz",
+      "optional": false,
+      "declaredLicense": "MIT",
+      "texts": [
+        {
+          "file": "third-party/texts/pg-types-2.2.0/README-LICENSE.txt",
+          "sha256": "c565667e0560bba6502cda29fd9d461fd3acaf9dac24dda4d2758ce0f8b720cd",
+          "label": "README-LICENSE.txt",
+          "source": {
+            "kind": "locked-tarball-readme-license-section",
+            "path": "README.md",
+            "basis": "Captured after clean npm ci on GitHub Actions run 46194695342, css-rebuild job 141133133376; version and lock fields matched. Archive integrity was not independently recomputed.",
+            "extraction": "Verbatim from the README license heading to end of file."
+          },
+          "installedSource": {
+            "path": "README.md",
+            "sha256": "ecda9bca71d3f0cee4e600d1dd2bef336213f39ef2e8fca6a1a1c1c8723f643a"
+          }
+        }
+      ],
+      "installedNoticeFiles": []
+    },
+    "node_modules/pgpass": {
+      "name": "pgpass",
+      "version": "1.0.5",
+      "integrity": "sha512-FdW9r/jQZhSeohs1Z3sI1yxFQNFvMcnmfuj4WBMUTxOrAyLMaTcE1aAMBiTlbMNaXvBCQuVi0R7hd8udDSP7ug==",
+      "resolved": "https://registry.npmjs.org/pgpass/-/pgpass-1.0.5.tgz",
+      "optional": false,
+      "declaredLicense": "MIT",
+      "texts": [
+        {
+          "file": "third-party/texts/pgpass-1.0.5/README-LICENSE.txt",
+          "sha256": "f660a02f22de943c8c28a93791e8571c67f9088be93226fd526842b586cb4db4",
+          "label": "README-LICENSE.txt",
+          "source": {
+            "kind": "locked-tarball-readme-license-section",
+            "path": "README.md",
+            "basis": "Captured after clean npm ci on GitHub Actions run 46194695342, css-rebuild job 141133133376; version and lock fields matched. Archive integrity was not independently recomputed.",
+            "extraction": "Verbatim from the README license heading to end of file."
+          },
+          "installedSource": {
+            "path": "README.md",
+            "sha256": "62549909404b5a0dcb2b4b74c9a930baf8095dbcfa1543c4ffc79378acd22b57"
+          }
+        }
+      ],
+      "installedNoticeFiles": []
+    },
+    "node_modules/postgres-array": {
+      "name": "postgres-array",
+      "version": "2.0.0",
+      "integrity": "sha512-VpZrUqU5A69eQyW2c5CA1jtLecCsN2U/bD6VilrFDWq5+5UIEVO7nazS3TEcHf1zuPYO/sqGvUvW62g86RXZuA==",
+      "resolved": "https://registry.npmjs.org/postgres-array/-/postgres-array-2.0.0.tgz",
+      "optional": false,
+      "declaredLicense": "MIT",
+      "texts": [
+        {
+          "file": "third-party/texts/postgres-array-2.0.0/license",
+          "sha256": "f057f36739d53d228a746de4440c1e0c644ecde06d6beab45337d39c9d12a393",
+          "label": "license",
+          "source": {
+            "kind": "installed-package",
+            "path": "license",
+            "basis": "Captured after clean npm ci on GitHub Actions run 46194695342, css-rebuild job 141133133376; version and lock fields matched. Archive integrity was not independently recomputed."
+          },
+          "installedSource": {
+            "path": "license",
+            "sha256": "f057f36739d53d228a746de4440c1e0c644ecde06d6beab45337d39c9d12a393"
+          }
+        }
+      ],
+      "installedNoticeFiles": [
+        "license"
+      ]
+    },
+    "node_modules/postgres-bytea": {
+      "name": "postgres-bytea",
+      "version": "1.0.1",
+      "integrity": "sha512-5+5HqXnsZPE65IJZSMkZtURARZelel2oXUEO8rH83VS/hxH5vv1uHquPg5wZs8yMAfdv971IU+kcPUczi7NVBQ==",
+      "resolved": "https://registry.npmjs.org/postgres-bytea/-/postgres-bytea-1.0.1.tgz",
+      "optional": false,
+      "declaredLicense": "MIT",
+      "texts": [
+        {
+          "file": "third-party/texts/postgres-bytea-1.0.1/license",
+          "sha256": "f057f36739d53d228a746de4440c1e0c644ecde06d6beab45337d39c9d12a393",
+          "label": "license",
+          "source": {
+            "kind": "installed-package",
+            "path": "license",
+            "basis": "Captured after clean npm ci on GitHub Actions run 46194695342, css-rebuild job 141133133376; version and lock fields matched. Archive integrity was not independently recomputed."
+          },
+          "installedSource": {
+            "path": "license",
+            "sha256": "f057f36739d53d228a746de4440c1e0c644ecde06d6beab45337d39c9d12a393"
+          }
+        }
+      ],
+      "installedNoticeFiles": [
+        "license"
+      ]
+    },
+    "node_modules/postgres-date": {
+      "name": "postgres-date",
+      "version": "1.0.7",
+      "integrity": "sha512-suDmjLVQg78nMK2UZ454hAG+OAW+HQPZ6n++TNDUX+L0+uUlLywnoxJKDou51Zm+zTCjrCl0Nq6J9C5hP9vK/Q==",
+      "resolved": "https://registry.npmjs.org/postgres-date/-/postgres-date-1.0.7.tgz",
+      "optional": false,
+      "declaredLicense": "MIT",
+      "texts": [
+        {
+          "file": "third-party/texts/postgres-date-1.0.7/license",
+          "sha256": "f057f36739d53d228a746de4440c1e0c644ecde06d6beab45337d39c9d12a393",
+          "label": "license",
+          "source": {
+            "kind": "installed-package",
+            "path": "license",
+            "basis": "Captured after clean npm ci on GitHub Actions run 46194695342, css-rebuild job 141133133376; version and lock fields matched. Archive integrity was not independently recomputed."
+          },
+          "installedSource": {
+            "path": "license",
+            "sha256": "f057f36739d53d228a746de4440c1e0c644ecde06d6beab45337d39c9d12a393"
+          }
+        }
+      ],
+      "installedNoticeFiles": [
+        "license"
+      ]
+    },
+    "node_modules/postgres-interval": {
+      "name": "postgres-interval",
+      "version": "1.2.0",
+      "integrity": "sha512-9ZhXKM/rw350N1ovuWHbGxnGh/SNJ4cnxHiM0rxE4VN41wsg8P8zWn9hv/buK00RP4WvlOyr/RBDiptyxVbkZQ==",
+      "resolved": "https://registry.npmjs.org/postgres-interval/-/postgres-interval-1.2.0.tgz",
+      "optional": false,
+      "declaredLicense": "MIT",
+      "texts": [
+        {
+          "file": "third-party/texts/postgres-interval-1.2.0/license",
+          "sha256": "f057f36739d53d228a746de4440c1e0c644ecde06d6beab45337d39c9d12a393",
+          "label": "license",
+          "source": {
+            "kind": "installed-package",
+            "path": "license",
+            "basis": "Captured after clean npm ci on GitHub Actions run 46194695342, css-rebuild job 141133133376; version and lock fields matched. Archive integrity was not independently recomputed."
+          },
+          "installedSource": {
+            "path": "license",
+            "sha256": "f057f36739d53d228a746de4440c1e0c644ecde06d6beab45337d39c9d12a393"
+          }
+        }
+      ],
+      "installedNoticeFiles": [
+        "license"
+      ]
+    },
     "node_modules/promise-limit": {
       "kind": "first-party-local",
       "name": "@shopeasy/task-limit",
@@ -2930,6 +3295,76 @@
         "LICENSE"
       ]
     },
+    "node_modules/source-map": {
+      "name": "source-map",
+      "version": "0.6.1",
+      "integrity": "sha512-UjgapumWlbMhkBgzT7Ykc5YXUT46F0iKu8SGXq0bcwP5dz/h0Plj6enJqjz1Zbq2l5WaqYnrVbwWOWMyF3F47g==",
+      "resolved": "https://registry.npmjs.org/source-map/-/source-map-0.6.1.tgz",
+      "optional": false,
+      "declaredLicense": "BSD-3-Clause",
+      "texts": [
+        {
+          "file": "third-party/texts/source-map-0.6.1/LICENSE",
+          "sha256": "6cb0631f71c7749763fd3dd1d5bee52dd1070ec17f2edc1710079ad070bd2fbd",
+          "label": "LICENSE",
+          "installedSource": {
+            "path": "LICENSE",
+            "sha256": "6cb0631f71c7749763fd3dd1d5bee52dd1070ec17f2edc1710079ad070bd2fbd"
+          },
+          "source": {
+            "kind": "exact-package-tarball",
+            "url": "https://registry.npmjs.org/source-map/-/source-map-0.6.1.tgz",
+            "path": "package/LICENSE",
+            "retrievedAt": "2026-11-20T22:53:04.433708+00:00",
+            "lockedIntegrity": "sha512-UjgapumWlbMhkBgzT7Ykc5YXUT46F0iKu8SGXq0bcwP5dz/h0Plj6enJqjz1Zbq2l5WaqYnrVbwWOWMyF3F47g=="
+          }
+        }
+      ],
+      "installedNoticeFiles": [
+        "LICENSE"
+      ],
+      "packageSource": {
+        "metadata_url": "https://registry.npmjs.org/source-map/0.6.1",
+        "utc": "2026-11-20T22:53:04.433708+00:00",
+        "gitHead": "ac518d2f21818146f3310557bd51c13d8cff2ba8",
+        "declared_license": "BSD-3-Clause",
+        "metadata_sha256": "98fb2205f94dd2568317bf7e680ecfddd679d601fc01c85efa343817ece59274",
+        "tarball_url": "https://registry.npmjs.org/source-map/-/source-map-0.6.1.tgz",
+        "tarball_sha256": "bdbca10d17ff5a5802d5acfc7b2f22f9f9bf587632a95650d3c5f513c7092b86",
+        "locked_integrity_verified": true,
+        "packageJsonSnapshot": {
+          "file": "third-party/evidence/source-map-0.6.1-package.json",
+          "sha256": "3fdebd9f5c0107bcf7b73e0d17e0147042bcfb74884106e4428afbf17171ef06"
+        }
+      }
+    },
+    "node_modules/split2": {
+      "name": "split2",
+      "version": "4.2.0",
+      "integrity": "sha512-UcjcJOWknrNkF6PLX83qcHM6KHgVKNkV62Y8a5uYDVv9ydGQVwAHMKqHdJje1VTWpljG0WYpCDhrCdAOYH4TWg==",
+      "resolved": "https://registry.npmjs.org/split2/-/split2-4.2.0.tgz",
+      "optional": false,
+      "declaredLicense": "ISC",
+      "texts": [
+        {
+          "file": "third-party/texts/split2-4.2.0/LICENSE",
+          "sha256": "c372ef2fa1dfcb124ed807609751e75e3a009f108c5724916b489288fcb88a0c",
+          "label": "LICENSE",
+          "source": {
+            "kind": "installed-package",
+            "path": "LICENSE",
+            "basis": "Captured after clean npm ci on GitHub Actions run 46194695342, css-rebuild job 141133133376; version and lock fields matched. Archive integrity was not independently recomputed."
+          },
+          "installedSource": {
+            "path": "LICENSE",
+            "sha256": "c372ef2fa1dfcb124ed807609751e75e3a009f108c5724916b489288fcb88a0c"
+          }
+        }
+      ],
+      "installedNoticeFiles": [
+        "LICENSE"
+      ]
+    },
     "node_modules/statuses": {
       "name": "statuses",
       "version": "2.0.2",
@@ -3233,91 +3668,32 @@
         "LICENSE"
       ]
     },
-    "node_modules/clean-css": {
-      "name": "clean-css",
-      "version": "5.3.3",
-      "integrity": "sha512-D5J+kHaVb/wKSFcyyV75uCn8fiY4sV38XJoe4CUyGQ+mOU/fMVYUdH1hJC+CJQ5uY3EnW27SbJYS4X8BiLrAFg==",
-      "resolved": "https://registry.npmjs.org/clean-css/-/clean-css-5.3.3.tgz",
+    "node_modules/xtend": {
+      "name": "xtend",
+      "version": "4.0.2",
+      "integrity": "sha512-LKYU1iAXJXUgAXn9URjiu+MWhyUXHsvfp7mcuYm9dSUKK0/CjtrUwFAxD82/mCWbtLsGjFIad0wIsod4zrTAEQ==",
+      "resolved": "https://registry.npmjs.org/xtend/-/xtend-4.0.2.tgz",
       "optional": false,
       "declaredLicense": "MIT",
       "texts": [
         {
-          "file": "third-party/texts/clean-css-5.3.3/LICENSE",
-          "sha256": "7b43b9a9057033055cf8a6b4e032f932727e0576db2426303c800d73c2ac733f",
+          "file": "third-party/texts/xtend-4.0.2/LICENSE",
+          "sha256": "82e67379203d5794e7c44549847d8d64ae6904591381682360470898bd306821",
           "label": "LICENSE",
+          "source": {
+            "kind": "installed-package",
+            "path": "LICENSE",
+            "basis": "Captured after clean npm ci on GitHub Actions run 46194695342, css-rebuild job 141133133376; version and lock fields matched. Archive integrity was not independently recomputed."
+          },
           "installedSource": {
             "path": "LICENSE",
-            "sha256": "7b43b9a9057033055cf8a6b4e032f932727e0576db2426303c800d73c2ac733f"
-          },
-          "source": {
-            "kind": "exact-package-tarball",
-            "url": "https://registry.npmjs.org/clean-css/-/clean-css-5.3.3.tgz",
-            "path": "package/LICENSE",
-            "retrievedAt": "2026-11-20T22:53:03.930127+00:00",
-            "lockedIntegrity": "sha512-D5J+kHaVb/wKSFcyyV75uCn8fiY4sV38XJoe4CUyGQ+mOU/fMVYUdH1hJC+CJQ5uY3EnW27SbJYS4X8BiLrAFg=="
+            "sha256": "82e67379203d5794e7c44549847d8d64ae6904591381682360470898bd306821"
           }
         }
       ],
       "installedNoticeFiles": [
         "LICENSE"
-      ],
-      "packageSource": {
-        "metadata_url": "https://registry.npmjs.org/clean-css/5.3.3",
-        "utc": "2026-11-20T22:53:03.930127+00:00",
-        "gitHead": "1f0692ee48a68404e9c7f2764d95b863a891f17b",
-        "declared_license": "MIT",
-        "metadata_sha256": "bf04db6b7df6b9f3d7c6be7c8a2f579e77af8754a9d92f4b743ae983c7e71953",
-        "tarball_url": "https://registry.npmjs.org/clean-css/-/clean-css-5.3.3.tgz",
-        "tarball_sha256": "ff3ac576c8fc823fc250777ab31a06509a849e840b6341e1a972e1469bdc79a0",
-        "locked_integrity_verified": true,
-        "packageJsonSnapshot": {
-          "file": "third-party/evidence/clean-css-5.3.3-package.json",
-          "sha256": "92530c40adb9a95b692f4b8c2910e20801131e0b444be7b3e68b020b8af6a91a"
-        }
-      }
-    },
-    "node_modules/source-map": {
-      "name": "source-map",
-      "version": "0.6.1",
-      "integrity": "sha512-UjgapumWlbMhkBgzT7Ykc5YXUT46F0iKu8SGXq0bcwP5dz/h0Plj6enJqjz1Zbq2l5WaqYnrVbwWOWMyF3F47g==",
-      "resolved": "https://registry.npmjs.org/source-map/-/source-map-0.6.1.tgz",
-      "optional": false,
-      "declaredLicense": "BSD-3-Clause",
-      "texts": [
-        {
-          "file": "third-party/texts/source-map-0.6.1/LICENSE",
-          "sha256": "6cb0631f71c7749763fd3dd1d5bee52dd1070ec17f2edc1710079ad070bd2fbd",
-          "label": "LICENSE",
-          "installedSource": {
-            "path": "LICENSE",
-            "sha256": "6cb0631f71c7749763fd3dd1d5bee52dd1070ec17f2edc1710079ad070bd2fbd"
-          },
-          "source": {
-            "kind": "exact-package-tarball",
-            "url": "https://registry.npmjs.org/source-map/-/source-map-0.6.1.tgz",
-            "path": "package/LICENSE",
-            "retrievedAt": "2026-11-20T22:53:04.433708+00:00",
-            "lockedIntegrity": "sha512-UjgapumWlbMhkBgzT7Ykc5YXUT46F0iKu8SGXq0bcwP5dz/h0Plj6enJqjz1Zbq2l5WaqYnrVbwWOWMyF3F47g=="
-          }
-        }
-      ],
-      "installedNoticeFiles": [
-        "LICENSE"
-      ],
-      "packageSource": {
-        "metadata_url": "https://registry.npmjs.org/source-map/0.6.1",
-        "utc": "2026-11-20T22:53:04.433708+00:00",
-        "gitHead": "ac518d2f21818146f3310557bd51c13d8cff2ba8",
-        "declared_license": "BSD-3-Clause",
-        "metadata_sha256": "98fb2205f94dd2568317bf7e680ecfddd679d601fc01c85efa343817ece59274",
-        "tarball_url": "https://registry.npmjs.org/source-map/-/source-map-0.6.1.tgz",
-        "tarball_sha256": "bdbca10d17ff5a5802d5acfc7b2f22f9f9bf587632a95650d3c5f513c7092b86",
-        "locked_integrity_verified": true,
-        "packageJsonSnapshot": {
-          "file": "third-party/evidence/source-map-0.6.1-package.json",
-          "sha256": "3fdebd9f5c0107bcf7b73e0d17e0147042bcfb74884106e4428afbf17171ef06"
-        }
-      }
+      ]
     }
   }
 }

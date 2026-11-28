@@ -22,6 +22,8 @@ jobs:
       - run: npm ci --include=dev
       - name: Capture public PostgreSQL dependency notices
         run: node scripts/capture-postgres-notices.mjs
+      - name: Verify recorded dependency notices
+        run: npm run licenses:generate
       - run: npm run build:design-css
       - run: node scripts/build-design-css.mjs --check
       - name: Require committed generated output

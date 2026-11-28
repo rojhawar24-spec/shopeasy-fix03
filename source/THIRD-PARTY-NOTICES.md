@@ -7,7 +7,7 @@
 ## Summary
 
 - Locked package entries: **121**.
-- External third-party entries: **120**; 106 previously registered, 14 PostgreSQL-related entries with full notice evidence pending. Native entries use the documented companion mapping and remain subject to the nine open embedded-component gates.
+- External third-party entries: **120**; 106 previously registered, plus 14 PostgreSQL-related entries with full version-matched notice evidence captured from clean Linux CI installation. Native entries use the documented companion mapping and remain subject to the nine open embedded-component gates.
 - First-party local entries: **1**, private/UNLICENSED with existing rights **UNKNOWN**.
 - External lock metadata `Apache-2.0`: **4** entries.
 - External lock metadata `BSD-2-Clause`: **1** entries.
@@ -28,7 +28,7 @@ The missing lock licence metadata for **busboy@1.6.0** and **streamsearch@1.1.0*
 
 All nine native `@libsql/*@0.5.29` archives declare MIT but omit a full licence file. The full MIT text from the locked `libsql@0.5.29` companion is captured and its exact optional-dependency/target mapping is checked. **The complete components and legal obligations embedded inside those binaries are UNKNOWN. All nine native review gates remain OPEN.** Companion mapping is not an authoritative per-binary SBOM.
 
-For the historical 2026-11-22 Linux installation, the generator included **107 entries**, **106 external entries with 114 texts**, **1 first-party alias**, **7 absent optional packages**, **0 unresolved collector items**, and **9 open native review gates**. That historical exit 0 covered only the then-registered collection checks; it does not close ownership, native composition, compatibility, asset or transaction-specific legal review. The current generator must remain non-zero until the additional 14 locked PostgreSQL dependency notices have been captured and reviewed. Lock licence fields are not a substitute for full notice evidence.
+For the historical 2026-11-22 Linux installation, the generator included **107 entries**, **106 external entries with 114 texts**, **1 first-party alias**, **7 absent optional packages**, **0 unresolved collector items**, and **9 open native review gates**. That historical exit 0 covered only the then-registered collection checks; it does not close ownership, native composition, compatibility, asset or transaction-specific legal review. The additional 14 PostgreSQL-related notices were captured from clean npm ci in GitHub Actions run 46194695342 (css-rebuild job 141133133376), with exact lock metadata and retained text/source SHA-256 digests. pg-types@2.2.0 and pgpass@1.0.5 use the complete license section of their installed README. These observations are not an independent archive-integrity audit. The optional pg-cloudflare entry must still fail closed if absent on a platform without a separately verified exact archive snapshot. Current collector execution and native/first-party legal review remain separate requirements.
 
 ## R28 upgrades and build dependencies
 
@@ -154,20 +154,20 @@ The installed alias `promise-limit` links to newly authored `@shopeasy/task-limi
 | `wrappy` | `node_modules/wrappy` | `1.0.2` | ISC | no | [https://registry.npmjs.org/wrappy/-/wrappy-1.0.2.tgz](https://registry.npmjs.org/wrappy/-/wrappy-1.0.2.tgz) |
 | `ws` | `node_modules/ws` | `8.22.0` | MIT | no | [https://registry.npmjs.org/ws/-/ws-8.22.0.tgz](https://registry.npmjs.org/ws/-/ws-8.22.0.tgz) |
 
-| `pg` | `node_modules/pg` | `8.16.3` | MIT (notice evidence pending) | no | [https://registry.npmjs.org/pg/-/pg-8.16.3.tgz](https://registry.npmjs.org/pg/-/pg-8.16.3.tgz) |
-| `pg-cloudflare` | `node_modules/pg-cloudflare` | `1.4.1` | MIT (notice evidence pending) | yes | [https://registry.npmjs.org/pg-cloudflare/-/pg-cloudflare-1.4.1.tgz](https://registry.npmjs.org/pg-cloudflare/-/pg-cloudflare-1.4.1.tgz) |
-| `pg-connection-string` | `node_modules/pg-connection-string` | `2.14.1` | MIT (notice evidence pending) | no | [https://registry.npmjs.org/pg-connection-string/-/pg-connection-string-2.14.1.tgz](https://registry.npmjs.org/pg-connection-string/-/pg-connection-string-2.14.1.tgz) |
-| `pg-int8` | `node_modules/pg-int8` | `1.0.1` | ISC (notice evidence pending) | no | [https://registry.npmjs.org/pg-int8/-/pg-int8-1.0.1.tgz](https://registry.npmjs.org/pg-int8/-/pg-int8-1.0.1.tgz) |
-| `pg-pool` | `node_modules/pg-pool` | `3.14.0` | MIT (notice evidence pending) | no | [https://registry.npmjs.org/pg-pool/-/pg-pool-3.14.0.tgz](https://registry.npmjs.org/pg-pool/-/pg-pool-3.14.0.tgz) |
-| `pg-protocol` | `node_modules/pg-protocol` | `1.16.1` | MIT (notice evidence pending) | no | [https://registry.npmjs.org/pg-protocol/-/pg-protocol-1.16.1.tgz](https://registry.npmjs.org/pg-protocol/-/pg-protocol-1.16.1.tgz) |
-| `pg-types` | `node_modules/pg-types` | `2.2.0` | MIT (notice evidence pending) | no | [https://registry.npmjs.org/pg-types/-/pg-types-2.2.0.tgz](https://registry.npmjs.org/pg-types/-/pg-types-2.2.0.tgz) |
-| `pgpass` | `node_modules/pgpass` | `1.0.5` | MIT (notice evidence pending) | no | [https://registry.npmjs.org/pgpass/-/pgpass-1.0.5.tgz](https://registry.npmjs.org/pgpass/-/pgpass-1.0.5.tgz) |
-| `postgres-array` | `node_modules/postgres-array` | `2.0.0` | MIT (notice evidence pending) | no | [https://registry.npmjs.org/postgres-array/-/postgres-array-2.0.0.tgz](https://registry.npmjs.org/postgres-array/-/postgres-array-2.0.0.tgz) |
-| `postgres-bytea` | `node_modules/postgres-bytea` | `1.0.1` | MIT (notice evidence pending) | no | [https://registry.npmjs.org/postgres-bytea/-/postgres-bytea-1.0.1.tgz](https://registry.npmjs.org/postgres-bytea/-/postgres-bytea-1.0.1.tgz) |
-| `postgres-date` | `node_modules/postgres-date` | `1.0.7` | MIT (notice evidence pending) | no | [https://registry.npmjs.org/postgres-date/-/postgres-date-1.0.7.tgz](https://registry.npmjs.org/postgres-date/-/postgres-date-1.0.7.tgz) |
-| `postgres-interval` | `node_modules/postgres-interval` | `1.2.0` | MIT (notice evidence pending) | no | [https://registry.npmjs.org/postgres-interval/-/postgres-interval-1.2.0.tgz](https://registry.npmjs.org/postgres-interval/-/postgres-interval-1.2.0.tgz) |
-| `split2` | `node_modules/split2` | `4.2.0` | ISC (notice evidence pending) | no | [https://registry.npmjs.org/split2/-/split2-4.2.0.tgz](https://registry.npmjs.org/split2/-/split2-4.2.0.tgz) |
-| `xtend` | `node_modules/xtend` | `4.0.2` | MIT (notice evidence pending) | no | [https://registry.npmjs.org/xtend/-/xtend-4.0.2.tgz](https://registry.npmjs.org/xtend/-/xtend-4.0.2.tgz) |
+| `pg` | `node_modules/pg` | `8.16.3` | MIT (version-matched notice captured) | no | [https://registry.npmjs.org/pg/-/pg-8.16.3.tgz](https://registry.npmjs.org/pg/-/pg-8.16.3.tgz) |
+| `pg-cloudflare` | `node_modules/pg-cloudflare` | `1.4.1` | MIT (version-matched notice captured) | yes | [https://registry.npmjs.org/pg-cloudflare/-/pg-cloudflare-1.4.1.tgz](https://registry.npmjs.org/pg-cloudflare/-/pg-cloudflare-1.4.1.tgz) |
+| `pg-connection-string` | `node_modules/pg-connection-string` | `2.14.1` | MIT (version-matched notice captured) | no | [https://registry.npmjs.org/pg-connection-string/-/pg-connection-string-2.14.1.tgz](https://registry.npmjs.org/pg-connection-string/-/pg-connection-string-2.14.1.tgz) |
+| `pg-int8` | `node_modules/pg-int8` | `1.0.1` | ISC (version-matched notice captured) | no | [https://registry.npmjs.org/pg-int8/-/pg-int8-1.0.1.tgz](https://registry.npmjs.org/pg-int8/-/pg-int8-1.0.1.tgz) |
+| `pg-pool` | `node_modules/pg-pool` | `3.14.0` | MIT (version-matched notice captured) | no | [https://registry.npmjs.org/pg-pool/-/pg-pool-3.14.0.tgz](https://registry.npmjs.org/pg-pool/-/pg-pool-3.14.0.tgz) |
+| `pg-protocol` | `node_modules/pg-protocol` | `1.16.1` | MIT (version-matched notice captured) | no | [https://registry.npmjs.org/pg-protocol/-/pg-protocol-1.16.1.tgz](https://registry.npmjs.org/pg-protocol/-/pg-protocol-1.16.1.tgz) |
+| `pg-types` | `node_modules/pg-types` | `2.2.0` | MIT (version-matched notice captured) | no | [https://registry.npmjs.org/pg-types/-/pg-types-2.2.0.tgz](https://registry.npmjs.org/pg-types/-/pg-types-2.2.0.tgz) |
+| `pgpass` | `node_modules/pgpass` | `1.0.5` | MIT (version-matched notice captured) | no | [https://registry.npmjs.org/pgpass/-/pgpass-1.0.5.tgz](https://registry.npmjs.org/pgpass/-/pgpass-1.0.5.tgz) |
+| `postgres-array` | `node_modules/postgres-array` | `2.0.0` | MIT (version-matched notice captured) | no | [https://registry.npmjs.org/postgres-array/-/postgres-array-2.0.0.tgz](https://registry.npmjs.org/postgres-array/-/postgres-array-2.0.0.tgz) |
+| `postgres-bytea` | `node_modules/postgres-bytea` | `1.0.1` | MIT (version-matched notice captured) | no | [https://registry.npmjs.org/postgres-bytea/-/postgres-bytea-1.0.1.tgz](https://registry.npmjs.org/postgres-bytea/-/postgres-bytea-1.0.1.tgz) |
+| `postgres-date` | `node_modules/postgres-date` | `1.0.7` | MIT (version-matched notice captured) | no | [https://registry.npmjs.org/postgres-date/-/postgres-date-1.0.7.tgz](https://registry.npmjs.org/postgres-date/-/postgres-date-1.0.7.tgz) |
+| `postgres-interval` | `node_modules/postgres-interval` | `1.2.0` | MIT (version-matched notice captured) | no | [https://registry.npmjs.org/postgres-interval/-/postgres-interval-1.2.0.tgz](https://registry.npmjs.org/postgres-interval/-/postgres-interval-1.2.0.tgz) |
+| `split2` | `node_modules/split2` | `4.2.0` | ISC (version-matched notice captured) | no | [https://registry.npmjs.org/split2/-/split2-4.2.0.tgz](https://registry.npmjs.org/split2/-/split2-4.2.0.tgz) |
+| `xtend` | `node_modules/xtend` | `4.0.2` | MIT (version-matched notice captured) | no | [https://registry.npmjs.org/xtend/-/xtend-4.0.2.tgz](https://registry.npmjs.org/xtend/-/xtend-4.0.2.tgz) |
 
 ## Font packaging and first-party rights
 
