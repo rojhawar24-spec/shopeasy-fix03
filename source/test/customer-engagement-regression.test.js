@@ -21,7 +21,7 @@ test('cryptographically random one-time bearer token has a fixed 256-bit shape',
   assert.equal(validActionToken('../escape'),false);assert.equal(validActionToken(''),false);
 });
 test('all customer-engagement options are disabled by default and owner-configurable',()=>{
-  for(const flag of ['newsletter','reviews','stockAlerts','cartDrawer','countrySuggestion']){
+  for(const flag of ['newsletter','reviews','stockAlerts','cartDrawer']){
     assert.equal(APPEARANCE_SWITCHES[flag],false);
     assert.equal(normalizeAppearance({[flag]:'1'})[flag],true);
     assert.equal(normalizeAppearance({[flag]:'0'})[flag],false);
@@ -74,11 +74,21 @@ test('multipart manager appearance form validates CSRF after Multer parsing',()=
   assert.match(server,/app\.post\('\/admin\/appearance',requireManager,upload\.single\('shopLogo'\),verifyCsrf/);
 });
 
-test('country hints are browser-only and never override checkout tax or shipping',()=>{
+test('automatic browser language and region suggestions are removed permanently',()=>{
   const js=source('public/js/retail-2027.js');
-  assert.match(js,/navigator\.languages/);
-  assert.match(js,/Intl\.DisplayNames/);
+  const footer=source('views/partials/footer.ejs');
+  const header=source('views/partials/header.ejs');
+  const manager=source('views/admin/appearance.ejs');
+  assert.equal(Object.hasOwn(APPEARANCE_SWITCHES,'countrySuggestion'),false);
+  for(const oldValue of ['1','0',true,false]){
+    assert.equal(Object.hasOwn(normalizeAppearance({countrySuggestion:oldValue}),'countrySuggestion'),false);
+  }
+  assert.doesNotMatch(footer,/data-language-suggestion|data-country-suggestion|Language and region suggestion/);
+  assert.doesNotMatch(js,/data-language-suggestion|data-country-suggestion|navigator\.languages|navigator\.language|browserLocale|Your browser suggests/);
+  assert.doesNotMatch(manager,/countrySuggestion|Country and language suggestion/);
+  assert.match(header,/action="\/language" method="post"/);
+  assert.match(header,/data-language-select/);
+  for(const code of ['en','ckb','kmr','ar','nl','fr']) assert.ok(header.includes('value="'+code+'"'),code);
   assert.doesNotMatch(js,/fetch\(['"]\/api\/geo/);
-  assert.match(source('views/partials/footer.ejs'),/data-country-suggestion/);
   assert.match(source('views/home.ejs'),/newsletterNotice/);
 });

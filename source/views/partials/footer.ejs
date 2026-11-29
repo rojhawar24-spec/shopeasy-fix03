@@ -127,7 +127,6 @@
 const footerFrench = {
   'Recently viewed products': 'Produits consultés récemment',
   'Close cart preview': 'Fermer l’aperçu du panier',
-  'Dismiss language suggestion': 'Ignorer la suggestion de langue',
   'Close product preview': 'Fermer l’aperçu du produit',
   'Products selected for comparison': 'Produits sélectionnés pour la comparaison',
   'Close comparison': 'Fermer la comparaison',
@@ -157,8 +156,6 @@ const footerFrench = {
   'Loading cart…': 'Chargement du panier…',
   'View bag': 'Voir le panier',
   'Checkout': 'Passer commande',
-  'Language and region suggestion': 'Langue et région suggérées',
-  'Based only on your browser settings. Choose a language if you want. Confirm your real delivery country and prices at checkout.': 'Suggestion basée uniquement sur les paramètres de votre navigateur. Confirmez le pays de livraison et les prix lors de la commande.',
   'Language': 'Langue',
   'Apply': 'Appliquer',
   'Not now': 'Pas maintenant',
@@ -212,12 +209,6 @@ const footerFrench = {
  <div class="cart-preview-actions"><a href="/cart" class="btn btn-light"><%= footerText('View bag') %></a><a href="/checkout" class="btn btn-dark" data-cart-drawer-checkout hidden><%= footerText('Checkout') %></a></div>
 </dialog>
 <% } %>
-<% if(!isAdminRoute && appearance.countrySuggestion && availableUiLocales.length>1){ %>
-<section class="language-suggestion" data-language-suggestion hidden aria-labelledby="language-suggestion-title">
- <div><strong id="language-suggestion-title"><%= footerText('Language and region suggestion') %></strong><p data-language-suggestion-description><%= footerText('Based only on your browser settings. Choose a language if you want. Confirm your real delivery country and prices at checkout.') %></p><p data-country-suggestion hidden></p></div>
- <form action="/language" method="post"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="returnTo" value="<%= returnTo %>"><label for="language-suggestion-select" class="sr-only"><%= footerText('Language') %></label><select id="language-suggestion-select" name="language"><% uiLocaleOptions.filter(item=>availableUiLocales.includes(item.code)).forEach(option=>{ %><option value="<%= option.code %>" <%= locale===option.code?'selected':'' %>><%= option.nativeLabel %></option><% }) %></select><button type="submit" class="btn btn-dark"><%= footerText('Apply') %></button></form>
- <button type="button" data-language-suggestion-dismiss class="btn btn-light" aria-label="<%= footerText('Dismiss language suggestion') %>"><%= footerText('Not now') %></button>
-</section><% } %>
 <% if(!isAdminRoute && appearance.quickView){ %>
 <dialog class="shop-dialog quick-view-dialog" data-quick-dialog aria-labelledby="quick-view-title">
  <button class="shop-dialog-close" type="button" data-quick-close aria-label="<%= footerText('Close product preview') %>">×</button>

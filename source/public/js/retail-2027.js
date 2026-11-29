@@ -450,34 +450,6 @@
       restoreOpenerFocus();
     });
   }
-  // Privacy-preserving suggestion: browser language only; no IP lookup/geolocation.
-  const languagePrompt=q('[data-language-suggestion]');
-  if(languagePrompt){
-    const storageKey='shopeasy-language-suggestion-dismissed';
-    const current=(document.documentElement.lang||'en').split('-')[0].toLowerCase();
-    const preferred=(navigator.languages||[navigator.language||'en'])
-      .map(lang=>String(lang).split('-')[0].toLowerCase())
-      .find(lang=>lang!==current && [...q('[data-language-suggestion] select').options].some(option=>option.value===lang));
-    // Region codes are hints from browser preferences, not IP geolocation.
-    // They must never set a checkout country, shipping price, VAT or payment method.
-    const browserLocale=(navigator.languages||[navigator.language||'']).find(value=>/^[A-Za-z]{2,3}(?:-[A-Za-z]{4})?-[A-Za-z]{2}(?:-|$)/.test(String(value)));
-    const region=browserLocale?.match(/^[A-Za-z]{2,3}(?:-[A-Za-z]{4})?-([A-Za-z]{2})(?:-|$)/)?.[1]?.toUpperCase();
-    const regionNode=q('[data-country-suggestion]');
-    if(region && regionNode){
-      let displayName=region;
-      try {displayName=new Intl.DisplayNames([document.documentElement.lang||'en'],{type:'region'}).of(region)||region;}catch{}
-      regionNode.textContent=`Your browser suggests ${displayName} (${region}). This is not a delivery or tax selection.`;
-      regionNode.hidden=false;
-    }
-    if((preferred || (region && regionNode)) && safeSession.read(storageKey)!==true){
-      if(preferred)q('[data-language-suggestion] select').value=preferred;
-      languagePrompt.hidden=false;
-    }
-    q('[data-language-suggestion-dismiss]').addEventListener('click',()=>{
-      safeSession.write(storageKey,true);languagePrompt.hidden=true;
-    });
-  }
-
   // The sticky shortcut uses the original purchase form (with original CSRF and variants).
   const mobilePurchase=q('[data-purchase-focus]');
   if(mobilePurchase){

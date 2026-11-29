@@ -12,7 +12,6 @@ export const APPEARANCE_SWITCHES = Object.freeze({
   reviews: false,
   stockAlerts: false,
   cartDrawer: false,
-  countrySuggestion: false,
   filterChips: true
 });
 export const DEFAULT_APPEARANCE = Object.freeze({
