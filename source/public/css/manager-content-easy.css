@@ -24,3 +24,18 @@ body.is-admin-app .manager-design-preview-button{padding:12px 20px;background:va
 body.is-admin-app .manager-content-workspace .btn,body.is-admin-app [data-design-form] .btn{min-height:44px;white-space:normal}
 @media(max-width:850px){body.is-admin-app .manager-content-grid{grid-template-columns:1fr}}
 @media(max-width:400px){body.is-admin-app .manager-story-card{grid-template-columns:1fr}body.is-admin-app .manager-story-cover{max-height:160px}}
+
+/* Storefront and settings: scoped navigation, preview and empty-image states. */
+body.is-admin-app .manager-content-jump{display:flex;flex-wrap:wrap;gap:8px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--surface-soft);margin-block-end:16px}
+body.is-admin-app .manager-content-jump a{display:inline-flex;align-items:center;min-height:44px;padding:8px 13px;border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--text);font-size:.87rem;font-weight:650;text-decoration:none;overflow-wrap:anywhere}
+body.is-admin-app .manager-content-jump a:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+body.is-admin-app :is(#branding-identity,#branding-text,#manager-market-setup,#manager-language-settings,#manager-business-identity,#manager-market-delivery,#checkout-payments,#optional-storefront-features,#customer-policies,#manager-settings-summary){scroll-margin-block-start:90px}
+body.is-admin-app .manager-branding-preview-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+body.is-admin-app .manager-branding-preview-head label{display:grid;gap:5px;max-width:100%;min-width:min(100%,160px)}
+body.is-admin-app .manager-branding-preview-surface{display:grid;align-content:start;gap:6px;padding:clamp(16px,3vw,32px);border:1px solid var(--line);border-radius:12px;background:var(--surface-soft);color:var(--text);overflow-wrap:anywhere}
+body.is-admin-app .manager-branding-preview-surface>strong{font-size:clamp(1.2rem,3vw,2rem);line-height:1.25}
+body.is-admin-app .manager-branding-preview-surface>p{margin:8px 0 0;max-width:65ch}
+body.is-admin-app .manager-branding-image{display:grid;place-items:center;min-height:120px;max-width:200px;background:var(--surface-soft);border:1px solid var(--line);border-radius:10px;padding:8px;overflow-wrap:anywhere;text-align:center}
+body.is-admin-app .manager-branding-image img{max-width:100%;height:auto;object-fit:contain}
+body.is-admin-app [data-branding-form] [hidden]{display:none!important}
+@media(max-width:600px){body.is-admin-app .manager-content-jump{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}body.is-admin-app .manager-branding-preview-head label{width:100%}}

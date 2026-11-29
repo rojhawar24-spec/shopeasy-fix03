@@ -20,13 +20,13 @@
     return JSON.stringify(parts);
   };
   const initialSignature = signature();
-  const hasServerError = Boolean(document.querySelector('.form-page [role="alert"]'));
+  const hasServerError = form.dataset.saveFailed === 'true';
   const savedBanner = document.querySelector('.form-page .success-alert');
   const update = () => {
     if (submitting) return;
     const dirty = signature() !== initialSignature;
     state.textContent = dirty ? 'Unsaved changes' : (hasServerError ? 'Save needs attention' : 'All changes saved');
-    help.textContent = dirty ? 'Select Save settings to store your updates.' : 'You can save a draft before checkout is ready.';
+    help.textContent = dirty ? 'Select Save settings to store your updates.' : (hasServerError ? 'Your entries are not confirmed as saved. Correct the reported errors and try again.' : 'You can save a draft before checkout is ready.');
     button.textContent = 'Save settings';
     form.dataset.dirty = dirty ? 'true' : 'false';
   };
@@ -52,7 +52,7 @@
     update();
   });
   window.addEventListener('beforeunload', event => {
-    if (form.dataset.dirty === 'true' && !submitting) {
+    if ((form.dataset.dirty === 'true' || hasServerError) && !submitting) {
       event.preventDefault();
       event.returnValue = '';
     }

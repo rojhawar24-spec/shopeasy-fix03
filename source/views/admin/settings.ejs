@@ -35,11 +35,13 @@
   <% if(typeof shippingRulesReset!=='undefined'&&shippingRulesReset){ %><div class="alert" role="status"><strong>Regional delivery fees were reset.</strong><p>You changed the store currency. To prevent old-currency fees from being interpreted as new-currency amounts, regional delivery overrides were cleared. Enter fees in the new currency and save again. Percentage tax rules were preserved.</p></div><% } %>
   <% if(saved&&currencyChanged){ %><div class="success-alert" role="status">Settings saved successfully. The store currency changed. Product prices and money-based coupon amounts were adjusted to the new currency’s decimal precision, not converted at an exchange rate. Checkout is paused until you manually set real market prices, review all affected amounts and confirm below.</div><% } else if(saved&&storeReady&&launch?.publicCheckout?.ready&&!launch?.demoIdentity){ %><div class="success-alert" role="status">Settings saved successfully. Checkout setup is complete.</div><% } else if(saved){ %><div class="success-alert" role="status">Draft saved successfully. The missing launch-check items (for example products or delivery countries) block checkout only; they do not prevent saving settings.</div><% } %>
   <p class="field-note">Fields marked * are required before checkout can open, not before you save a draft. The checklist above shows what is still missing.</p>
-  <form id="store-settings-form" class="panel form-stack settings-form-v271" method="post" action="/admin/settings" data-settings-form>
+  <% const settingsSaveFailed=Boolean(error)||(typeof validationErrors!=='undefined'&&Array.isArray(validationErrors)&&validationErrors.length>0); const settingsSections=[['manager-market-setup','Market setup'],['manager-language-settings','Languages'],['manager-business-identity','Business identity'],['manager-market-delivery','Currency & delivery'],['checkout-payments','Payments'],['optional-storefront-features','Storefront features'],['customer-policies','Customer policies']]; %>
+  <nav class="manager-content-jump" aria-label="Settings sections"><% settingsSections.forEach(([id,label])=>{ %><a href="#<%= id %>"><%= label %></a><% }) %><a href="#manager-settings-summary">Configuration summary</a></nav>
+  <form id="store-settings-form" class="panel form-stack settings-form-v271" method="post" action="/admin/settings" data-settings-form data-save-failed="<%= settingsSaveFailed?'true':'false' %>">
     <input type="hidden" name="_csrf" value="<%= csrf %>">
     <input type="hidden" name="uiLanguagesSubmitted" value="1">
     <input type="hidden" name="bankTransferSettingsSubmitted" value="1">
-    <div class="form-section"><span class="eyebrow">01 · MARKET SETUP</span><h2>Choose the checkout setup level.</h2>
+    <div class="form-section" id="manager-market-setup"><span class="eyebrow">01 · MARKET SETUP</span><h2>Choose the checkout setup level.</h2>
       <p class="field-note" id="belgian-market-compliance" role="status" <%= marketSetupMode==='simplified_cod'&&launch?.marketSetupMode==='standard'?'':'hidden' %>><strong>Belgium delivery requires Standard checkout readiness.</strong> Even if Simplified COD remains selected, checkout will stay closed until business identity, contact details, tax declaration and all four customer policies are complete. Saving a draft is always allowed.</p>
       <label>Market setup profile *<select name="marketSetupMode" data-market-setup-mode-select required><option value="standard" <%= marketSetupMode==='standard'?'selected':'' %>>Standard / full setup</option><option value="simplified_cod" <%= marketSetupMode==='simplified_cod'?'selected':'' %>>Simplified local cash-on-delivery</option></select></label>
       <div class="settings-profile-preview" role="status" aria-live="polite">
@@ -51,7 +53,7 @@
       <p class="field-note" data-profile-copy="standard" <%= simplified?'hidden':'' %>><strong>Standard / full:</strong> requires business identity, tax declaration and all English customer policies before orders are accepted.</p>
       <p class="field-note" data-profile-copy="simplified_cod" <%= simplified?'':'hidden' %>><strong>Simplified local COD:</strong> requires a store name, one business contact, delivery coverage, a simple English customer-terms text and an in-stock product. It does not mean local legal or tax duties disappear. Use this profile only when it matches your business model, after checking the local rules that apply to your store.</p>
     </div>
-    <div class="form-section language-preferences-section"><span class="eyebrow">02 · STOREFRONT LANGUAGE</span><h2>Choose the default language and available languages</h2>
+    <div class="form-section language-preferences-section" id="manager-language-settings"><span class="eyebrow">02 · STOREFRONT LANGUAGE</span><h2>Choose the default language and available languages</h2>
       <p class="field-note">The default language appears when a visitor opens the shop for the first time. Visitors can switch only to languages you enable here. A visitor’s saved language choice is remembered until it is disabled or changed.</p>
       <label>Default storefront language *<select name="uiDefaultLocale" required><% (uiLocaleOptions||[]).forEach(option=>{ %><option value="<%= option.code %>" <%= uiDefaultLocale===option.code?'selected':'' %>><%= option.label %> — <%= option.nativeLabel %></option><% }) %></select></label>
       <fieldset class="language-enable-list" id="ui-languages-field"><legend>Languages customers can choose *</legend>
@@ -138,11 +140,11 @@
       <% }) %>
     </div>
     <div class="settings-save-dock" data-settings-save-dock>
-      <div class="settings-save-copy"><strong data-save-state>All changes saved</strong><span data-save-help>Edit any field, then select Save settings. You can save a draft before checkout is ready.</span></div>
+      <div class="settings-save-copy"><strong data-save-state role="status"><%= settingsSaveFailed?'Save needs attention':'All changes saved' %></strong><span data-save-help><%= settingsSaveFailed?'Your entries are not confirmed as saved. Correct the reported errors and try again.':'Edit any field, then select Save settings. You can save a draft before checkout is ready.' %></span></div>
       <button type="submit" class="btn btn-mint settings-save-button" data-save-button>Save settings</button>
     </div>
   </form>
-  <div class="panel setup-status"><div class="panel-head"><div><span class="eyebrow">CURRENT STORE CONFIGURATION</span><h2>Store setup summary</h2><p class="muted">A snapshot of the settings currently saved for this store.</p></div></div>
+  <div class="panel setup-status" id="manager-settings-summary"><div class="panel-head"><div><span class="eyebrow"><%= settingsSaveFailed?'UNVERIFIED SUBMISSION':'CURRENT STORE CONFIGURATION' %></span><h2>Store setup summary</h2><p class="muted"><%= settingsSaveFailed?'Submitted values may differ from saved settings. Reload to view the verified configuration.':'A snapshot of the settings currently saved for this store.' %></p></div></div>
     <div class="integration"><span>ShopEasy version</span><strong data-release-version="2.8.95">Build 2.8.95</strong></div>
     <div class="integration"><span>Enabled interface languages</span><strong><%= (uiEnabledLocales||[]).map(code=>(uiLocaleOptions||[]).find(option=>option.code===code)?.label||code).join(' · ') %> · Default: <%= (uiLocaleOptions||[]).find(option=>option.code===uiDefaultLocale)?.label||uiDefaultLocale %></strong></div>
     <div class="integration"><span>Store currency</span><strong><%= currency %></strong></div>
@@ -156,5 +158,5 @@
     <p class="muted">This summary reports saved ShopEasy settings. It does not certify tax, legal compliance or delivery coverage. Verify the rules for every destination you serve.</p>
   </div>
 </section>
-<script src="/js/admin-settings-ux.js?v=2027-r25" defer></script>
+<script src="/js/admin-settings-ux.js?v=2027-r25-store-settings-2<%= typeof assetRevision === 'string' ? assetRevision : '' %>" defer></script>
 <%- include('../partials/footer',{managerWorkspaceShell:user?.role==='manager'}) %>

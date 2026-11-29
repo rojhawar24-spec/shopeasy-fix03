@@ -5,7 +5,7 @@ import vm from 'node:vm';
 
 const source = fs.readFileSync(new URL('../public/js/admin-settings-ux.js', import.meta.url), 'utf8');
 
-function settingsPage(initialEntries = [['legalName','Roj’s shop'],['businessAddress','London']]) {
+function settingsPage(initialEntries = [['legalName','Roj’s shop'],['businessAddress','London']], saveFailed=false) {
   let entries = initialEntries;
   const formEvents = new Map();
   const windowEvents = new Map();
@@ -14,7 +14,7 @@ function settingsPage(initialEntries = [['legalName','Roj’s shop'],['businessA
   const help = { textContent:'' };
   const button = { textContent:'Save settings', disabled:false };
   const form = {
-    dataset:{},
+    dataset:{saveFailed:String(saveFailed)},
     querySelector:selector=>({ '[data-save-state]':state, '[data-save-help]':help, '[data-save-button]':button })[selector],
     addEventListener:(name,callback)=>formEvents.set(name,callback),
     setAttribute:(name,value)=>attributes.set(name,value),
@@ -62,5 +62,19 @@ test('rotating only the security token does not mark settings as edited',()=>{
   const page=settingsPage([['_csrf','old'],['legalName','Roj’s shop']]);
   page.change([['_csrf','new'],['legalName','Roj’s shop']]);
   assert.equal(page.form.dataset.dirty,'false');
+  assert.equal(page.unload().prevented,false);
+});
+
+test('server-rejected settings are never presented as saved and remain protected against accidental navigation',()=>{
+  const page=settingsPage([['legalName','Submitted name']],true);
+  assert.equal(page.state.textContent,'Save needs attention');
+  assert.equal(page.unload().prevented,true);
+  page.change([['legalName','Corrected name']]);
+  assert.equal(page.state.textContent,'Unsaved changes');
+  assert.equal(page.submit().prevented,false);
+});
+test('successful page load without a validation failure stays clean',()=>{
+  const page=settingsPage();
+  assert.equal(page.state.textContent,'All changes saved');
   assert.equal(page.unload().prevented,false);
 });

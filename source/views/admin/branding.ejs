@@ -1,6 +1,14 @@
 <%- include('../partials/header',{title:'Storefront branding'}) %>
 <% const hasCustomHero = branding?.heroImageMode === 'custom' && typeof branding?.heroImage === 'string' && (/^\/uploads\/[a-f0-9]{32}\.(?:png|jpg|webp)$/i.test(branding.heroImage.trim()) || /^https:\/\//i.test(branding.heroImage.trim())); const currentHero = hasCustomHero ? branding.heroImage.trim() : ''; %>
 <%- include('../partials/admin-nav') %>
+<% const brandingCopy={
+ en:['Storefront sections','Homepage photos','Shop identity','Homepage text','Live text preview','Preview language','Preview only · save to publish','No custom banner selected','New photo preview · not saved','Custom banner will be removed on save','Use a JPG, PNG or WebP up to 2 MiB.'],
+ nl:['Winkelonderdelen','Homepagefoto’s','Winkelidentiteit','Homepage-tekst','Live tekstvoorbeeld','Voorbeeldtaal','Alleen voorbeeld · sla op om te publiceren','Geen eigen banner gekozen','Nieuwe foto · nog niet opgeslagen','Eigen banner wordt verwijderd bij opslaan','Gebruik JPG, PNG of WebP tot 2 MiB.'],
+ fr:['Sections de la boutique','Photos d’accueil','Identité de la boutique','Texte d’accueil','Aperçu du texte','Langue de l’aperçu','Aperçu uniquement · enregistrez pour publier','Aucune bannière personnalisée','Nouvelle photo · non enregistrée','La bannière sera retirée à l’enregistrement','JPG, PNG ou WebP, 2 Mio max.'],
+ ckb:['بەشەکانی فرۆشگا','وێنەکانی سەرەکی','ناسنامەی فرۆشگا','دەقی سەرەکی','پێشبینینی دەق','زمانی پێشبینین','تەنها پێشبینین · پاشەکەوت بکە بۆ بڵاوکردنەوە','بانەری تایبەت هەڵنەبژێردراوە','وێنەی نوێ · پاشەکەوت نەکراوە','بانەر لە کاتی پاشەکەوتکردن لادەبرێت','JPG، PNG یان WebP تا ٢ MiB.'],
+ kmr:['بەشێن فرۆشگەهێ','وێنەیێن سەرەکی','ناسنامەیا فرۆشگەهێ','دەقێ سەرەکی','پێشبینینا دەقی','زمانێ پێشبینینێ','ب تنێ پێشبینین · پاشەکەفت بکە بۆ بەلاڤکرنێ','بانەرێ تایبەت نەهاتیە هەلبژارتن','وێنەیا نوی · نەهاتیە پاشەکەفتکرن','بانەر د پاشەکەفتکرنێ دا دێ هێتە ژێبرن','JPG، PNG یان WebP هەتا ٢ MiB.'],
+ ar:['أقسام المتجر','صور الصفحة الرئيسية','هوية المتجر','نص الصفحة الرئيسية','معاينة النص','لغة المعاينة','معاينة فقط · احفظ للنشر','لم يتم اختيار صورة مخصصة','صورة جديدة · غير محفوظة','ستتم إزالة الصورة عند الحفظ','JPG أو PNG أو WebP حتى 2 MiB.']
+}; const brandingNav=brandingCopy[locale]||brandingCopy.en; const initialBrandLanguage=branding.locales.find(item=>item.code===locale)||branding.locales[0]; %>
 <section class="container page-head admin-head">
   <%- include('../partials/back-button', { fallback: '/admin' }) %>
   <div><span class="eyebrow">YOUR SHOP, YOUR BRAND</span><h1>Storefront appearance.</h1><p>Change the shop name and the homepage message customers see. Enter each language separately so every translation is reviewed; Sorani, Arabic and Badini (when enabled) use right-to-left layout.</p></div>
@@ -9,19 +17,25 @@
 <section class="container form-page">
   <% if(error){ %><div class="alert" role="alert"><%= error %></div><% } %>
   <% if(saved){ %><div class="alert success-alert" role="status">Storefront branding saved. Open the preview to check every available language.</div><% } %>
+  <nav class="manager-content-jump" aria-label="<%= brandingNav[0] %>" data-no-translate><a href="#homepage-spotlight"><%= brandingNav[1] %></a><a href="#branding-identity"><%= brandingNav[2] %></a><a href="#branding-text"><%= brandingNav[3] %></a><a href="/admin/appearance">Design Studio</a></nav>
   <%- include('homepage-spotlight-settings',{spotlight:branding.spotlight,spotlightSaved:typeof spotlightSaved!=='undefined'&&spotlightSaved}) %>
-  <form class="panel form-stack" method="post" action="/admin/branding" enctype="multipart/form-data">
+  <form class="panel form-stack" method="post" action="/admin/branding" enctype="multipart/form-data" data-branding-form data-hero-empty="<%= brandingNav[7] %>" data-hero-new="<%= brandingNav[8] %>" data-hero-remove="<%= brandingNav[9] %>" data-hero-file-hint="<%= brandingNav[10] %>">
     <input type="hidden" name="_csrf" value="<%= csrf %>">
-    <div class="form-section">
+    <div class="form-section" id="branding-identity">
       <span class="eyebrow">01 · SHOP IDENTITY</span><h2>Company name</h2>
       <label for="store-name">Store name <span class="field-note">Shown in the header, page titles and footer.</span></label>
       <input id="store-name" name="storeName" maxlength="100" minlength="2" required value="<%= branding.storeName %>">
     </div>
-    <details class="form-section form-options">
+    <details class="form-section form-options" id="branding-banner">
       <summary><strong>General shop banner (optional, advanced)</strong></summary>
       <p class="field-note">The linked products above always take priority. This older general shop banner opens the shop, not a particular product. Leave it empty if every homepage image should link to a product.</p>
-      <div class="branding-hero-preview"><img src="<%= safeImageUrl(currentHero) %>" data-fallback-src="/assets/product-placeholder.svg" alt="Current custom homepage hero preview" width="180" height="220" loading="lazy" decoding="async"><div><strong><%= hasCustomHero ? 'Custom hero image selected' : 'Catalogue-led homepage in use' %></strong><span class="field-note"><%= hasCustomHero ? 'This image is shown only in the homepage hero. Product photos remain separate.' : 'Without a custom hero, the homepage uses a real uploaded product photo. It never substitutes generic editorial artwork.' %></span><label for="hero-image-upload">Upload a custom homepage image (optional)</label><input id="hero-image-upload" name="heroImage" type="file" accept="image/jpeg,image/png,image/webp"><label class="branding-remove-image"><input type="checkbox" name="removeHeroImage" value="1"> Remove custom image and show a catalogue product instead</label></div></div>
+      <div class="branding-hero-preview"><div class="manager-branding-image"><img data-branding-photo <% if(currentHero){ %>src="<%= safeImageUrl(currentHero,'') %>"<% }else{ %>hidden<% } %> alt="Current custom homepage hero preview" width="180" height="220" loading="lazy" decoding="async"><span data-branding-photo-empty <%= currentHero?'hidden':'' %>><%= brandingNav[7] %></span></div><div><strong><%= hasCustomHero ? 'Custom hero image selected' : 'Catalogue-led homepage in use' %></strong><span class="field-note"><%= hasCustomHero ? 'This image is shown only in the homepage hero. Product photos remain separate.' : 'Without a custom hero, the homepage uses a real uploaded product photo. It never substitutes generic editorial artwork.' %></span><label for="hero-image-upload">Upload a custom homepage image (optional)</label><input id="hero-image-upload" name="heroImage" type="file" accept="image/jpeg,image/png,image/webp" data-branding-file><label class="branding-remove-image"><input type="checkbox" name="removeHeroImage" value="1" data-branding-remove> Remove custom image and show a catalogue product instead</label><small class="field-note" data-branding-photo-status role="status"><%= brandingNav[6] %></small></div></div>
     </details>
+    <section class="form-section manager-branding-preview" id="branding-text" data-no-translate>
+      <div class="manager-branding-preview-head"><h2><%= brandingNav[4] %></h2><label><%= brandingNav[5] %><select data-branding-locale><% branding.locales.forEach(item=>{ %><option value="<%= item.code %>" data-dir="<%= item.dir %>" <%= item.code===initialBrandLanguage.code?'selected':'' %>><%= item.label %></option><% }) %></select></label></div>
+      <p class="field-note"><%= brandingNav[6] %></p>
+      <div class="manager-branding-preview-surface" data-branding-preview dir="<%= initialBrandLanguage.dir %>" lang="<%= initialBrandLanguage.code==='kmr'?'kmr-Arab':initialBrandLanguage.code %>"><span data-branding-preview-name><%= branding.storeName %></span><span class="eyebrow" data-branding-preview-eyebrow><%= initialBrandLanguage.eyebrow %></span><strong data-branding-preview-title><%= initialBrandLanguage.title %></strong><strong data-branding-preview-accent><%= initialBrandLanguage.accent %></strong><p data-branding-preview-description><%= initialBrandLanguage.description %></p></div>
+    </section>
     <% branding.locales.forEach(language => { %>
       <div class="form-section" lang="<%= language.code==='kmr'?'kmr-Arab':language.code==='ckb'?'ckb':language.code==='ar'?'ar':language.code==='nl'?'nl-BE':language.code==='fr'?'fr-BE':'en' %>" dir="<%= language.dir %>">
         <span class="eyebrow">03 · LANGUAGE SETTINGS</span><h2><span data-no-translate><%= language.label %></span> homepage text</h2>

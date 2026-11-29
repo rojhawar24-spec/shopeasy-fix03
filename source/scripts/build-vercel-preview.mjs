@@ -35,6 +35,8 @@ const checks=[
   ['--check','src/shared-rate-limiter.js'],
   ['--check','public/js/home-spotlight.js'],
   ['--check','public/js/spotlight-manager.js'],
+  ['--check','public/js/admin-settings-ux.js'],
+  ['--test','test/admin-settings-browser-state.test.js','test/storefront-branding.test.js','test/manager-storefront-settings.test.js'],
   ['--check','public/js/manager-workspace-easy.js'],
   ['--check','public/js/manager-products-easy.js'],
   ['--check','public/js/manager-categories-easy.js'],
