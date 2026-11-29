@@ -71,6 +71,7 @@
   <link rel="stylesheet" href="/theme/shop.css?v=2027-p1<%= typeof themeRevision === 'function' && themeRevision(appearance) ? '&appearance='+themeRevision(appearance) : '' %>">
   <link rel="stylesheet" href="/css/design-polish.min.css?v=2027-r28.fix03<%= typeof assetRevision === 'string' ? assetRevision : '' %>">
   <% if(isAdminRoute){ %><link rel="stylesheet" href="/css/manager-workspace-easy.css?v=1<%= typeof assetRevision === 'string' ? assetRevision : '' %>"><% } %>
+  <% if(String(path||'').startsWith('/admin/products')){ %><link rel="stylesheet" href="/css/manager-products-easy.css?v=1<%= typeof assetRevision === 'string' ? assetRevision : '' %>"><% } %>
   <% if(path==='/'||path==='/admin/branding'||path==='/admin/branding/spotlight'){ %><link rel="stylesheet" href="/css/home-spotlight.css?v=4<%= typeof assetRevision === 'string' ? assetRevision : '' %>"><% } %>
   <% if(String(path||'').startsWith('/product/')){ %><link rel="stylesheet" href="/css/product-discovery.css?v=4<%= typeof assetRevision === 'string' ? assetRevision : '' %>"><% } %>
   <% if(/^\/admin\/products\/(?:new|save|[0-9]+\/edit)$/.test(String(path||''))){ %><link rel="stylesheet" href="/css/product-photo-queue.css?v=1<%= typeof assetRevision === 'string' ? assetRevision : '' %>"><% } %>

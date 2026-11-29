@@ -36,6 +36,8 @@ const checks=[
   ['--check','public/js/home-spotlight.js'],
   ['--check','public/js/spotlight-manager.js'],
   ['--check','public/js/manager-workspace-easy.js'],
+  ['--check','public/js/manager-products-easy.js'],
+  ['--test','test/manager-products-easy.test.js','test/product-list-navigation.test.js'],
   ['--test','test/manager-workspace-easy.test.js','test/manager-navigation-regression.test.js'],
   ['--check','public/js/product-news.js'],
   ['--check','public/js/category-scroll.js'],

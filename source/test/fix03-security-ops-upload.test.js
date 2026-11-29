@@ -177,3 +177,17 @@ test('all twenty manager navigation destinations and both create forms render wi
     assert.doesNotMatch(html,/<title>[^<]*(?:Error|Sign in)/i,path);
   }
 });
+
+test('invalid manager sale returns a field-specific recovery link and warns about reselecting files',async()=>{
+ const body=new FormData();
+ for(const [key,value] of Object.entries({_csrf:manager.csrf,name:'Recovery fixture',price:'35.00',costPrice:'10.00',stock:'8',reorderLevel:'0',automaticDiscountPercent:'0',salePrice:'40.00',active:'on',newArrivalMode:'automatic'}))body.set(key,value);
+ body.set('image',new Blob([fixture('r19-sample.png')],{type:'image/png'}),'cover.png');
+ const response=await fetch(base+'/admin/products/save',{method:'POST',headers:{cookie:`sid=${manager.sid}`},body,redirect:'manual'});
+ const html=await response.text();
+ assert.equal(response.status,400);
+ assert.match(html,/data-product-error-summary/);
+ assert.match(html,/href="#product-promotions"/);
+ assert.match(html,/Select the uploaded photos again after a failed save/);
+ assert.match(html,/value="Recovery fixture"/);
+ assert.ok(!(await store.getProductBySlug('recovery-fixture')));
+});

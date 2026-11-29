@@ -7,7 +7,7 @@
   <div>
     <span class="eyebrow">CATALOG</span>
     <h1>Products</h1>
-    <p>Manage product details, prices, stock and visibility. Remove a product from the shop by archiving it, or permanently delete it when it has no order history or reserved stock. Archived products can be restored.</p>
+    <p>Manage product details, prices, stock and visibility.</p>
   </div>
 
   <a class="btn btn-mint" href="/admin/products/new">
@@ -16,6 +16,7 @@
 </section>
 
 <section class="container section">
+  <nav class="manager-product-status-tabs" aria-label="Product status"><% for(const [value,title] of [['all','All products'],['active','Live products'],['archived','Archived products']]){ %><a href="/admin/products?<%= new URLSearchParams({status:value,search,category}).toString() %>" class="<%= status===value?'is-selected':'' %>"<% if(status===value){ %> aria-current="page"<% } %>><%= title %></a><% } %></nav>
   <form class="admin-filters panel" method="get" action="/admin/products">
     <div>
       <label for="product-search">Search products</label>
@@ -109,7 +110,7 @@
                 >
 
                 <div>
-                  <strong data-no-translate><%= p.name %></strong>
+                  <a class="manager-product-name" href="/admin/products/<%= p.id %>/edit"><strong data-no-translate><%= p.name %></strong></a>
 
                   <span translate="no" data-no-translate>
                     <%= p.sku %>
@@ -173,11 +174,12 @@
             <td class="table-actions"><span class="table-mobile-label">Actions</span><div class="table-action-group">
 
               <a
-                class="btn btn-light btn-small"
+                class="btn btn-dark btn-small manager-product-edit"
                 href="/admin/products/<%= p.id %>/edit"
               >
                 Edit
               </a>
+              <% if(p.active){ %><a class="btn btn-light btn-small" href="/product/<%= encodeURIComponent(p.slug) %>" target="_blank" rel="noopener noreferrer">View product ↗</a><% } %>
 
               <% if(Number(p.variant_count||0)===0 && p.active){ %>
               <form method="post" action="/admin/products/restock" class="inline-restock" data-refresh-csrf>
@@ -190,6 +192,7 @@
                 <a class="btn btn-light btn-small" href="/admin/products/<%= p.id %>/edit#restock-product">+ Stock by option</a>
               <% } %>
 
+              <details class="manager-product-more"><summary>More actions</summary><div class="manager-product-more-body">
               <% if(p.active){ %>
                 <form method="post" action="/admin/products/archive" data-confirm="Archive this product? It will be hidden from the shop but kept for historic orders.">
                   <input type="hidden" name="_csrf" value="<%= csrf %>">
@@ -218,6 +221,7 @@
                 </form>
                 <% if(!canDeleteProduct){ %><span class="delete-block-reason"><%= productHasHistory?'Order history must be kept.':'Reserved stock must be released first.' %></span><% } %>
               <% } %>
+              </div></details>
 
               </div>
             </td>
@@ -233,7 +237,7 @@
 
               <div class="empty compact">
 
-                <h3>No products found.</h3>
+                <h3>No products found.</h3><% if(search||category||status!=='all'){ %><p>Try a different search or category.</p><a class="btn btn-light" href="/admin/products">Clear filters</a><% } %>
 
                 <a
                   href="/admin/products/new"

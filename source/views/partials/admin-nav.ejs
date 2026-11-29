@@ -40,7 +40,7 @@
   </div>
   <div class="admin-nav-group">
     <span class="admin-nav-label"><%= tr('STORE CONTENT') %></span>
-    <a href="/admin/appearance" class="<%= navActive('/admin/appearance')?'active':'' %>">Design studio</a>
+    <a href="/admin/appearance" class="<%= navActive('/admin/appearance')?'active':'' %>"<% if(navActive('/admin/appearance')){ %> aria-current="page"<% } %>><%= tr('Design studio') %></a>
     <a href="/admin/branding" class="<%= navActive('/admin/branding')?'active':'' %>"<% if(navActive('/admin/branding')){ %> aria-current="page"<% } %>><%= tr('Design studio') %></a>
   </div>
   <div class="admin-nav-group admin-nav-manager-tools">
