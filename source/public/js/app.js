@@ -30,9 +30,10 @@
     const file=studio.querySelector('[data-studio-file]');
     const filename=studio.querySelector('[data-studio-filename]');
     let objectUrl='';
+    const originalPhoto=preview.getAttribute('src')||'/assets/story.svg';
     const update=()=>{title.textContent=studio.elements.title.value||'Your story title';body.textContent=studio.elements.body.value||'Your story text appears here.';};
     studio.elements.title.addEventListener('input',update);studio.elements.body.addEventListener('input',update);
-    file.addEventListener('change',()=>{if(objectUrl)URL.revokeObjectURL(objectUrl);objectUrl='';const f=file.files[0];if(!f)return;if(!['image/jpeg','image/png','image/webp'].includes(f.type)||f.size>2097152){file.value='';filename.textContent='Select a JPG, PNG or WebP under 2 MiB.';return;}objectUrl=URL.createObjectURL(f);preview.src=objectUrl;filename.textContent=f.name;});
+    file.addEventListener('change',()=>{if(objectUrl)URL.revokeObjectURL(objectUrl);objectUrl='';preview.src=originalPhoto;filename.textContent='';const f=file.files[0];if(!f)return;if(!['image/jpeg','image/png','image/webp'].includes(f.type)||f.size>2097152){file.value='';filename.textContent='Select a JPG, PNG or WebP under 2 MiB.';return;}objectUrl=URL.createObjectURL(f);preview.src=objectUrl;filename.textContent=f.name;});
     window.addEventListener('pagehide',()=>{if(objectUrl)URL.revokeObjectURL(objectUrl)});
   }
   const cinema=document.querySelector('[data-story-cinema]');

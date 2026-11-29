@@ -3199,15 +3199,41 @@ app.post('/admin/products/delete',requireManager,verifyCsrf,async(req,res)=>{
   }
 });
 
-app.get('/admin/stories',requireManager,async(req,res)=>render(res,'admin/stories',{stories:await listStories(),error:null}));
-app.get('/admin/stories/new',requireManager,async(req,res)=>render(res,'admin/story-form',{story:null,products:await listProducts({onlyActive:true}),error:null}));
+const managerStoryStates=['live','scheduled','expired','hidden','invalid'];
+const managerStoryStateSql="CASE WHEN s.active<>1 THEN 'hidden' WHEN datetime(s.published_at) IS NULL OR datetime(s.expires_at) IS NULL OR datetime(s.expires_at)<=datetime(s.published_at) THEN 'invalid' WHEN datetime(s.expires_at)<datetime('now') THEN 'expired' WHEN datetime(s.published_at)>datetime('now') THEN 'scheduled' ELSE 'live' END";
+async function renderStoriesManager(req,res,error=null){
+  const status=managerStoryStates.includes(req.query.status)?req.query.status:'';
+  const counts={live:0,scheduled:0,expired:0,hidden:0,invalid:0};
+  for(const row of await getRows('SELECT '+managerStoryStateSql+' AS state,COUNT(*) AS n FROM stories s GROUP BY '+managerStoryStateSql)){
+    if(Object.hasOwn(counts,row.state))counts[row.state]=Number(row.n||0);
+  }
+  const total=status?counts[status]:Object.values(counts).reduce((sum,n)=>sum+n,0);
+  const pageSize=30,page=boundedPage(req.query.page,total,pageSize);
+  const where=status?' WHERE ('+managerStoryStateSql+')=?':'';
+  const stories=await getRows('SELECT s.*,p.name AS product_name,p.slug AS product_slug,p.active AS product_active,'+managerStoryStateSql+' AS display_state FROM stories s LEFT JOIN products p ON p.id=s.product_id'+where+' ORDER BY s.published_at DESC,s.id DESC LIMIT ? OFFSET ?',status?[status,pageSize,(page-1)*pageSize]:[pageSize,(page-1)*pageSize]);
+  const notice=req.query.notice==='saved'?'Story saved.':req.query.notice==='deleted'?'Story deleted.':'';
+  return render(res,'admin/stories',{stories,error,storyStatus:status,counts,total,page,hasNext:page*pageSize<total,hasPrev:page>1,notice});
+}
+async function storyEditorProducts(currentId=null){
+  const products=await getRows('SELECT id,name,slug,image_url,active,price_cents,sale_price_cents,sale_start,sale_end,automatic_discount_percent FROM products WHERE active=1 ORDER BY name,id');
+  if(currentId&&!products.some(p=>Number(p.id)===Number(currentId))){
+    const current=await getProductById(Number(currentId));
+    if(current)products.unshift({...current,__inactive:true});
+  }
+  return products;
+}
+app.get('/admin/stories',requireManager,async(req,res)=>renderStoriesManager(req,res));
+app.get('/admin/stories/new',requireManager,async(req,res)=>render(res,'admin/story-form',{story:null,products:await storyEditorProducts(),error:null}));
 app.post('/admin/stories/save',requireManager,upload.single('image'),verifyCsrf,async(req,res)=>{
   let savedImage=null;
   let previousImage=null;
   let storyCommitted=false;
   try {
+    for(const key of ['id','title','body','publishedAt','expiresAt','linkUrl','productId','imageUrl','active'])if(req.body[key]!==undefined&&typeof req.body[key]!=='string')throw new Error('VALIDATION');
     const id=optionalFormId(req.body.id);
-    previousImage=id?(await getStory(id))?.image_url||null:null;
+    const previous=id?await getStory(id):null;
+    if(id&&!previous)throw new Error('NOT_FOUND');
+    previousImage=previous?.image_url||null;
     const title=cleanText(req.body.title,120),published=dateTimeLocalToISOString(req.body.publishedAt,storeTimeZone),expires=dateTimeLocalToISOString(req.body.expiresAt,storeTimeZone),link=cleanText(req.body.linkUrl,500);
     if(!title||!published||!expires||new Date(expires)<=new Date(published))throw new Error('VALIDATION');
     if(!isSafeUrl(link))throw new Error('URL');
@@ -3221,11 +3247,12 @@ app.post('/admin/stories/save',requireManager,upload.single('image'),verifyCsrf,
     if(req.file&&!image)throw new Error('IMAGE'); if(!isSafeUrl(image))throw new Error('URL');
     const savedId=await adminCreateOrUpdateStory({id,title,body:cleanText(req.body.body,1000),imageUrl:image,linkUrl:link,productId,publishedAt:published,expiresAt:expires,active:req.body.active==='on'});
     storyCommitted=true; // Do not delete savedImage after the story row now references it.
-    await safeAudit(req.user.id,'story_saved','story',savedId,{title}); if(req.file && previousImage && previousImage!==savedImage) { try { await deleteUploadedAsset(previousImage); } catch(cleanupError) { logOperationalFailure('Old story image cleanup; metadata retained for recovery',cleanupError); } } return res.redirect(303,'/admin/stories');
+    await safeAudit(req.user.id,'story_saved','story',savedId,{title}); if(previousImage && previousImage!==savedImage) { try { await deleteUploadedAsset(previousImage); } catch(cleanupError) { logOperationalFailure('Old story image cleanup; metadata retained for recovery',cleanupError); } } return res.redirect(303,'/admin/stories?notice=saved');
   } catch (err) {
     if(req.file && savedImage && !storyCommitted) await deleteUploadedAsset(savedImage).catch(cleanupError=>logOperationalFailure('Uncommitted story image cleanup',cleanupError));
     if(storyCommitted) return res.status(500).render('error',{title:'Story saved with a follow-up issue',message:'The story data was saved, but an audit or cleanup step could not be completed. Reload the stories list and verify the saved story before retrying.'});
     const errors = {
+      NOT_FOUND: 'This story no longer exists. Reload the stories list.',
       INVALID_ID: 'This story form contains an invalid ID. Reload it and check the story and product fields.',
       PRODUCT: 'Choose an active product, or clear it and use a custom link instead.',
       BOTH_PRODUCT_AND_LINK: 'Choose either a product or a custom link — not both.',
@@ -3235,11 +3262,9 @@ app.post('/admin/stories/save',requireManager,upload.single('image'),verifyCsrf,
       IMAGE_STORAGE_QUOTA_REACHED: 'The image-storage limit has been reached. No new image was saved.',
       IMAGE_STORAGE_NOT_CONFIGURED: 'Image storage is not configured. No new image was saved.'
     };
-    return res.status(400).render('admin/story-form', {
-      story: req.body,
-      products: await listProducts({onlyActive:true}),
-      error: errors[err.message] || 'Could not save story. Check dates, URL, product and image.'
-    });
+    const field=(key,max)=>typeof req.body[key]==='string'?req.body[key].slice(0,max):'';
+    const draft={id:validId(req.body.id)?Number(req.body.id):null,title:field('title',120),body:field('body',1000),product_id:validId(req.body.productId)?Number(req.body.productId):null,link_url:field('linkUrl',500),image_url:field('imageUrl',500),draftPublishedAt:field('publishedAt',32),draftExpiresAt:field('expiresAt',32),active:req.body.active==='on'?1:0};
+    return render(res.status(400),'admin/story-form',{story:draft,products:await storyEditorProducts(draft.product_id),retryPhoto:Boolean(req.file),error:errors[err.message]||'Could not save story. Check dates, URL, product and image.'});
   }
 });
 app.get('/admin/stories/:id/edit',requireManager,async(req,res)=>{
@@ -3247,33 +3272,19 @@ app.get('/admin/stories/:id/edit',requireManager,async(req,res)=>{
   const story=storyId?await getStory(storyId):null;
   if(!story)return res.status(404).render('error',{title:'Story not found',message:'Story does not exist.'});
 
-  const activeProducts = await listProducts({onlyActive:true});
-  let products = activeProducts;
-
-  if (story.product_id) {
-    const already = activeProducts.some(p => Number(p.id) === Number(story.product_id));
-    if (!already) {
-      const current = await getProductById(story.product_id);
-      if (current) {
-        current.__inactive = true;
-        products = [current, ...activeProducts];
-      }
-    }
-  }
-
-  render(res,'admin/story-form',{story,products,error:null});
+  return render(res,'admin/story-form',{story,products:await storyEditorProducts(story.product_id),error:null});
 });
-app.post('/admin/stories/delete',requireManager,async(req,res)=>{
+app.post('/admin/stories/delete',requireManager,verifyCsrf,async(req,res)=>{
   const id=validId(req.body.id)?Number(req.body.id):null;
-  if(!id) return res.status(400).render('admin/stories',{stories:await listStories(),error:'Select a valid story before deleting.'});
+  if(!id) return renderStoriesManager(req,res.status(400),'Select a valid story before deleting.');
   const story=await getStory(id);
-  if(!story) return res.status(404).render('admin/stories',{stories:await listStories(),error:'This story no longer exists. Refresh the list.'});
+  if(!story) return renderStoriesManager(req,res.status(404),'This story no longer exists. Refresh the list.');
   const deleted=await deleteStory(id);
-  if(!deleted) return res.status(404).render('admin/stories',{stories:await listStories(),error:'This story changed before deletion. Refresh the list and try again.'});
+  if(!deleted) return renderStoriesManager(req,res.status(404),'This story changed before deletion. Refresh the list and try again.');
   try { await deleteUploadedAsset(story.image_url); }
   catch(cleanupError) { logOperationalFailure('Deleted story image cleanup; metadata retained for recovery',cleanupError); }
   await safeAudit(req.user.id,'story_deleted','story',id);
-  return res.redirect(303,'/admin/stories');
+  return res.redirect(303,'/admin/stories?notice=deleted');
 });
 
 app.get('/admin/orders',requireManager,async(req,res)=>{
@@ -3731,11 +3742,16 @@ app.post('/admin/appearance',requireManager,upload.single('shopLogo'),verifyCsrf
   const accent=String(body.brandAccent||'').trim();
   const font=String(body.font||'').trim();
   const minimum=String(body.freeShippingMinimum??'0').trim();
-  const minInt=Number(minimum);
+  const majorSubmitted=Object.hasOwn(body,'freeShippingAmount');
+  const minInt=majorSubmitted?moneyCents(body.freeShippingAmount,res.locals.currency):Number(minimum);
+  const legacyValid=majorSubmitted||typeof body.freeShippingMinimum==='string'&&/^(0|[1-9][0-9]{0,8})$/.test(minimum)||body.freeShippingMinimum===undefined;
+  const draft={...appearance,brandPrimary:safeHex(primary,appearance.brandPrimary),brandAccent:safeHex(accent,appearance.brandAccent),font:allowedFonts.includes(font)?font:appearance.font,freeShippingAmount:majorSubmitted&&typeof body.freeShippingAmount==='string'?body.freeShippingAmount.slice(0,24):formatMoneyInput(Number.isSafeInteger(minInt)&&minInt>=0?minInt:appearance.freeShippingMinimum,res.locals.currency)};
+  for(const key of Object.keys(APPEARANCE_SWITCHES))draft[key]=body[key]==='on';
+  const fail=(status,error)=>render(res.status(status),'admin/appearance',{saved:false,error,appearanceDraft:draft,retryLogo:Boolean(req.file)});
   if(!validPrimary(primary)||safeHex(accent,'')!==accent.toUpperCase()||!allowedFonts.includes(font)||
-    !/^(0|[1-9][0-9]{0,8})$/.test(minimum)||!Number.isSafeInteger(minInt)||minInt>100000000||
+    !legacyValid||!Number.isSafeInteger(minInt)||minInt<0||minInt>100000000||
     (body.removeLogo==='1'&&req.file)){
-    return res.status(400).render('admin/appearance',{saved:false,error:'Check the colour contrast, highlight, font and threshold. Choose upload OR remove logo, not both.'});
+    return fail(400,'Check the colour contrast, highlight, font and threshold. Choose upload OR remove logo, not both.');
   }
   let logo=appearance.logo;
   if(req.file){
@@ -3744,7 +3760,7 @@ app.post('/admin/appearance',requireManager,upload.single('shopLogo'),verifyCsrf
       if(!logo) throw new Error('INVALID_LOGO_IMAGE');
     }catch(error){
       logOperationalFailure('Store logo upload',error);
-      return res.status(400).render('admin/appearance',{saved:false,error:'The logo upload failed. Use a valid PNG, JPG or WebP under 2 MiB, and check image storage.'});
+      return fail(400,'The logo upload failed. Use a valid PNG, JPG or WebP under 2 MiB, and check image storage.');
     }
   } else if(body.removeLogo==='1') logo='';
   const values={appearance_brand_primary:primary.toUpperCase(),appearance_brand_accent:accent.toUpperCase(),appearance_font:font,
@@ -3756,7 +3772,7 @@ app.post('/admin/appearance',requireManager,upload.single('shopLogo'),verifyCsrf
   }catch(error){
     logOperationalFailure('Store appearance persistence',error);
     if(req.file&&logo&&logo!==appearance.logo)await deleteUploadedAsset(logo).catch(()=>{});
-    return res.status(503).render('admin/appearance',{saved:false,error:'Design settings were not confirmed as saved. Please check database connectivity.'});
+    return fail(503,'Design settings were not confirmed as saved. Reload the saved settings before retrying.');
   }
   if(appearance.logo&&appearance.logo!==logo)await deleteUploadedAsset(appearance.logo).catch(error=>logOperationalFailure('Old logo cleanup',error));
   await safeAudit(req.user.id,'appearance_updated','store',null,{font,primary,featureNames:Object.keys(APPEARANCE_SWITCHES)});

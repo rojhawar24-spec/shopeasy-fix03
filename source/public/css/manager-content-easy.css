@@ -1,0 +1,26 @@
+body.is-admin-app .manager-content-workspace{display:grid;gap:14px;min-width:0}
+body.is-admin-app .manager-content-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+body.is-admin-app .manager-story-card{display:grid;grid-template-columns:minmax(90px,130px) minmax(0,1fr);gap:14px;padding:14px;min-width:0}
+body.is-admin-app .manager-story-cover{display:grid;place-items:center;min-height:145px;border-radius:10px;overflow:hidden;background:var(--surface-soft);border:1px solid var(--line);text-align:center}
+body.is-admin-app .manager-story-cover img{width:100%;height:100%;max-height:230px;object-fit:contain}
+body.is-admin-app .manager-story-card-info{display:grid;align-content:start;justify-items:start;gap:8px;min-width:0;overflow-wrap:anywhere}
+body.is-admin-app .manager-story-card-info h2{margin:0;font-size:1.04rem;line-height:1.35}
+body.is-admin-app .manager-story-dates{display:grid;gap:6px;margin:0}
+body.is-admin-app .manager-story-dates dt{font-size:.77rem;color:var(--muted)}
+body.is-admin-app .manager-story-dates dd{margin:2px 0;font-size:.84rem}
+body.is-admin-app .manager-content-actions{display:flex;flex-wrap:wrap;gap:6px}
+body.is-admin-app .manager-story-card summary{cursor:pointer;min-height:44px;padding-block:10px}
+body.is-admin-app .manager-story-product-preview{display:flex;gap:12px;align-items:center;padding:12px;border:1px solid var(--line);border-radius:8px;background:var(--surface-soft)}
+body.is-admin-app .manager-story-product-preview img{object-fit:contain;border-radius:6px}
+body.is-admin-app .manager-story-product-preview div{display:grid;gap:4px;min-width:0;overflow-wrap:anywhere}
+body.is-admin-app [data-story-studio] [hidden],body.is-admin-app [data-design-form] [hidden]{display:none!important}
+body.is-admin-app .manager-design-sample{display:grid;gap:12px;padding:14px;border:1px solid var(--line);border-radius:12px}
+body.is-admin-app .manager-design-preview-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+body.is-admin-app .manager-design-preview-head h3{margin:5px 0}
+body.is-admin-app .manager-design-sample-surface{--preview-primary:#244c40;--preview-accent:#d8b68a;--preview-font:Inter,system-ui,sans-serif;display:grid;gap:12px;justify-items:start;padding:22px;border:1px solid #d5dad6;border-radius:11px;background:#fff;color:#17221c;font-family:var(--preview-font)}
+body.is-admin-app .manager-design-sample-surface>strong{font-size:clamp(1.3rem,3vw,2rem)}
+body.is-admin-app .manager-design-preview-tag{padding:5px 10px;border-inline-start:5px solid var(--preview-accent);background:#f4f4f4;color:#17221c;font-size:.8rem}
+body.is-admin-app .manager-design-preview-button{padding:12px 20px;background:var(--preview-primary);color:white;border-radius:7px;font-weight:650}
+body.is-admin-app .manager-content-workspace .btn,body.is-admin-app [data-design-form] .btn{min-height:44px;white-space:normal}
+@media(max-width:850px){body.is-admin-app .manager-content-grid{grid-template-columns:1fr}}
+@media(max-width:400px){body.is-admin-app .manager-story-card{grid-template-columns:1fr}body.is-admin-app .manager-story-cover{max-height:160px}}

@@ -391,3 +391,43 @@ test('newsletter draft, eligibility counters and no-send guard operate without e
  assert.equal(page.status,200);const html=await page.text();assert.match(html,/Fixture campaign/);assert.match(html,/Not configured/);
  assert.equal((await store.default.execute('SELECT COUNT(*) AS n FROM newsletter_deliveries')).rows[0].n,0);
 });
+
+
+test('Manager stories retain failed input, filter publication windows, link actual products and remove obsolete photos',async()=>{
+ const {formatDateTimeLocal}=await import('../src/security.js');
+ const date=delta=>formatDateTimeLocal(new Date(Date.now()+delta*60*60*1000),'Europe/Brussels');
+ const p=await store.getProductBySlug('six-photo-fixture');assert.ok(p);
+ const get=async path=>{const r=await fetch(base+path,{headers:{cookie:'sid='+manager.sid}});return {status:r.status,html:await r.text()};};
+ const save=async(fields,photo=false)=>{
+   const body=new FormData();for(const [key,value] of Object.entries({_csrf:manager.csrf,...fields}))body.set(key,String(value));
+   if(photo)body.set('image',new Blob([fixture('r19-sample.png')],{type:'image/png'}),'story.png');
+   const r=await fetch(base+'/admin/stories/save',{method:'POST',headers:{cookie:'sid='+manager.sid},body,redirect:'manual'});return {status:r.status,html:await r.text()};
+ };
+ const data={title:'Manager story fixture',body:'Synthetic story content.',productId:String(p.id),imageUrl:'',linkUrl:'',publishedAt:date(-2),expiresAt:date(24),active:'on'};
+ const bad=await save({...data,expiresAt:date(-3)});assert.equal(bad.status,400);assert.match(bad.html,/Manager story fixture/);assert.match(bad.html,new RegExp('value="'+p.id+'"[^>]*selected'));
+ const created=await save(data,true);assert.equal(created.status,303,created.html.slice(0,300));
+ const story=(await store.listStories()).find(s=>s.title===data.title);assert.ok(story);
+ assert.equal(Number(story.product_id),Number(p.id));
+ assert.ok((await store.getActiveStories()).some(s=>Number(s.id)===Number(story.id)));
+ assert.match((await get('/admin/stories?status=live')).html,/Manager story fixture/);
+ const scheduled=await save({...data,id:String(story.id),imageUrl:story.image_url,publishedAt:date(24),expiresAt:date(48)});
+ assert.equal(scheduled.status,303,scheduled.html.slice(0,300));
+ assert.match((await get('/admin/stories?status=scheduled')).html,/Manager story fixture/);
+ assert.ok(!(await store.getActiveStories()).some(s=>Number(s.id)===Number(story.id)));
+ const conflicting=await save({...data,id:String(story.id),linkUrl:'/shop',imageUrl:story.image_url});assert.equal(conflicting.status,400);assert.match(conflicting.html,/either a product or a custom link/);
+ const changed=await save({...data,id:String(story.id),imageUrl:'',productId:'',linkUrl:'/shop',publishedAt:date(-48),expiresAt:date(-24)});
+ assert.equal(changed.status,303,changed.html.slice(0,300));
+ assert.match((await get('/admin/stories?status=expired')).html,/Manager story fixture/);
+ assert.equal((await fetch(base+story.image_url)).status,404);
+ const deleted=await fetch(base+'/admin/stories/delete',{method:'POST',headers:{cookie:'sid='+manager.sid,'content-type':'application/x-www-form-urlencoded'},body:new URLSearchParams({_csrf:manager.csrf,id:String(story.id)}),redirect:'manual'});await deleted.arrayBuffer();assert.equal(deleted.status,303);
+ assert.ok(!(await store.getStory(story.id)));
+});
+
+test('Manager Design Studio saves major-unit threshold, rejects unreadable colours and keeps legacy inputs working',async()=>{
+ const post=async(fields)=>{const body=new FormData();for(const [k,v] of Object.entries({_csrf:manager.csrf,brandPrimary:'#244C40',brandAccent:'#D8B68A',font:'inter',...fields}))body.set(k,v);
+ const response=await fetch(base+'/admin/appearance',{method:'POST',headers:{cookie:'sid='+manager.sid},body,redirect:'manual'});return {status:response.status,html:await response.text()};};
+ const valid=await post({freeShippingAmount:'75.50'});assert.equal(valid.status,303,valid.html.slice(0,300));assert.equal(await store.getSetting('appearance_free_shipping_minimum'),'7550');
+ const invalid=await post({brandPrimary:'#FFFFFF',freeShippingAmount:'85.00'});assert.equal(invalid.status,400);assert.match(invalid.html,/value="85.00"/);assert.equal(await store.getSetting('appearance_free_shipping_minimum'),'7550');
+ assert.equal((await post({freeShippingAmount:'-5'})).status,400);
+ assert.equal((await post({freeShippingMinimum:'0'})).status,303);assert.equal(await store.getSetting('appearance_free_shipping_minimum'),'0');
+});

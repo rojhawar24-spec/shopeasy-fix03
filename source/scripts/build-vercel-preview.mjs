@@ -40,6 +40,8 @@ const checks=[
   ['--check','public/js/manager-categories-easy.js'],
   ['--test','test/manager-categories-easy.test.js','test/catalog-categories.test.js','test/r22-fix3-category-returns-input-regression.test.js'],
   ['--check','public/js/manager-promotions-easy.js'],
+  ['--check','public/js/manager-content-easy.js'],
+  ['--test','test/manager-content-easy.test.js','test/restock-stories-ux.test.js'],
   ['--test','test/manager-promotions-easy.test.js','test/manager-engagement-easy.test.js','test/customer-engagement-regression.test.js'],
   ['--test','test/manager-orders-easy.test.js','test/workflow-order-ux-regression.test.js','test/order-hardening.test.js','test/manager-after-sales.test.js','test/refund-cross-ledger.test.js'],
   ['--test','test/manager-products-easy.test.js','test/product-list-navigation.test.js'],
