@@ -86,52 +86,102 @@
   // HOME ARRIVALS END
 
   // PRODUCT ARRIVAL RAIL START
-  // One real link per product, native scrolling, and no transform resets on focus.
-  // Automatic movement advances one card at a time and reverses at the ends.
+  // Continuous rightward native-scroll loop. Only the original links are
+  // exposed to assistive technology; repeats fill wide screens with few items.
   const productArrivalRail = q('[data-product-arrival-rail]');
   if(productArrivalRail){
     const viewport=productArrivalRail.querySelector('.arrival-studio-viewport');
+    const track=productArrivalRail.querySelector('.arrival-studio-track');
+    const group=productArrivalRail.querySelector('.arrival-studio-group');
     const cards=[...productArrivalRail.querySelectorAll('.arrival-studio-card')];
     const controls=productArrivalRail.querySelector('[data-arrival-rail-controls]');
     const previous=productArrivalRail.querySelector('[data-arrival-rail-prev]');
     const next=productArrivalRail.querySelector('[data-arrival-rail-next]');
     const pause=productArrivalRail.querySelector('[data-arrival-rail-pause]');
-    if(viewport&&controls&&previous&&next&&cards.length>1){
+    if(viewport&&track&&group&&controls&&previous&&next&&cards.length>1){
       const reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
-      let timer=0, direction=1, visible=false, autoMoving=false;
+      const hover=window.matchMedia('(hover: hover)');
+      let frame=0, lastTime=0, position=0, period=0, visible=false, resumeOnPauseFocus=false;
       const end=()=>Math.max(0,viewport.scrollWidth-viewport.clientWidth);
       const overflow=()=>end()>3;
       const syncControls=()=>{
         const hide=!overflow();
         if(hide&&controls.contains(document.activeElement))productArrivalRail.querySelector('.arrival-studio-actions>a')?.focus();
         controls.hidden=hide;
-        previous.setAttribute('aria-disabled',String(viewport.scrollLeft<=3));
-        next.setAttribute('aria-disabled',String(viewport.scrollLeft>=end()-3));
+        const setDisabled=(button,value)=>{
+          const state=String(value);
+          if(button.getAttribute('aria-disabled')!==state)button.setAttribute('aria-disabled',state);
+        };
+        setDisabled(previous,viewport.scrollLeft<=3);
+        setDisabled(next,viewport.scrollLeft>=end()-3);
       };
       const stop=()=>{
-        window.clearTimeout(timer);timer=0;
-        if(autoMoving){viewport.scrollTo({left:viewport.scrollLeft,behavior:'instant'});autoMoving=false;}
+        if(frame)cancelAnimationFrame(frame);
+        frame=0;lastTime=0;
+        // Freeze at the current position. Never switch layouts on focus.
+        viewport.scrollTo({left:viewport.scrollLeft,behavior:'instant'});
+      };
+      const buildRepeats=()=>{
+        const enabled=Boolean(pause&&!reduced.matches&&typeof IntersectionObserver==='function');
+        const width=group.getBoundingClientRect().width;
+        const nextPeriod=enabled&&width>0?width+6:0;
+        const copies=nextPeriod?Math.ceil(viewport.clientWidth/nextPeriod)+1:0;
+        const current=[...track.querySelectorAll('[data-arrival-repeat]')];
+        if(Math.abs(period-nextPeriod)<.1&&current.length===copies)return;
+        const oldPeriod=period, oldPosition=viewport.scrollLeft;
+        const repeatFocus=document.activeElement?.closest('[data-arrival-repeat]');
+        if(repeatFocus){
+          const href=document.activeElement.getAttribute('href');
+          cards.find(card=>card.getAttribute('href')===href)?.focus({preventScroll:true});
+        }
+        current.forEach(copy=>copy.remove());
+        track.style.columnGap=nextPeriod?'6px':'';
+        period=nextPeriod;
+        for(let index=0;index<copies;index++){
+          const clone=group.cloneNode(true);
+          clone.setAttribute('data-arrival-repeat','');
+          clone.setAttribute('aria-hidden','true');
+          clone.querySelectorAll('a').forEach(link=>link.tabIndex=-1);
+          // The same images are reused, with no background requests to other
+          // services. Normal links remain clickable in every visual repeat.
+          clone.addEventListener('mousedown',event=>{
+            if(event.button===0&&event.target.closest('a'))event.preventDefault();
+          });
+          track.appendChild(clone);
+        }
+        viewport.scrollLeft=period?(oldPeriod?Math.min(oldPosition,end()):period):Math.min(oldPosition,end());
       };
       const move=step=>{
         const current=viewport.scrollLeft,max=end(),left=viewport.getBoundingClientRect().left;
-        const positions=[0,...cards.map(card=>Math.min(max,Math.max(0,card.getBoundingClientRect().left-left+current-2))),max].sort((a,b)=>a-b);
+        const positions=[0,...[...track.querySelectorAll('.arrival-studio-card')].map(card=>Math.min(max,Math.max(0,card.getBoundingClientRect().left-left+current-2))),max].sort((a,b)=>a-b);
         const target=step>0?positions.find(n=>n>current+3):positions.slice().reverse().find(n=>n<current-3);
         if(target===undefined)return false;
         viewport.scrollTo({left:target,behavior:reduced.matches?'instant':'smooth'});
         return true;
       };
-      const allowed=()=>Boolean(pause&&!pause.checked&&!reduced.matches&&visible&&overflow()&&!document.hidden
-        &&!productArrivalRail.matches(':focus-within')&&!productArrivalRail.matches(':hover'));
+      const allowed=()=>Boolean(period&&pause&&!pause.checked&&!reduced.matches&&visible&&!document.hidden
+        &&(!productArrivalRail.matches(':focus-within')||(resumeOnPauseFocus&&document.activeElement===pause))
+        &&!(hover.matches&&productArrivalRail.matches(':hover')));
+      const tick=time=>{
+        frame=0;
+        if(!allowed()){lastTime=0;return;}
+        if(lastTime){
+          // Rightward movement at 36px/s, independent of display refresh rate.
+          // One cycle has identical pixels; crossing its seam cannot leave a gap.
+          position-=Math.min(64,time-lastTime)*.036;
+          if(position<0)position+=period;
+          viewport.scrollLeft=Math.round(position);
+        }
+        lastTime=time;
+        frame=requestAnimationFrame(tick);
+      };
       const schedule=()=>{
-        window.clearTimeout(timer);timer=0;
-        if(!allowed())return;
-        timer=window.setTimeout(()=>{
-          if(!allowed())return;
-          if(viewport.scrollLeft>=end()-3)direction=-1;
-          else if(viewport.scrollLeft<=3)direction=1;
-          autoMoving=move(direction);
-          schedule();
-        },5000);
+        if(frame||!allowed())return;
+        // Fold a manually scrolled repeat back onto the identical original cycle.
+        position=((viewport.scrollLeft%period)+period)%period;
+        if(position<1)position=period;
+        lastTime=0;
+        frame=requestAnimationFrame(tick);
       };
       const manualMove=step=>{stop();move(step);syncControls();schedule();};
       previous.addEventListener('click',()=>manualMove(-1));
@@ -140,25 +190,28 @@
         if(pause){
           const label=pause.closest('label');
           if(label)label.title=pause.checked?pause.dataset.resumeLabel:pause.dataset.pauseLabel;
+          resumeOnPauseFocus=!pause.checked;
         }
         stop();schedule();
       };
       pause?.addEventListener('change',syncPause);
       productArrivalRail.addEventListener('pointerenter',stop);
       productArrivalRail.addEventListener('pointerleave',schedule);
-      productArrivalRail.addEventListener('focusin',stop);
+      productArrivalRail.addEventListener('focusin',event=>{
+        if(event.target!==pause)resumeOnPauseFocus=false;
+        stop();
+      });
       productArrivalRail.addEventListener('focusout',()=>requestAnimationFrame(schedule));
       viewport.addEventListener('pointerdown',event=>{
         stop();
         if(event.pointerType==='touch'&&pause){pause.checked=true;syncPause();}
       },{passive:true});
       viewport.addEventListener('scroll',syncControls,{passive:true});
-      viewport.addEventListener('scrollend',()=>{autoMoving=false;syncControls();});
       document.addEventListener('visibilitychange',()=>{stop();schedule();});
-      const preferenceChanged=()=>{stop();schedule();};
+      const preferenceChanged=()=>{stop();buildRepeats();syncControls();schedule();};
       if(reduced.addEventListener)reduced.addEventListener('change',preferenceChanged);
       else reduced.addListener?.(preferenceChanged);
-      const resize=()=>{stop();syncControls();schedule();};
+      const resize=()=>{stop();buildRepeats();syncControls();schedule();};
       if(typeof ResizeObserver==='function')new ResizeObserver(resize).observe(viewport);
       else window.addEventListener('resize',resize);
       if(typeof IntersectionObserver==='function'){
@@ -167,8 +220,7 @@
           if(!visible)stop();else schedule();
         },{threshold:0.15}).observe(viewport);
       }
-      // Without IntersectionObserver retain the native manual rail, not an
-      // animation that could run while its content is outside the viewport.
+      buildRepeats();
       syncControls();
     }
   }

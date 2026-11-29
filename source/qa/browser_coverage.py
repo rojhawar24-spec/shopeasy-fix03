@@ -82,7 +82,7 @@ def missing_full_coverage(report):
             missing.append(f"Quantity accessible controls {locale}")
         rail_widths = {item.get("width") for item in checks if item["check"] == "Product arrival rail"
                        and item.get("locale") == locale
-                       and all(item.get(flag) is True for flag in ("unique_links", "bounded_cards", "pause_preserves_position", "focus_no_jump", "native_click"))}
+                       and all(item.get(flag) is True for flag in ("unique_links", "bounded_cards", "pause_preserves_position", "focus_no_jump", "native_click", "continuous_motion", "short_list_motion", "repeat_click"))}
         missing.extend(f"Product arrival rail {locale} {width}" for width in sorted(set(widths) - rail_widths))
         for label, expected in (("Navigation keyboard regression", nav_widths),
                                 ("Filter drawer keyboard regression", nav_widths),

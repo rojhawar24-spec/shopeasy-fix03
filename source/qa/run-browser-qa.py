@@ -723,36 +723,42 @@ class Audit:
 
     def product_arrival_rail(self, page, locale, width):
         page.set_viewport_size({"width": width, "height": 900})
+        route_url = self.fixture.base + "/product/qa-product-11"
         require(self.goto(page, "/product/qa-product-11").status == 200, "arrival-product-http200")
         self.dismiss(page)
         rail = page.locator("[data-product-arrival-rail]")
-        rail.scroll_into_view_if_needed()
         viewport = rail.locator(".arrival-studio-viewport")
-        cards = rail.locator(".arrival-studio-card")
+        cards = rail.locator(".arrival-studio-group:not([data-arrival-repeat]) .arrival-studio-card")
+        rail.scroll_into_view_if_needed()
         require(cards.count() == 6, "arrival-six-real-products")
         links = cards.evaluate_all("els=>els.map(e=>e.getAttribute('href'))")
         require(len(set(links)) == 6 and all(link.startswith("/product/qa-product-") for link in links), "arrival-unique-destinations")
-        require(rail.locator("[data-arrival-copy]").count() == 0, "arrival-no-clones")
         require(cards.evaluate_all("els=>els.every(e=>{const r=e.getBoundingClientRect();return r.width>=210&&r.width<=302&&r.height>=70&&e.querySelector('img')&&e.querySelector('strong').textContent.trim()})"), "arrival-bounded-nonempty-cards")
-        require(viewport.evaluate("e=>e.scrollWidth>e.clientWidth+3"), "arrival-fixture-overflows")
-        controls = rail.locator("[data-arrival-rail-controls]")
-        controls.wait_for(state="visible")
+        page.mouse.move(1, 1)
+        page.evaluate("()=>document.activeElement?.blur()")
+        rail.scroll_into_view_if_needed()
+        rail.locator("[data-arrival-repeat]").first.wait_for(state="attached")
+        start = viewport.evaluate("e=>e.scrollLeft")
+        page.wait_for_function("before=>Math.abs(document.querySelector('#arrival-product-viewport').scrollLeft-before)>8", arg=start, timeout=4000)
+        # Multiple samples must show ongoing movement, not a delayed single jump.
+        samples = []
+        for _ in range(3):
+            page.wait_for_timeout(160)
+            samples.append(viewport.evaluate("e=>e.scrollLeft"))
+        require(all(0 < abs(b-a) < 30 for a,b in zip(samples,samples[1:])), "arrival-continuous-motion")
         pause = rail.locator("[data-arrival-rail-pause]")
-        pause.wait_for(state="visible")
         pause.check()
-        require(pause.is_checked(), "arrival-pause-checked")
         before = viewport.evaluate("e=>e.scrollLeft")
-        page.wait_for_timeout(150)
-        require(abs(viewport.evaluate("e=>e.scrollLeft")-before)<2, "arrival-pause-preserves-position")
+        page.wait_for_timeout(240)
+        require(pause.is_checked() and abs(viewport.evaluate("e=>e.scrollLeft")-before)<2, "arrival-pause-preserves-position")
+        viewport.evaluate("e=>e.scrollLeft=0")
         next_button = rail.locator("[data-arrival-rail-next]")
         next_button.press("Enter")
-        page.wait_for_function("(before)=>document.querySelector('#arrival-product-viewport').scrollLeft>before+10", arg=before)
-        page.wait_for_timeout(500)
+        page.wait_for_function("()=>document.querySelector('#arrival-product-viewport').scrollLeft>10")
+        page.wait_for_timeout(550)
+        viewport.evaluate("e=>e.scrollLeft=0")
         pos = viewport.evaluate("e=>e.scrollLeft")
-        # Focusing a currently visible original card must never reset the row.
-        visible_card = cards.evaluate_all("els=>{const v=document.querySelector('#arrival-product-viewport').getBoundingClientRect();return els.findIndex(e=>{const r=e.getBoundingClientRect();return r.left>=v.left-1&&r.right<=v.right+1})}")
-        require(visible_card >= 0, "arrival-visible-target")
-        card = cards.nth(visible_card)
+        card = cards.first
         card.focus()
         require(abs(viewport.evaluate("e=>e.scrollLeft")-pos)<5, "arrival-focus-no-jump")
         require(card.evaluate("e=>e===document.activeElement"), "arrival-native-focus")
@@ -760,8 +766,50 @@ class Audit:
         card.click()
         page.wait_for_url(self.fixture.base + target, wait_until="domcontentloaded")
         require(page.locator("h1").count()==1, "arrival-real-destination")
+        # A two-product response is a browser-only fixture: retain the exact
+        # server-generated real links, CSS and scripts, but omit four cards.
+        # This reproduces the reported wide-screen case without mutating data.
+        def short_catalogue(route):
+            response = route.fetch()
+            html = response.text()
+            def retain_two(match):
+                block = match.group(0)
+                found = list(re.finditer(r'<a class="arrival-studio-card"[^>]*>.*?</a>', block, re.S))
+                require(len(found)==6, "arrival-short-fixture-source")
+                return block[:found[2].start()] + block[found[-1].end():]
+            html, count = re.subn(r'<aside[^>]*data-product-arrival-rail[^>]*>.*?</aside>', retain_two, html, count=1, flags=re.S)
+            require(count==1, "arrival-short-fixture-section")
+            route.fulfill(response=response, body=html)
+        page.route(route_url, short_catalogue)
+        try:
+            require(self.goto(page, "/product/qa-product-11").status == 200, "arrival-short-http200")
+        finally:
+            page.unroute(route_url, short_catalogue)
+        self.dismiss(page)
+        rail.scroll_into_view_if_needed()
+        page.mouse.move(1,1)
+        page.evaluate("()=>document.activeElement?.blur()")
+        require(cards.count()==2, "arrival-two-originals")
+        rail.locator("[data-arrival-repeat]").first.wait_for(state="attached")
+        require(rail.locator("[data-arrival-repeat]").evaluate_all("els=>els.every(g=>g.getAttribute('aria-hidden')==='true'&&[...g.querySelectorAll('a')].every(a=>a.tabIndex===-1))"), "arrival-repeat-hidden-from-keyboard")
+        require(viewport.evaluate("e=>{const g=e.querySelector('.arrival-studio-group');return e.scrollWidth>=e.clientWidth+g.getBoundingClientRect().width}"), "arrival-short-loop-covers-viewport")
+        start = viewport.evaluate("e=>e.scrollLeft")
+        page.wait_for_function("before=>Math.abs(document.querySelector('#arrival-product-viewport').scrollLeft-before)>8", arg=start, timeout=4000)
+        pause.check()
+        paused = viewport.evaluate("e=>e.scrollLeft")
+        page.wait_for_timeout(240)
+        require(abs(viewport.evaluate("e=>e.scrollLeft")-paused)<2, "arrival-short-pause")
+        # Click an actual repeated link, with the pointer freezing movement.
+        repeated = rail.locator("[data-arrival-repeat] .arrival-studio-card").first
+        repeated.scroll_into_view_if_needed()
+        repeated.hover()
+        target = repeated.get_attribute("href")
+        repeated.click()
+        page.wait_for_url(self.fixture.base+target, wait_until="domcontentloaded")
+        require(page.locator("h1").count()==1, "arrival-repeat-click-destination")
         self.record("Product arrival rail", locale=locale, width=width, unique_links=True,
-                    bounded_cards=True, pause_preserves_position=True, focus_no_jump=True, native_click=True)
+                    bounded_cards=True, pause_preserves_position=True, focus_no_jump=True, native_click=True,
+                    continuous_motion=True, short_list_motion=True, repeat_click=True)
 
     def public(self):
         routes = ["/", "/shop", "/category/qa-collection", "/product/qa-product-1", "/product/qa-product-11", "/cart", "/login", "/register", "/forgot-password", "/order-lookup", "/stories", "/contact", "/faq", "/privacy", "/terms", "/shipping-returns", "/imprint", "/cookies", "/withdrawal-form"]

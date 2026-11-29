@@ -40,9 +40,9 @@
     },
     {
       "output": "public/css/design-polish.min.css",
-      "sha256": "fba0ad87b6c18f3e6c53e5e1430a17da8c0081a1445c616a848b88d320e5f151",
+      "sha256": "263e56dd02521e8019463d7bc9c5a2a64672d110fa38edb3c1c259b68396d2a1",
       "inputBytes": 269348,
-      "bytes": 262781,
+      "bytes": 262855,
       "sources": [
         {
           "path": "public/css/research-polish-2027.css",
