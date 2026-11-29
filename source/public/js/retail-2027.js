@@ -222,6 +222,9 @@
       }
       buildRepeats();
       syncControls();
+      // Keep native scrollbars in the no-JavaScript fallback. Hide the
+      // horizontal chrome only once the real scroll controls are installed.
+      productArrivalRail.setAttribute('data-arrival-rail-ready','');
     }
   }
   // PRODUCT ARRIVAL RAIL END

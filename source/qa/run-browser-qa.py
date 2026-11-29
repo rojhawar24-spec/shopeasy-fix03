@@ -732,7 +732,8 @@ class Audit:
             require(bool(re.fullmatch(r"/product/qa-product-[0-9]+", href or "")), "arrival-fixture-link")
             return self.fixture.base + href + suffix
         def verify_locale():
-            require(page.locator("html").get_attribute("lang") == locale, "arrival-destination-locale")
+            expected_lang = {"en": "en-GB", "nl": "nl-BE", "fr": "fr-BE", "ar": "ar", "ckb": "ckb", "kmr": "kmr-Arab"}[locale]
+            require(page.locator("html").get_attribute("lang") == expected_lang, "arrival-destination-locale")
             require(page.locator("html").get_attribute("dir") == ("rtl" if locale in ("ckb", "kmr", "ar") else "ltr"), "arrival-destination-direction")
         self.checkpoint = "arrival-open"
         require(self.goto(page, route).status == 200, "arrival-product-http200")
@@ -751,6 +752,10 @@ class Audit:
         page.evaluate("()=>document.activeElement?.blur()")
         rail.scroll_into_view_if_needed()
         rail.locator("[data-arrival-repeat]").first.wait_for(state="attached")
+        self.checkpoint = "arrival-scrollbar-hidden"
+        require(rail.get_attribute("data-arrival-rail-ready") == "", "arrival-controls-ready")
+        require(viewport.evaluate("e=>getComputedStyle(e).scrollbarWidth==='none'&&getComputedStyle(e).overflowX==='auto'&&e.scrollWidth>e.clientWidth+3"), "arrival-hidden-scrollbar-native-scroll")
+        require(rail.locator("[data-arrival-rail-controls]").is_visible(), "arrival-controls-visible")
         self.checkpoint = "arrival-continuous-motion"
         start = viewport.evaluate("e=>e.scrollLeft")
         page.wait_for_function("before=>Math.abs(document.querySelector('#arrival-product-viewport').scrollLeft-before)>8", arg=start, timeout=4000)
@@ -813,6 +818,7 @@ class Audit:
         page.evaluate("()=>document.activeElement?.blur()")
         require(cards.count()==2, "arrival-two-originals")
         rail.locator("[data-arrival-repeat]").first.wait_for(state="attached")
+        require(viewport.evaluate("e=>getComputedStyle(e).scrollbarWidth==='none'&&getComputedStyle(e).overflowX==='auto'"), "arrival-short-scrollbar-hidden")
         require(rail.locator("[data-arrival-repeat]").evaluate_all("els=>els.every(g=>g.getAttribute('aria-hidden')==='true'&&[...g.querySelectorAll('a')].every(a=>a.tabIndex===-1))"), "arrival-repeat-hidden-from-keyboard")
         require(viewport.evaluate("e=>{const g=e.querySelector('.arrival-studio-group');return e.scrollWidth>=e.clientWidth+g.getBoundingClientRect().width}"), "arrival-short-loop-covers-viewport")
         start = viewport.evaluate("e=>e.scrollLeft")
@@ -833,7 +839,7 @@ class Audit:
         require(page.locator("h1").count()==1, "arrival-repeat-click-destination")
         self.record("Product arrival rail", locale=locale, width=width, unique_links=True,
                     bounded_cards=True, pause_preserves_position=True, focus_no_jump=True, native_click=True,
-                    continuous_motion=True, short_list_motion=True, repeat_click=True)
+                    continuous_motion=True, short_list_motion=True, repeat_click=True, scrollbar_hidden=True)
 
     def public(self):
         routes = ["/", "/shop", "/category/qa-collection", "/product/qa-product-1", "/product/qa-product-11", "/cart", "/login", "/register", "/forgot-password", "/order-lookup", "/stories", "/contact", "/faq", "/privacy", "/terms", "/shipping-returns", "/imprint", "/cookies", "/withdrawal-form"]
@@ -933,6 +939,18 @@ class Audit:
                 require("noindex" in (page.locator('meta[name="robots"]').get_attribute("content") or ""), "nojs-login-noindex-meta")
                 self.record("No-JavaScript localized Login", locale=locale, http_status=200, expected_heading=True, required_form_controls=True, no_store=True, noindex_meta=True, noindex_header=True)
             self.run(f"No-JavaScript Login {locale}", nojs)
+
+            def nojs_arrivals():
+                page.set_viewport_size({"width": min(self.args.widths), "height": 900})
+                require(self.goto(page, "/product/qa-product-11").status == 200, "arrival-nojs-http200")
+                rail = page.locator("[data-product-arrival-rail]")
+                viewport = rail.locator(".arrival-studio-viewport")
+                require(rail.locator(".arrival-studio-card").count() == 6, "arrival-nojs-original-links")
+                require(rail.get_attribute("data-arrival-rail-ready") is None, "arrival-nojs-not-enhanced")
+                require(rail.locator("[data-arrival-rail-controls]").is_hidden(), "arrival-nojs-controls-hidden")
+                require(viewport.evaluate("e=>getComputedStyle(e).scrollbarWidth!=='none'&&getComputedStyle(e).overflowX==='auto'&&e.scrollWidth>e.clientWidth"), "arrival-nojs-native-scroll")
+                self.record("No-JavaScript product arrival rail", locale=locale, native_scroll=True, original_links=True)
+            self.run(f"No-JavaScript product arrival rail {locale}", nojs_arrivals)
             context.close()
 
     def manager_smoke(self):

@@ -30,10 +30,11 @@ def complete(simulated=False, drawer=False):
         add(label, locale=locale)
     add("Quantity accessible controls", locale=locale, localized_labels=True,
         distinct_symbol_labels=True, keyboard_operates=True, minimum_enforced=True)
+    add("No-JavaScript product arrival rail", locale=locale, native_scroll=True, original_links=True)
     for width in widths:
         add("Product arrival rail", locale=locale, width=width, unique_links=True,
             bounded_cards=True, pause_preserves_position=True, focus_no_jump=True, native_click=True,
-            continuous_motion=True, short_list_motion=True, repeat_click=True)
+            continuous_motion=True, short_list_motion=True, repeat_click=True, scrollbar_hidden=True)
         add("Navigation keyboard regression", locale=locale, width=width)
         add("Filter drawer keyboard regression", locale=locale, width=width)
     for width in (390, 1440):
@@ -88,7 +89,7 @@ class CoverageTests(unittest.TestCase):
             self.assertIn("Quantity accessible controls kmr", missing_full_coverage(report))
 
     def test_incomplete_arrival_rail_evidence_not_counted(self):
-        for flag in ("unique_links", "bounded_cards", "pause_preserves_position", "focus_no_jump", "native_click", "continuous_motion", "short_list_motion", "repeat_click"):
+        for flag in ("unique_links", "bounded_cards", "pause_preserves_position", "focus_no_jump", "native_click", "continuous_motion", "short_list_motion", "repeat_click", "scrollbar_hidden"):
             report = complete()
             next(item for item in report["checks"] if item["check"] == "Product arrival rail" and item["width"] == 390).pop(flag)
             self.assertIn("Product arrival rail kmr 390", missing_full_coverage(report))
