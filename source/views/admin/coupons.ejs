@@ -22,8 +22,8 @@ const countActive=coupons.filter(c=>c.displayStatus==='active').length;
     <div class="manager-promotion-list">
       <div class="panel manager-promotion-list-head"><div><h2>Coupon codes</h2><p class="field-note"><%= coupons.length %> listed · <%= countActive %> active</p></div><label data-promotion-filter hidden>Search codes<input type="search" data-coupon-search placeholder="Search coupon code" maxlength="40"></label></div>
       <% if(!coupons.length){ %><div class="panel empty"><h3>No coupons created.</h3><p>Create a code using the form.</p></div><% } %>
-      <div class="manager-promotion-grid" data-coupon-list>
-        <% for(const c of coupons){ %><article class="panel manager-coupon-card" data-coupon-card data-code="<%= c.code %>">
+      <div class="manager-promotion-grid" data-coupon-list role="list" aria-label="Coupons list">
+        <% for(const c of coupons){ %><article class="panel manager-coupon-card" role="listitem" data-coupon-card data-code="<%= c.code %>">
           <div class="manager-promotion-card-head"><strong class="manager-coupon-code" data-no-translate><%= c.code %></strong><span class="status <%= c.displayStatus==='active'?'':'off' %>"><%= c.displayStatus==='expired'?'Expired':c.displayStatus==='active'?'Active':'Disabled' %></span></div>
           <strong class="manager-coupon-value" dir="auto"><%= c.type==='percent'?c.value+'%':formatPrice(c.value,currency) %></strong>
           <dl class="manager-promotion-facts"><div><dt>Minimum order</dt><dd><%= formatPrice(c.min_subtotal_cents,currency) %></dd></div><div><dt>Expiry</dt><dd><%= c.expires_at?formatDateTimeDisplay(c.expires_at,storeTimeZone):'No expiry' %></dd></div></dl>

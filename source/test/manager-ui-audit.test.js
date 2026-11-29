@@ -18,14 +18,12 @@ const read = rel => fs.readFileSync(path.join(root, rel), 'utf8');
 test('Manager data tables are named and keyboard reachable when their content needs horizontal scrolling', () => {
   for (const [file, phrase] of [
     ['views/admin/audit.ejs', 'Audit trail table'],
-    ['views/admin/categories.ejs', 'Categories table'],
     ['views/admin/customers.ejs', 'Customers table'],
-    ['views/admin/coupons.ejs', 'Coupons table'],
-    ['views/admin/stories.ejs', 'Stories table'],
     ['views/admin/orders.ejs', 'Orders table'],
     ['views/admin/staff.ejs', 'Staff accounts table'],
     ['views/admin/gdpr.ejs', 'Privacy activity log table'],
     ['views/admin/dashboard.ejs', 'Recent orders table'],
+    ['views/admin/e-invoicing.ejs', 'Invoice submission records'],
   ]) {
     const source = read(file);
     assert.ok(source.includes(`aria-label="${phrase}`), `${file} needs a meaningful table region name`);
@@ -63,4 +61,14 @@ test('Release example environment contains no live credentials and provides loca
   assert.match(env, /^RESET_CODE_SECRET=$/m);
   assert.match(env, /^MOLLIE_API_KEY=$/m);
   assert.doesNotMatch(env, /(?:sk_live_|live_[A-Za-z0-9]{12,}|test_[A-Za-z0-9]{12,})/);
+});
+
+test('Manager card collections use named list semantics and retain keyboard-operable editing links', () => {
+  for(const [file,label,route] of [['categories','Categories list','/admin/categories?edit='],['coupons','Coupons list','/admin/coupons?edit='],['stories','Stories list','/admin/stories/']]){
+    const source=read('views/admin/'+file+'.ejs');
+    assert.ok(source.includes('role="list" aria-label="'+label+'"'));
+    assert.match(source,/<article\b[^>]*role="listitem"/);
+    assert.ok(source.includes('href="'+route));
+    assert.doesNotMatch(source,/<table\b/);
+  }
 });

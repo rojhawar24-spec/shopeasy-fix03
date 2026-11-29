@@ -11,8 +11,8 @@ const labels={live:'Live',scheduled:'Scheduled',expired:'Expired',hidden:'Hidden
   <% if(!featureStoriesEnabled){ %><div class="alert" role="note">The public Stories page is disabled in Settings. Stories are retained, but customers cannot open the page. <a href="/admin/settings">Open Settings</a>.</div><% } %>
   <nav class="manager-order-status-tabs" aria-label="Filter stories"><% for(const [key,label] of [['','All stories'],...Object.entries(labels)]){ %><a href="/admin/stories?status=<%= key %>" class="<%= state===key?'is-selected':'' %>"<% if(state===key){ %> aria-current="page"<% } %>><%= label %> (<%= key?Number(totals[key]||0):Object.values(totals).reduce((sum,n)=>sum+Number(n||0),0) %>)</a><% } %></nav>
   <% if(!stories.length){ %><div class="panel empty"><h2>No matching stories</h2><p>Create a story or choose another status.</p><a class="btn btn-light" href="/admin/stories/new">Add story</a></div><% } %>
-  <div class="manager-content-grid">
-    <% for(const item of stories){ %><article class="panel manager-story-card">
+  <div class="manager-content-grid" role="list" aria-label="Stories list">
+    <% for(const item of stories){ %><article class="panel manager-story-card" role="listitem">
       <div class="manager-story-cover"><% if(item.image_url){ %><img src="<%= safeImageUrl(item.image_url,'/assets/story.svg') %>" alt="" data-fallback-src="/assets/story.svg" width="160" height="180" loading="lazy" decoding="async"><% }else{ %><span class="field-note">No photo selected</span><% } %></div>
       <div class="manager-story-card-info"><span class="status <%= item.display_state==='live'&&featureStoriesEnabled?'':'off' %>"><%= labels[item.display_state]||'Unknown' %><%= item.display_state==='live'&&!featureStoriesEnabled?' · page disabled':'' %></span><h2 data-no-translate><%= item.title %></h2>
       <p class="field-note"><%= item.product_name?'Product: '+item.product_name:item.link_url?'Custom shop link':'Store story' %></p>

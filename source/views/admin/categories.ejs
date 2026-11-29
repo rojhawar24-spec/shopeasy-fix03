@@ -35,10 +35,10 @@ const categoryEditorActive=editCategory?Boolean(Number(editCategory.active)||edi
     <button class="btn btn-light" type="button" data-category-reset>Clear filters</button>
     <p class="field-note" data-category-results aria-live="polite"></p>
   </div>
-  <div class="manager-category-grid" data-category-grid>
+  <div class="manager-category-grid" data-category-grid role="list" aria-label="Categories list">
   <% const displayed=new Set(),orderedCategories=[];function addCategory(c,depth){const id=Number(c.id);if(displayed.has(id))return;displayed.add(id);orderedCategories.push({c,depth});if(depth<80)for(const child of categoryChildren.get(id)||[])addCategory(child,depth+1);}for(const c of categoryChildren.get(0)||[])addCategory(c,0);for(const c of categories)addCategory(c,0); %>
   <% for(const {c,depth} of orderedCategories){ const visible=visibleIds.has(Number(c.id)),directActive=Number(c.active)===1; %>
-    <article class="panel manager-category-card" data-category-card data-category-visible="<%= visible?'visible':'hidden' %>" data-category-search-text="<%= [c.name,c.parent_name||'',c.slug].join(' ') %>">
+    <article class="panel manager-category-card" role="listitem" data-category-card data-category-visible="<%= visible?'visible':'hidden' %>" data-category-search-text="<%= [c.name,c.parent_name||'',c.slug].join(' ') %>">
       <div class="manager-category-card-top">
         <% if(c.image_url){ %><img src="<%= safeImageUrl(c.image_url,'/assets/category-placeholder.svg') %>" alt="" width="68" height="68" loading="lazy" decoding="async" data-fallback-src="/assets/category-placeholder.svg"><% } else { %><span class="manager-category-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h7l2 3h9v12H3z"/></svg></span><% } %>
         <div><h3 data-no-translate><%= c.name %></h3><span class="field-note"><%= depth?'↳ '+(c.parent_name||'Subcategory'):'Top-level category' %></span><span class="status <%= visible?'':'off' %>"><%= visible?'Live':directActive?'Hidden by parent':'Hidden' %></span></div>
