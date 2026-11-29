@@ -1625,19 +1625,21 @@ function buildProductSearchPredicate(search, searchAlternatives, prefix, params)
 // separated datetime('now'). Bind one timestamp for all price predicates in a query.
 const productSalePriceSql = `CASE WHEN p.sale_price_cents IS NOT NULL AND p.sale_price_cents<p.price_cents AND (p.sale_start IS NULL OR p.sale_start='' OR julianday(p.sale_start)<=julianday(@catalogNow)) AND (p.sale_end IS NULL OR p.sale_end='' OR julianday(p.sale_end)>=julianday(@catalogNow)) THEN p.sale_price_cents ELSE p.price_cents END`;
 
-export async function listProducts({search='', searchAlternatives=[], category='', sort='featured', onlyActive=true, featured=false, status='all', minPriceCents=null, maxPriceCents=null, inStockOnly=false, limit=48, offset=0, now=new Date(), includeAnalytics=!onlyActive, newOnly=false} = {}) {
-  const conditions = [];
-  const params = {catalogNow:now.toISOString()};
-  // Reuse settings metadata so existing PostgreSQL/SQLite installations need no DDL.
-  const arrivalJoin = newOnly ? "LEFT JOIN settings arrival_setting ON arrival_setting.key=('product_new_' || CAST(p.id AS TEXT))" : '';
-  if(newOnly){
-    params.arrivalStart=defaultArrivalStart(now);
-    conditions.push(`p.active=1 AND (CASE
+// A single arrival expression is shared by the listing filter and every customer-facing ribbon.
+const productArrivalJoin = "LEFT JOIN settings arrival_setting ON arrival_setting.key=('product_new_' || CAST(p.id AS TEXT))";
+const productArrivalStatusSql = `CASE
+      WHEN p.active<>1 THEN 0
       WHEN arrival_setting.value IS NULL OR arrival_setting.value='automatic' THEN CASE WHEN julianday(p.created_at)<=julianday(@catalogNow) AND julianday(p.created_at)>=julianday(@arrivalStart) THEN 1 ELSE 0 END
       WHEN arrival_setting.value='forever' THEN 1
       WHEN arrival_setting.value LIKE '____-__-__T__:__:__.___Z' AND arrival_setting.value>@catalogNow THEN 1
-      ELSE 0 END)=1`);
-  }
+      ELSE 0 END`;
+
+export async function listProducts({search='', searchAlternatives=[], category='', sort='featured', onlyActive=true, featured=false, status='all', minPriceCents=null, maxPriceCents=null, inStockOnly=false, limit=48, offset=0, now=new Date(), includeAnalytics=!onlyActive, newOnly=false} = {}) {
+  const conditions = [];
+  const params = {catalogNow:now.toISOString()};
+  const arrivalJoin = productArrivalJoin;
+  params.arrivalStart=defaultArrivalStart(now);
+  if(newOnly) conditions.push(`p.active=1 AND (${productArrivalStatusSql})=1`);
   if (status === 'active') conditions.push('p.active=1');
   else if (status === 'archived') conditions.push('p.active=0');
   else if (onlyActive) conditions.push('p.active=1');
@@ -1673,6 +1675,7 @@ export async function listProducts({search='', searchAlternatives=[], category='
       THEN (SELECT COALESCE(SUM(MAX(pv.stock-pv.reserved_stock,0)),0) FROM product_variants pv WHERE pv.product_id=p.id AND pv.active=1)
       ELSE MAX(p.stock-p.reserved_stock,0) END AS available_stock,
     (SELECT COUNT(*) FROM product_variants pv WHERE pv.product_id=p.id AND pv.active=1) AS variant_count, ${availablePriceSql} AS available_price,
+    ${productArrivalStatusSql} AS is_new_arrival,
     (SELECT pi.image_url FROM product_images pi WHERE pi.product_id=p.id ORDER BY pi.is_primary DESC,pi.sort_order,pi.id LIMIT 1 OFFSET 1) AS gallery_image_2,
     (SELECT pi.image_url FROM product_images pi WHERE pi.product_id=p.id ORDER BY pi.is_primary DESC,pi.sort_order,pi.id LIMIT 1 OFFSET 2) AS gallery_image_3,
     CASE WHEN EXISTS(SELECT 1 FROM product_variants pv WHERE pv.product_id=p.id)
@@ -1720,9 +1723,11 @@ export async function countSellableProducts({exact=true}={}) {
   return Number(result?.c||0);
 }
 export async function getProductBySlug(slug) {
+  const now=new Date();
   return getRow(`SELECT p.*, c.name AS category_name, c.slug AS category_slug, ${productAvailabilitySql} AS available_stock,
-    (SELECT COUNT(*) FROM product_variants pv WHERE pv.product_id=p.id AND pv.active=1) AS variant_count
-    FROM products p LEFT JOIN categories c ON c.id=p.category_id WHERE p.slug=? AND p.active=1`,[slug]);
+    (SELECT COUNT(*) FROM product_variants pv WHERE pv.product_id=p.id AND pv.active=1) AS variant_count,
+    ${productArrivalStatusSql} AS is_new_arrival
+    FROM products p LEFT JOIN categories c ON c.id=p.category_id ${productArrivalJoin} WHERE p.slug=@slug AND p.active=1`,{slug,catalogNow:now.toISOString(),arrivalStart:defaultArrivalStart(now)});
 }
 export async function getProductById(id) {
   return getRow(`SELECT p.*, ${productAvailabilitySql} AS available_stock,

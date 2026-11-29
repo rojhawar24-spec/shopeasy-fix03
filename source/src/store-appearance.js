@@ -47,5 +47,19 @@ export function appearanceCss(record){
   const font = a.font==='system' ? 'system-ui,-apple-system,"Segoe UI",sans-serif'
     : a.font==='editorial' ? 'Georgia,"Times New Roman",serif'
       : '"Inter",system-ui,sans-serif';
-  return `:root{--brand-primary:${a.brandPrimary};--brand-highlight:${a.brandAccent};--brand-font:${font};}`;
+  // Status colours are deliberately independent of the manager's brand palette:
+  // white text on these dark colours remains legible in light and dark mode.
+  return `:root{--brand-primary:${a.brandPrimary};--brand-highlight:${a.brandAccent};--brand-font:${font};}
+body.is-storefront-app .se-ribbon-stack{position:absolute;inset-block-start:12px;inset-inline-start:0;inset-inline-end:auto;z-index:3;display:flex;flex-direction:column;align-items:flex-start;gap:4px;pointer-events:none;max-inline-size:calc(100% - 44px);margin:0;padding:0;}
+body.is-storefront-app .se-ribbon-stack[dir=rtl]{direction:rtl;}
+body.is-storefront-app .se-ribbon-stack .se-product-ribbon{display:inline-flex;align-items:center;justify-content:center;min-block-size:24px;min-inline-size:48px;box-sizing:border-box;padding:4px 16px 4px 10px;color:#fff;font-size:clamp(.68rem,1vw,.8rem);line-height:1.2;font-weight:750;font-variant-numeric:tabular-nums;white-space:nowrap;clip-path:polygon(0 0,100% 0,calc(100% - 6px) 50%,100% 100%,0 100%);}
+body.is-storefront-app .se-ribbon-stack[dir=rtl] .se-product-ribbon{padding:4px 10px 4px 16px;clip-path:polygon(0 0,100% 0,100% 100%,0 100%,6px 50%);}
+body.is-storefront-app .se-product-ribbon.se-ribbon-sale{background:#a5233d;}
+body.is-storefront-app .se-product-ribbon.se-ribbon-new{background:#205b47;}
+body.is-storefront-app .se-ribbon-stack .product-badge{align-self:flex-start;margin-inline-start:6px;max-inline-size:100%;}
+body.is-storefront-app .se-ribbon-stack .product-badge.out{font-size:.65rem;}
+@media(max-width:600px){body.is-storefront-app .se-ribbon-stack{inset-block-start:8px;gap:3px;}body.is-storefront-app .se-ribbon-stack .se-product-ribbon{min-block-size:22px;min-inline-size:40px;padding-block:3px;font-size:.68rem;}}
+@media(forced-colors:active){body.is-storefront-app .se-ribbon-stack .se-product-ribbon{clip-path:none;border:1px solid CanvasText;background:Canvas;color:CanvasText;}}
+`;
+
 }

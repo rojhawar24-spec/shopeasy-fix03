@@ -25,11 +25,13 @@ test('custom duration and stored metadata reject malformed or duplicate inputs',
 });
 test('actual catalogue arrival SQL filters before limiting and supports PostgreSQL compilation',async()=>{
   const source=readFileSync(new URL('../src/db.js',import.meta.url),'utf8');
-  const begin=source.indexOf('  const arrivalJoin = newOnly');
+  const definitionsStart=source.indexOf('const productArrivalJoin = ');
+  const definitionsEnd=source.indexOf('export async function listProducts(',definitionsStart);
+  const begin=source.indexOf('  const arrivalJoin = productArrivalJoin;',definitionsEnd);
   const end=source.indexOf("  if (status === 'active')",begin);
-  assert.ok(begin>=0&&end>begin);
+  assert.ok(definitionsStart>=0&&definitionsEnd>definitionsStart&&begin>=0&&end>begin);
   const conditions=[],params={catalogNow:now.toISOString()};
-  const join=new Function('newOnly','now','conditions','params','defaultArrivalStart',source.slice(begin,end)+'\nreturn arrivalJoin;')(true,now,conditions,params,defaultArrivalStart);
+  const join=new Function('newOnly','now','conditions','params','defaultArrivalStart',source.slice(definitionsStart,definitionsEnd)+source.slice(begin,end)+'\nreturn arrivalJoin;')(true,now,conditions,params,defaultArrivalStart);
   const query='SELECT p.id FROM products p '+join+' WHERE '+conditions.join(' AND ')+' ORDER BY p.created_at DESC,p.id DESC LIMIT 5';
   const client=createClient({url:':memory:'});
   try{

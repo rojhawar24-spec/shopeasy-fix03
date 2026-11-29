@@ -8,6 +8,8 @@ if (product) {
   const cardText = (text, parameters = {}) => typeof pageText === 'function'
     ? pageText(text, parameters)
     : text.replace(/\{(\w+)\}/g, (match, key) => Object.hasOwn(parameters, key) ? String(parameters[key]) : match);
+  const isNewArrival = Number(product.is_new_arrival) === 1;
+  const ribbonDir = typeof locale !== 'undefined' && ['ar','ckb','kmr'].includes(locale) ? 'rtl' : 'ltr';
   const saved = typeof wishlistIds !== 'undefined' && wishlistIds?.has?.(product.id);
 %>
 <article class="product-card product-card-signature<%= /clothing|apparel|fashion|kleding|vêtements|ملابس|جلوبەرگ/i.test(String(product.category_slug||"")+" "+String(product.category_name||"")) ? " product-card-clothing" : "" %>">
@@ -16,11 +18,14 @@ if (product) {
       <img src="<%= safeImageUrl(product.image_url) %>" data-fallback-src="/assets/product-placeholder.svg" alt="<%= product.name %>" data-no-translate width="800" height="1000" loading="lazy" decoding="async">
       <span class="product-image-shade" aria-hidden="true"></span>
     </a>
-    <span class="product-badges" role="group" aria-label="<%= cardText('Product highlights') %>">
-        <% if(product.featured){ %><span class="product-badge featured"><%= cardText('Featured') %></span><% } %>
-        <% if(discount>0){ %><span class="product-badge sale">-<%= discount %>%</span><% } %>
+    <% if(discount>0 || isNewArrival || product.featured || available<=0){ %>
+    <span class="se-ribbon-stack" dir="<%= ribbonDir %>" role="group" aria-label="<%= cardText('Product highlights') %>">
+        <% if(discount>0){ %><span class="se-product-ribbon se-ribbon-sale" dir="ltr" data-no-translate>-<%= discount %>%</span><% } %>
+        <% if(isNewArrival){ %><span class="se-product-ribbon se-ribbon-new" data-no-translate><%= cardText('NEW') %></span><% } %>
+        <% if(product.featured && !isNewArrival && discount<=0){ %><span class="product-badge featured"><%= cardText('Featured') %></span><% } %>
         <% if(available<=0){ %><span class="product-badge out"><%= cardText('Sold out') %></span><% } %>
     </span>
+    <% } %>
     <% if(isLoggedIn && featureWishlistEnabled){ %>
       <button type="button" class="product-favorite wishlist-toggle <%= saved?'saved':'' %>" data-wishlist-toggle data-product-id="<%= product.id %>" data-product-name="<%= product.name %>" aria-label="<%= cardText(saved ? 'Remove {name} from wishlist' : 'Add {name} to wishlist', {name:product.name}) %>" aria-pressed="<%= saved?'true':'false' %>">
         <span aria-hidden="true"><%= saved ? '♥' : '♡' %></span>
