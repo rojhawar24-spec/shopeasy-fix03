@@ -994,7 +994,7 @@
   updateVariantMode();
 
   const galleryUpload = document.querySelector('[data-gallery-upload]');
-  if (galleryUpload) {
+  if (galleryUpload && !galleryUpload.closest('[data-photo-queue]')?.dataset.queueReady) {
     const productForm = galleryUpload.closest('form');
     const mainImageUpload = productForm?.querySelector('input[name="image"]');
     const validateGalleryUpload = () => {

@@ -4125,9 +4125,9 @@ app.use((err,req,res,next)=>{
     return res.status(400).render('error',{title:'Invalid submission',message:'The form could not be read. Please try again.'});
   }
   if(err?.code==='LIMIT_FILE_SIZE')return res.status(400).render('error',{title:'File too large',message:'Images must be 2 MiB or smaller.'});
-  if(err?.code==='LIMIT_UNEXPECTED_FILE')return res.status(400).render('error',{title:'Upload rejected',message:'Only one image may be uploaded.'});
+  if(err?.code==='LIMIT_UNEXPECTED_FILE')return res.status(400).render('error',{title:'Upload rejected',message:req.path==='/admin/products/save'?'Use one main photo and up to five additional photos (six total).':'Only one image may be uploaded.'});
   if(err?.message==='INVALID_IMAGE_TYPE')return res.status(400).render('error',{title:'Upload rejected',message:'Only JPG, PNG or WebP images are supported.'});
-  if(err?.code==='LIMIT_FILE_COUNT')return res.status(400).render('error',{title:'Upload rejected',message:'Only one image may be uploaded.'});
+  if(err?.code==='LIMIT_FILE_COUNT')return res.status(400).render('error',{title:'Upload rejected',message:req.path==='/admin/products/save'?'A product can have up to six photos in total.':'Only one image may be uploaded.'});
   if(err?.message==='IMAGE_STORAGE_QUOTA_REACHED')return res.status(507).render('error',{title:'Image storage limit reached',message:'The image-storage safety limit has been reached. No new image was saved. Contact the store administrator before trying again.'});
   if(err?.message==='IMAGE_STORAGE_NOT_CONFIGURED')return res.status(503).render('error',{title:'Image storage unavailable',message:'Image storage is not configured. No new image was saved. Contact the store administrator.'});
   if (isCheckoutPost(req)) {

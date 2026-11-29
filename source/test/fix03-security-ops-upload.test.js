@@ -105,3 +105,31 @@ test('Manager can publish linked homepage products, upload custom photos, swap, 
   assert.equal((await store.default.execute({sql:'SELECT path FROM uploaded_assets WHERE path=?',args:[custom]})).rows.length,0);
   assert.equal((await request({spotlightAction:'remove',slot:2,expectedRevision:a})).status,303);
 });
+
+test('real Manager product create saves all six multipart photos; public gallery exposes six working images',async()=>{
+  const body=new FormData();
+  const fields={_csrf:manager.csrf,name:'Six-photo fixture',price:'35.00',costPrice:'10.00',stock:'8',reorderLevel:'0',automaticDiscountPercent:'0',sku:'SIX-PHOTO-FIXTURE',active:'on',newArrivalMode:'automatic'};
+  for(const [key,value] of Object.entries(fields))body.set(key,value);
+  const bytes=fixture('r19-sample.png');
+  body.set('image',new Blob([bytes],{type:'image/png'}),'cover.png');
+  for(let i=1;i<=5;i++)body.append('galleryImages',new Blob([bytes],{type:'image/png'}),'angle-'+i+'.png');
+  const response=await fetch(base+'/admin/products/save',{method:'POST',headers:{cookie:`sid=${manager.sid}`},body,redirect:'manual'});
+  const html=await response.text();
+  assert.equal(response.status,303,html.slice(0,500));
+  const product=await store.getProductBySlug('six-photo-fixture');
+  assert.ok(product);
+  const images=await store.listProductImages(product.id);
+  assert.equal(images.length,6);
+  assert.equal(new Set(images.map(image=>image.image_url)).size,6);
+  assert.equal(images.filter(image=>Number(image.is_primary)===1).length,1);
+  const page=await fetch(base+'/product/'+product.slug);
+  assert.equal(page.status,200);
+  const publicHtml=await page.text();
+  assert.equal((publicHtml.match(/<button\b[^>]*data-gallery-image\b[^>]*>/g)||[]).length,6);
+  for(const image of images){
+    const asset=await fetch(base+image.image_url);assert.equal(asset.status,200);
+    assert.deepEqual(Buffer.from(await asset.arrayBuffer()),bytes);
+  }
+  const managerPage=await fetch(base+'/admin/products/'+product.id+'/edit',{headers:{cookie:`sid=${manager.sid}`}});
+  assert.equal(managerPage.status,200);assert.match(await managerPage.text(),/data-current-gallery-count="6"/);
+});

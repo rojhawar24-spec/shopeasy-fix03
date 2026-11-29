@@ -169,63 +169,135 @@
     }
   });
 
-  // Show the actual newly selected gallery photos without uploading or modifying them.
+  // A separate, nameless picker adds to a persistent queue. The original named
+  // multipart input remains the single source of files for the server.
   const galleryInput = form?.querySelector('[data-gallery-upload]');
+  const queue = form?.querySelector('[data-photo-queue]');
+  const picker = queue?.querySelector('[data-gallery-picker]');
+  const enhanced = queue?.querySelector('[data-gallery-enhanced]');
+  const fallback = queue?.querySelector('[data-gallery-fallback]');
+  const addButton = queue?.querySelector('[data-gallery-add]');
+  const clearButton = queue?.querySelector('[data-gallery-clear]');
+  const count = queue?.querySelector('[data-photo-count]');
   const stagedGallery = form?.querySelector('[data-gallery-stage]');
   const stagedGrid = stagedGallery?.querySelector('[data-gallery-stage-grid]');
   const stagedTitle = stagedGallery?.querySelector('[data-gallery-stage-title]');
-  let stagedUrls = [];
+  let stagedUrls = [], stagedFiles = [], busy = false;
   const clearStaged = () => {
     for (const url of stagedUrls) URL.revokeObjectURL(url);
     stagedUrls = [];
     if (stagedGrid) stagedGrid.replaceChildren();
   };
-  if (galleryInput && stagedGallery && stagedGrid && stagedTitle) {
-    let galleryVersion=0;
-    galleryInput.addEventListener('change', async () => {
-      const token=++galleryVersion;
+  if (galleryInput && queue && picker && enhanced && fallback && addButton && clearButton && count && stagedGallery && stagedGrid && stagedTitle && typeof DataTransfer === 'function') {
+    const labels=JSON.parse(queue.dataset.photoCopy||'[]');
+    const t=(index,fallbackText)=>labels[index]||fallbackText;
+    const savedCount=Math.max(0,Number(form.dataset.currentGalleryCount)||0);
+    const savedUrls=new Set(Array.from(form.querySelectorAll('input[name="galleryExistingUrl"]'),el=>el.value));
+    const externalInput=form.querySelector('textarea[name="galleryImageUrls"]');
+    const imageUrlInput=form.querySelector('input[name="imageUrl"]');
+    const externalCount=()=>{
+      const coverUrl=String(imageUrlInput?.value||'').trim();
+      return new Set(String(externalInput?.value||'').split(/\r?\n/).map(x=>x.trim()).filter(x=>x&&x!==coverUrl&&!savedUrls.has(x))).size;
+    };
+    const hasCover=()=>Boolean(savedCount||input.files?.length||String(imageUrlInput?.value||'').trim());
+    const total=()=>Math.max(savedCount,hasCover()?1:0)+stagedFiles.length+externalCount();
+    const available=()=>Math.max(0,Math.min(6-total(),5-stagedFiles.length+(hasCover()?0:1)));
+    function syncFiles(){
+      const transfer=new DataTransfer();
+      stagedFiles.forEach(file=>transfer.items.add(file));
+      galleryInput.files=transfer.files;
+      galleryInput.setCustomValidity('');
+    }
+    function renderQueue(message=''){
       clearStaged();
-      const files=[...(galleryInput.files||[])];
-      stagedGallery.hidden=!files.length;
-      delete stagedGallery.dataset.processing;
-      delete stagedGallery.dataset.invalid;
-      if(!files.length)return;
-      stagedGallery.dataset.processing='true';
-      stagedTitle.textContent='Preparing '+files.length+' photos…';
+      count.textContent=total()+' / 6';
+      stagedGallery.hidden=false;
+      stagedTitle.textContent=message||(available()===0?t(12,'All six photo positions are filled.'):t(6,'Photos ready to save'));
+      addButton.disabled=busy||available()===0;
+      picker.disabled=busy||available()===0;
+      clearButton.hidden=stagedFiles.length===0;
+      clearButton.disabled=busy;
+      for(let index=0;index<stagedFiles.length;index++){
+        const file=stagedFiles[index],item=document.createElement('div'),photo=document.createElement('img'),label=document.createElement('small'),remove=document.createElement('button');
+        item.className='product-staged-gallery-item photo-queue-item';
+        const url=URL.createObjectURL(file);stagedUrls.push(url);
+        photo.src=url;photo.alt=file.name;photo.loading='lazy';
+        label.textContent=t(3,'Photo')+' '+(Math.max(savedCount,hasCover()?1:0)+index+1)+' · '+file.name;
+        remove.type='button';remove.className='photo-queue-remove';remove.textContent='×';remove.disabled=busy;
+        remove.setAttribute('aria-label',t(4,'Remove photo')+' '+file.name);
+        remove.addEventListener('click',()=>{if(busy)return;stagedFiles.splice(index,1);syncFiles();renderQueue();});
+        item.append(photo,label,remove);stagedGrid.append(item);
+      }
+      for(let index=0;index<available();index++){
+        const button=document.createElement('button');
+        button.type='button';button.className='photo-queue-empty';button.disabled=busy;
+        button.textContent='+ '+(!hasCover()&&index===0?t(11,'Main photo'):t(3,'Photo')+' '+(total()+index+1));
+        button.addEventListener('click',()=>picker.click());stagedGrid.append(button);
+      }
+    }
+    async function checkReadable(file){
+      const url=URL.createObjectURL(file);
       try{
-        if(files.length>5)throw Error('Select up to five additional photos.');
+        await new Promise((resolve,reject)=>{
+          const probe=new Image();
+          probe.onload=()=>probe.naturalWidth&&probe.naturalHeight?resolve():reject(new Error('IMAGE_DECODE_FAILED'));
+          probe.onerror=()=>reject(new Error('IMAGE_DECODE_FAILED'));probe.src=url;
+        });
+      }finally{URL.revokeObjectURL(url);}
+    }
+    async function addFiles(files){
+      if(busy||!files.length)return;
+      if(files.length>available()){renderQueue(t(8,'Maximum six photos. Remove a photo first.'));return;}
+      if(files.some(file=>!validTypes.has(file.type)||!file.size)){renderQueue(t(7,'Choose JPG, PNG or WebP. The new selection was not added.'));return;}
+      busy=true;stagedGallery.dataset.processing='true';input.disabled=true;
+      renderQueue(t(5,'Preparing photos…'));
+      let message='';
+      try{
         const prepared=[];
         for(const file of files){
-          if(!validTypes.has(file.type)||!file.size)throw Error('Choose valid JPG, PNG or WebP photos.');
           const optimized=await optimizeLargeImage(file);
-          if(token!==galleryVersion)return;
+          await checkReadable(optimized);
           prepared.push(optimized);
         }
-        const transfer=new DataTransfer();
-        prepared.forEach(file=>transfer.items.add(file));
-        galleryInput.files=transfer.files;
-        stagedTitle.textContent=prepared.length+' photos ready to save';
-        prepared.forEach(file=>{
-          const item=document.createElement('div');
-          item.className='product-staged-gallery-item';
-          const photo=document.createElement('img');
-          const url=URL.createObjectURL(file);stagedUrls.push(url);
-          photo.src=url;photo.alt=file.name;
-          const label=document.createElement('small');label.textContent=file.name+' · '+Math.round(file.size/1024)+' KB';
-          item.append(photo,label);stagedGrid.append(item);
-        });
-      }catch(error){
-        if(token!==galleryVersion)return;
-        stagedGallery.dataset.invalid='true';
-        stagedTitle.textContent=error.message||'Could not prepare photos. Try smaller images.';
-      }finally{
-        if(token===galleryVersion)delete stagedGallery.dataset.processing;
+        // The entire new batch is validated before it is added. No previously
+        // selected gallery photo is overwritten by a subsequent picker action.
+        if(prepared.length>available())throw Error('IMAGE_GALLERY_LIMIT');
+        if(!hasCover()&&prepared.length){
+          const transfer=new DataTransfer();transfer.items.add(prepared.shift());input.files=transfer.files;
+          input.dispatchEvent(new Event('change',{bubbles:true}));
+        }
+        stagedFiles.push(...prepared);syncFiles();
+      }catch(error){message=error.message==='IMAGE_GALLERY_LIMIT'?t(8,'Maximum six photos. Remove a photo first.'):t(9,'No photo was added. Try a smaller, readable image.');}
+      finally{busy=false;input.disabled=false;delete stagedGallery.dataset.processing;renderQueue(message);}
+    }
+    // Leave the native multiple-file field available if this browser cannot
+    // construct FileLists. Never hide a usable fallback before enhancement.
+    fallback.hidden=true;enhanced.hidden=false;queue.dataset.queueReady='true';
+    galleryInput.setCustomValidity('');
+    addButton.addEventListener('click',()=>picker.click());
+    picker.addEventListener('change',async()=>{const files=Array.from(picker.files||[]);picker.value='';await addFiles(files);});
+    queue.addEventListener('dragover',event=>{event.preventDefault();});
+    queue.addEventListener('drop',async event=>{event.preventDefault();await addFiles(Array.from(event.dataTransfer?.files||[]));});
+    clearButton.addEventListener('click',()=>{if(busy)return;stagedFiles=[];syncFiles();renderQueue();});
+    input.addEventListener('change',()=>renderQueue());
+    externalInput?.addEventListener('input',()=>renderQueue());
+    imageUrlInput?.addEventListener('input',()=>renderQueue());
+    form.addEventListener('submit',event=>{
+      if(busy||total()>6||stagedFiles.length>5){
+        event.preventDefault();renderQueue(busy?t(5,'Preparing photos…'):t(8,'Maximum six photos. Remove a photo first.'));addButton.focus();
       }
+    });
+    renderQueue();
+  } else if (galleryInput && stagedGallery && stagedGrid && stagedTitle) {
+    // Older browsers retain a normal native multiple-file picker.
+    galleryInput.addEventListener('change',()=>{
+      const files=Array.from(galleryInput.files||[]);
+      stagedGallery.hidden=!files.length;stagedTitle.textContent=files.length+' photos selected';
     });
   }
   form?.addEventListener('submit', event => {
     if(stagedGallery?.dataset.processing==='true'||stagedGallery?.dataset.invalid==='true'){
-      event.preventDefault();galleryInput.focus();return;
+      event.preventDefault();(addButton||galleryInput)?.focus();return;
     }
     if (preview.dataset.previewInvalid === 'true' || preview.dataset.previewProcessing === 'true') {
       event.preventDefault();

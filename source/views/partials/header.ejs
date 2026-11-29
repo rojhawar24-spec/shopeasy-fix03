@@ -72,6 +72,7 @@
   <link rel="stylesheet" href="/css/design-polish.min.css?v=2027-r28.fix03<%= typeof assetRevision === 'string' ? assetRevision : '' %>">
   <% if(path==='/'||path==='/admin/branding'||path==='/admin/branding/spotlight'){ %><link rel="stylesheet" href="/css/home-spotlight.css?v=4<%= typeof assetRevision === 'string' ? assetRevision : '' %>"><% } %>
   <% if(String(path||'').startsWith('/product/')){ %><link rel="stylesheet" href="/css/product-discovery.css?v=4<%= typeof assetRevision === 'string' ? assetRevision : '' %>"><% } %>
+  <% if(/^\/admin\/products\/(?:new|save|[0-9]+\/edit)$/.test(String(path||''))){ %><link rel="stylesheet" href="/css/product-photo-queue.css?v=1<%= typeof assetRevision === 'string' ? assetRevision : '' %>"><% } %>
   <% if(path==='/shop'||String(path||'').startsWith('/category/')){ %><link rel="stylesheet" href="/css/shop-category-nav.css?v=1<%= typeof assetRevision === 'string' ? assetRevision : '' %>"><% } %>
 </head>
 <body data-design-version="research-2027" data-page-kind="<%= isAdminRoute ? 'manager' : isCheckoutRoute ? 'checkout' : 'storefront' %>" data-motion="<%= appearance.motion?'on':'off' %>" class="<%= isAdminRoute ? 'is-admin-app' : 'is-storefront-app' %>">

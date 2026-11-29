@@ -1,0 +1,17 @@
+/* Scoped Manager product photo queue. */
+body.is-admin-app .product-photo-queue{display:grid;gap:12px;padding:14px;border:1px solid var(--line);border-radius:14px;background:var(--paper);min-width:0}
+body.is-admin-app .photo-queue-header{display:flex;align-items:flex-start;justify-content:space-between;gap:14px}
+body.is-admin-app .photo-queue-header p{margin-block:5px 0}
+body.is-admin-app .photo-queue-count{flex-shrink:0;font-size:1.04rem;font-weight:750;color:var(--text);border:1px solid var(--line);background:var(--surface-soft);border-radius:8px;padding:6px 12px;font-variant-numeric:tabular-nums}
+body.is-admin-app .photo-queue-actions{display:flex;flex-wrap:wrap;gap:8px}
+body.is-admin-app .product-photo-queue [hidden]{display:none!important}
+body.is-admin-app .product-photo-queue .product-staged-gallery{padding:0;border:0;background:transparent}
+body.is-admin-app .product-photo-queue .product-staged-gallery-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,125px),1fr));gap:10px}
+body.is-admin-app .photo-queue-item{position:relative;display:grid;min-width:0;padding:7px;gap:6px;overflow:hidden;border:1px solid var(--line);border-radius:10px;background:var(--surface-soft)}
+body.is-admin-app .photo-queue-item img{width:100%;aspect-ratio:1/1;object-fit:contain;background:var(--paper);border-radius:7px}
+body.is-admin-app .photo-queue-item small{overflow-wrap:anywhere;line-height:1.35}
+body.is-admin-app .photo-queue-remove{position:absolute;inset-block-start:5px;inset-inline-end:5px;min-width:36px;min-height:36px;border:1px solid var(--line);border-radius:50%;background:var(--paper);color:var(--text);font-size:1.4rem;line-height:1;cursor:pointer}
+body.is-admin-app .photo-queue-empty{display:grid;place-items:center;min-block-size:115px;aspect-ratio:1/1;border:1px dashed var(--line);border-radius:10px;background:var(--surface-soft);color:var(--text);font-size:.87rem;font-weight:650;cursor:pointer;padding:7px;text-align:center}
+body.is-admin-app .photo-queue-empty:hover,body.is-admin-app .photo-queue-empty:focus-visible{border-color:var(--brand-primary)}
+body.is-admin-app .product-photo-queue button:disabled{opacity:.55;cursor:not-allowed}
+@media(max-width:480px){body.is-admin-app .product-photo-queue{padding:10px}body.is-admin-app .product-photo-queue .product-staged-gallery-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
