@@ -127,3 +127,26 @@ html[dir="rtl"] [data-category-browser] .home-category-all>span[aria-hidden]{tra
 @media(prefers-reduced-motion:reduce){
   body.is-storefront-app [data-category-browser] .home-category-photo img{transition:none!important;transform:none!important}
 }
+
+/* Manager-only product-linked spotlight workspace. */
+.spotlight-manager-v2 .spotlight-manager-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;flex-wrap:wrap}
+.spotlight-manager-v2 .spotlight-manager-heading p{max-width:68ch}
+.spotlight-manager-v2 .spotlight-manager-toolbar{display:flex;align-items:end;justify-content:space-between;gap:14px;flex-wrap:wrap;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--surface-soft)}
+.spotlight-manager-v2 .spotlight-search-label{display:grid;gap:6px;flex:1;min-width:min(100%,220px)}
+.spotlight-manager-v2 .spotlight-manager-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:16px}
+.spotlight-manager-v2 .spotlight-manager-slot{gap:10px;padding:14px;box-shadow:0 2px 6px rgb(0 0 0 / 4%)}
+.spotlight-manager-v2 .spotlight-slot-state{font-size:.76rem;line-height:1.3;border-radius:4px;padding:3px 7px;background:var(--surface-soft);color:var(--text)}
+.spotlight-manager-v2 .spotlight-slot-state.is-published{background:#205b47;color:#fff}
+.spotlight-manager-v2 .spotlight-manager-photo{aspect-ratio:16/10;background:var(--surface-soft);border:1px solid var(--line)}
+.spotlight-manager-v2 .spotlight-manager-photo [hidden]{display:none!important}
+.spotlight-manager-v2 .spotlight-slot-caption{display:flex;align-items:baseline;justify-content:space-between;gap:8px;min-height:1.5rem;font-size:.92rem}
+.spotlight-manager-v2 .spotlight-slot-caption strong:first-child{overflow-wrap:anywhere}
+.spotlight-manager-v2 .spotlight-slot-caption strong:last-child{white-space:nowrap}
+.spotlight-manager-v2 .spotlight-photo-options{border:1px solid var(--line);border-radius:8px;padding:10px;font-size:.9rem}
+.spotlight-manager-v2 .spotlight-photo-options summary{cursor:pointer;font-weight:600}
+.spotlight-manager-v2 .spotlight-photo-options[open]>*:not(summary){margin-block-start:9px}
+.spotlight-manager-v2 .spotlight-photo-options input[type=checkbox]{width:auto}
+.spotlight-manager-v2 .spotlight-slot-tools{display:flex;gap:7px;flex-wrap:wrap}
+.spotlight-manager-v2 .spotlight-slot-tools form{flex:0 0 auto;margin:0}
+.spotlight-manager-v2 .spotlight-slot-tools button{min-width:44px}
+@media(max-width:600px){.spotlight-manager-v2 .spotlight-timing{width:100%;display:grid;grid-template-columns:1fr 1fr}.spotlight-manager-v2 .spotlight-timing button{grid-column:1/-1}.spotlight-manager-v2 .spotlight-manager-grid{grid-template-columns:1fr}}

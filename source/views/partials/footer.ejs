@@ -271,6 +271,7 @@ const footerFrench = {
 <script src="/js/app.js?v=2027-r29.fix03<%= typeof assetRevision === 'string' ? assetRevision : '' %>" defer></script>
 <script src="/js/retail-2027.js?v=2027-p4.fix03<%= typeof assetRevision === 'string' ? assetRevision : '' %>" defer></script>
 <% if(path==='/'){ %><script src="/js/home-spotlight.js?v=2<%= typeof assetRevision === 'string' ? assetRevision : '' %>" defer></script><% } %>
+<% if(path==='/admin/branding'||path==='/admin/branding/spotlight'){ %><script src="/js/spotlight-manager.js?v=1<%= typeof assetRevision === 'string' ? assetRevision : '' %>" defer></script><% } %>
 <% if(String(path||'').startsWith('/product/')){ %><script src="/js/product-news.js?v=3<%= typeof assetRevision === 'string' ? assetRevision : '' %>" defer></script><% } %>
 <% if(path==='/login' || path==='/register'){ %><script src="/js/home-login.js?v=2027-r28<%= typeof assetRevision === 'string' ? assetRevision : '' %>" defer></script><% } %>
 <% if(!isAdminRoute){ %><script src="/js/category-scroll.js?v=3<%= typeof assetRevision === 'string' ? assetRevision : '' %>" defer></script><% } %>

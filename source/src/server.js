@@ -22,7 +22,7 @@ import { canCancelOpenOrder, canRequestOrderCancellation, hasPendingCancellation
 import { registrationNotice } from './registration-copy.js';
 import { buildStoreOrganizationStructuredData, serializeJsonLdSafely } from './organization-structured-data.js';
 import { buildProductDeleteRedirect } from './product-list-navigation.js';
-import db, { cleanupSessions, getSetting, setSetting, setSettings, saveStoreSettingsWithCurrency, baseEffectivePrice, effectivePrice as dbEffectivePrice, listCategories, listNavigationCategories, countSellableProducts, createCategory, updateCategory, deleteCategory, listProducts, countProducts, getProductBySlug, getProductById, getCartProductData, getCategoryBySlug, listProductVariants, listProductImages, getProductVariantById, getActiveStories, listStories, getStory, listCoupons, getCoupon, getCouponById, createAudit, listAuditLogs, listOrders, countOrders, getOrder, findOrderByPaymentReference, updatePendingOrderPaymentDetails, attachReconciledMolliePaymentReference, recordMolliePaymentFinancialSnapshot, markProviderOrderPaid, cancelProviderPendingOrder, listOrderStatusHistory, listOrderReturns, listOrderReturnRequests, claimOrderEmailDelivery, finishOrderEmailDelivery, createOrderReturnRequest, processOrderReturn, listLowStockInventory, listUserOrders, countUserOrders, getOrderByClientToken, createOrderAtomic, confirmBankTransferOrderPaid, cancelPendingOrder, requestOrderCancellation, decideOrderCancellationRequest, confirmLegacyPendingOrderAsCod, saveSessionCart, mutateSessionCart, saveSessionCoupon, saveSessionCheckoutQuote, clearSessionCartAfterOrder, getSessionCheckoutCredentials, rotateSessionCheckoutCredentials, createUser, deleteAdminUser, updateUserEmail, promoteBootstrapAdminToManager, setOrderStatus, saveSessionWishlist, adminCreateOrUpdateProduct, archiveProduct, restoreProduct, permanentlyDeleteProduct, restockProduct, restockProductVariant, adminCreateOrUpdateStory, deleteStory, adminCreateOrUpdateCoupon, deleteCoupon, listCustomers, countCustomers, getDashboardStats, getUserAuthByEmail, getUserMfaById, setManagerMfaSecret, createMfaLoginChallenge, getMfaLoginChallenge, activateManagerMfa, updateManagerTotpStep, replaceManagerRecoveryHashes, disableManagerMfa, consumeMfaAttempt, clearMfaAttempts, createSession, setSessionCsrf, setSessionExpiresAt, destroySession, updateUserPassword, createPasswordResetToken, resetPasswordWithCode, createEmailVerificationToken, verifyEmailToken, getCustomerForVerification, isAccountLoginBlocked, recordAccountLoginFailure, clearAccountLoginFailures, findOrderForLookup, exportGdprCustomerData, deleteGdprCustomerData, listGdprAuditLogs, deleteProductImage } from './db.js';
+import db, { cleanupSessions, getSetting, setSetting, setSettings, saveStoreSettingsWithCurrency, baseEffectivePrice, effectivePrice as dbEffectivePrice, listCategories, listNavigationCategories, countSellableProducts, createCategory, updateCategory, deleteCategory, listProducts, countProducts, getProductBySlug, getProductById, getSpotlightProducts, getCartProductData, getCategoryBySlug, listProductVariants, listProductImages, getProductVariantById, getActiveStories, listStories, getStory, listCoupons, getCoupon, getCouponById, createAudit, listAuditLogs, listOrders, countOrders, getOrder, findOrderByPaymentReference, updatePendingOrderPaymentDetails, attachReconciledMolliePaymentReference, recordMolliePaymentFinancialSnapshot, markProviderOrderPaid, cancelProviderPendingOrder, listOrderStatusHistory, listOrderReturns, listOrderReturnRequests, claimOrderEmailDelivery, finishOrderEmailDelivery, createOrderReturnRequest, processOrderReturn, listLowStockInventory, listUserOrders, countUserOrders, getOrderByClientToken, createOrderAtomic, confirmBankTransferOrderPaid, cancelPendingOrder, requestOrderCancellation, decideOrderCancellationRequest, confirmLegacyPendingOrderAsCod, saveSessionCart, mutateSessionCart, saveSessionCoupon, saveSessionCheckoutQuote, clearSessionCartAfterOrder, getSessionCheckoutCredentials, rotateSessionCheckoutCredentials, createUser, deleteAdminUser, updateUserEmail, promoteBootstrapAdminToManager, setOrderStatus, saveSessionWishlist, adminCreateOrUpdateProduct, archiveProduct, restoreProduct, permanentlyDeleteProduct, restockProduct, restockProductVariant, adminCreateOrUpdateStory, deleteStory, adminCreateOrUpdateCoupon, deleteCoupon, listCustomers, countCustomers, getDashboardStats, getUserAuthByEmail, getUserMfaById, setManagerMfaSecret, createMfaLoginChallenge, getMfaLoginChallenge, activateManagerMfa, updateManagerTotpStep, replaceManagerRecoveryHashes, disableManagerMfa, consumeMfaAttempt, clearMfaAttempts, createSession, setSessionCsrf, setSessionExpiresAt, destroySession, updateUserPassword, createPasswordResetToken, resetPasswordWithCode, createEmailVerificationToken, verifyEmailToken, getCustomerForVerification, isAccountLoginBlocked, recordAccountLoginFailure, clearAccountLoginFailures, findOrderForLookup, exportGdprCustomerData, deleteGdprCustomerData, listGdprAuditLogs, deleteProductImage } from './db.js';
 import { getRow, getRows, run, isPostgresPreview } from './database.js';
 import { validatePeppolInvoiceForm, peppolPayloadHash, requestRecommand } from './services/peppol-recommand.js';
 import { claimPeppolSubmission, finishPeppolSubmission, listPeppolSubmissions } from './db.js';
@@ -42,7 +42,7 @@ import { selectedAvailableVariantId, parseLegacyVariantRows } from './product-va
 import { parseCartProductId, parseCartVariantId, parseCartQuantity } from './cart-form-inputs.js';
 import { MAX_ADDITIONAL_GALLERY_UPLOADS, normalizeProductGallery } from './product-images.js';
 import { selectNewDiscoveryProducts, selectRelatedDiscoveryProducts } from './product-discovery.js';
-import { SPOTLIGHT_SLOTS, SPOTLIGHT_INTERVALS, DEFAULT_SPOTLIGHT_INTERVAL, spotlightImageKey, spotlightAltKey, isSpotlightUpload, parseSpotlightSlot, normalizeSpotlightInterval, readSpotlightInterval, normalizeSpotlightAlt, makeSpotlightSlides } from './home-spotlight.js';
+import { SPOTLIGHT_SLOTS, SPOTLIGHT_INTERVALS, DEFAULT_SPOTLIGHT_INTERVAL, spotlightImageKey, spotlightAltKey, spotlightProductKey, spotlightSlotKeys, spotlightSlotRevision, readSpotlightProductId, normalizeSpotlightProductId, isSpotlightProductImage, isSpotlightUpload, parseSpotlightSlot, normalizeSpotlightInterval, readSpotlightInterval, normalizeSpotlightAlt, makeSpotlightSlides } from './home-spotlight.js';
 import { readImageDimensions } from './image-dimensions.js';
 import { getLicenseInfo, warnIfLicenseMetadataIncomplete } from './license.js';
 import { evaluateLaunchReadiness, launchGateMessage, minimumCustomerTermsLength, MARKET_SETUP_MODES, normalizeMarketSetupMode, effectiveLaunchMode } from './launch-gate.js';
@@ -351,15 +351,21 @@ const BRANDING_DEFAULTS = Object.freeze({
   })
 });
 
-async function loadSpotlightSettings(){
+async function loadSpotlightSettings(includeChoices=false){
   const [interval,...slots]=await Promise.all([
     getSetting('hero_spotlight_interval',DEFAULT_SPOTLIGHT_INTERVAL),
     ...SPOTLIGHT_SLOTS.map(async slot=>{
-      const [image,alt]=await Promise.all([getSetting(spotlightImageKey(slot),''),getSetting(spotlightAltKey(slot),'')]);
-      return {slot,image:isSpotlightUpload(image)?image:'',alt:typeof alt==='string'?alt.slice(0,180):''};
+      const values=await Promise.all(spotlightSlotKeys(slot).map(key=>getSetting(key,'')));
+      const [image,alt,rawId]=values;
+      return {slot,image:isSpotlightUpload(image)?image:'',alt:typeof alt==='string'?alt.slice(0,180):'',productId:readSpotlightProductId(rawId),revision:spotlightSlotRevision(values)};
     })
   ]);
-  return {interval:readSpotlightInterval(interval),intervals:SPOTLIGHT_INTERVALS,slots};
+  const [linked,choices]=await Promise.all([
+    getSpotlightProducts(slots.map(item=>item.productId).filter(Boolean)),
+    includeChoices?getRows('SELECT id,name,slug,image_url,price_cents,sale_price_cents,sale_start,sale_end,automatic_discount_percent FROM products WHERE active=1 ORDER BY name,id'):Promise.resolve([])
+  ]);
+  const byId=new Map(linked.map(product=>[String(product.id),product]));
+  return {interval:readSpotlightInterval(interval),intervals:SPOTLIGHT_INTERVALS,slots:slots.map(item=>({...item,product:byId.get(item.productId)||null})),choices};
 }
 async function loadBrandingFormData(overrides = null) {
   const storeName = overrides && Object.hasOwn(overrides, 'storeName')
@@ -382,7 +388,7 @@ async function loadBrandingFormData(overrides = null) {
   // Old releases stored a fallback/hero path without recording an explicit choice.
   // Treat those records as catalogue-led until the manager intentionally re-uploads a hero.
   const heroImage = safeCustomHero ? storedHeroImage.trim() : '';
-  return { storeName, locales, heroImage, heroImageMode: safeCustomHero ? 'custom' : 'catalogue', spotlight:await loadSpotlightSettings() };
+  return { storeName, locales, heroImage, heroImageMode: safeCustomHero ? 'custom' : 'catalogue', spotlight:await loadSpotlightSettings(true) };
 }
 
 // Cloudflare serves /public files directly from its global static-assets CDN.
@@ -3619,7 +3625,7 @@ app.post('/admin/appearance',requireManager,upload.single('shopLogo'),verifyCsrf
 app.get('/admin/branding',requireManager,async(req,res)=>render(res,'admin/branding',{branding:await loadBrandingFormData(),saved:req.query.saved==='1',spotlightSaved:req.query.spotlight==='saved'}));
 // Each slot is saved separately so a 2 MiB image remains within serverless request limits.
 app.post('/admin/branding/spotlight',requireManager,upload.single('spotlightImage'),verifyCsrf,async(req,res)=>{
-  let uploaded='',oldImage='',committed=false,slot;
+  let uploaded='',oldImage='',nextImage='',committed=false,slot;
   const fail=async(status,message)=>render(res.status(status),'admin/branding',{branding:await loadBrandingFormData(),saved:false,spotlightSaved:false,error:message});
   try {
     const action=req.body.spotlightAction;
@@ -3627,31 +3633,59 @@ app.post('/admin/branding/spotlight',requireManager,upload.single('spotlightImag
       if(req.file)throw new Error('SPOTLIGHT_INPUT');
       await setSettings([['hero_spotlight_interval',normalizeSpotlightInterval(req.body.interval)]]);
     } else {
-      if(action!=='save'&&action!=='remove')throw new Error('SPOTLIGHT_INPUT');
+      if(!['save','remove','move'].includes(action))throw new Error('SPOTLIGHT_INPUT');
       slot=parseSpotlightSlot(req.body.slot);
-      const key=spotlightImageKey(slot),altKey=spotlightAltKey(slot);
-      const expected=req.body.expectedImage;
-      if(expected!==''&&!isSpotlightUpload(expected))throw new Error('SPOTLIGHT_INPUT');
-      oldImage=expected;
-      let alt='';
-      if(action==='save'){
-        alt=normalizeSpotlightAlt(req.body.alt);
-        if(!req.file&&!oldImage)throw new Error('SPOTLIGHT_INPUT');
-        if(req.file){
-          uploaded=await safeImagePath(req.file.buffer,req.file.mimetype)||'';
-          if(!uploaded)throw new Error('SPOTLIGHT_IMAGE');
-        }
-      } else if(req.file||!oldImage)throw new Error('SPOTLIGHT_INPUT');
-      const nextImage=action==='remove'?'':uploaded||oldImage;
+      const expected=req.body.expectedRevision;
+      if(typeof expected!=='string'||expected.length>2000)throw new Error('SPOTLIGHT_INPUT');
+      const target=action==='move'?parseSpotlightSlot(req.body.targetSlot):null;
+      if(target!==null&&(Math.abs(slot-target)!==1||typeof req.body.expectedTargetRevision!=='string'))throw new Error('SPOTLIGHT_INPUT');
+      const productId=action==='save'?normalizeSpotlightProductId(req.body.productId):'';
+      const alt=action==='save'&&req.body.alt!==''&&req.body.alt!==undefined?normalizeSpotlightAlt(req.body.alt):'';
+      const useProductPhoto=req.body.useProductPhoto==='1';
+      if(req.file&&(action!=='save'||useProductPhoto))throw new Error('SPOTLIGHT_INPUT');
+      if(req.file){
+        uploaded=await safeImagePath(req.file.buffer,req.file.mimetype)||'';
+        if(!uploaded)throw new Error('SPOTLIGHT_IMAGE');
+      }
       await withBusyRetry(async()=>{
         const tx=await db.transaction('write');
         try {
-          const current=(await getRow('SELECT value FROM settings WHERE key=?',[key],tx))?.value||'';
-          if(current!==expected)throw new Error('SPOTLIGHT_CONFLICT');
-          // Conditional upsert also detects concurrent edits after the initial read.
-          const changed=await run('INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value WHERE settings.value=?',[key,nextImage,expected],tx);
-          if(changed.changes!==1)throw new Error('SPOTLIGHT_CONFLICT');
-          await run('INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value',[altKey,alt],tx);
+          // A single locked settings row serializes all slot saves and swaps.
+          await run("INSERT INTO settings(key,value) VALUES('hero_spotlight_write_lock','1') ON CONFLICT(key) DO UPDATE SET value=excluded.value",[],tx);
+          const readSlot=async n=>Promise.all(spotlightSlotKeys(n).map(async key=>(await getRow('SELECT value FROM settings WHERE key=?',[key],tx))?.value||''));
+          const writeSlot=async(n,before,after)=>{
+            const keys=spotlightSlotKeys(n);
+            for(let i=0;i<keys.length;i++){
+              const changed=await run('INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value WHERE settings.value=?',[keys[i],after[i],before[i]],tx);
+              if(changed.changes!==1)throw new Error('SPOTLIGHT_CONFLICT');
+            }
+          };
+          const current=await readSlot(slot);
+          if(spotlightSlotRevision(current)!==expected)throw new Error('SPOTLIGHT_CONFLICT');
+          oldImage=current[0];
+          if(action==='move'){
+            const other=await readSlot(target);
+            if(spotlightSlotRevision(other)!==req.body.expectedTargetRevision||!current.some(Boolean))throw new Error('SPOTLIGHT_CONFLICT');
+            await writeSlot(slot,current,other);
+            await writeSlot(target,other,current);
+            // Both assets remain referenced after a swap.
+            nextImage=oldImage;
+          }else if(action==='remove'){
+            await writeSlot(slot,current,['','','']);
+            nextImage='';
+          }else{
+            const product=await getRow('SELECT id,image_url FROM products WHERE id=? AND active=1',[Number(productId)],tx);
+            if(!product)throw new Error('SPOTLIGHT_PRODUCT');
+            const duplicate=await getRow('SELECT key FROM settings WHERE key IN ('+SPOTLIGHT_SLOTS.map(()=>'?').join(',')+') AND key<>? AND value=? LIMIT 1',[...SPOTLIGHT_SLOTS.map(spotlightProductKey),spotlightProductKey(slot),productId],tx);
+            if(duplicate)throw new Error('SPOTLIGHT_DUPLICATE');
+            // Changing the destination never silently reuses another product's custom photo.
+            // An unlinked legacy upload may be linked to a product explicitly.
+            const keepCustom=!useProductPhoto&&isSpotlightUpload(oldImage)&&(!current[2]||current[2]===productId);
+            nextImage=uploaded||(keepCustom?oldImage:'');
+            if(!nextImage&&!isSpotlightProductImage(product.image_url))throw new Error('SPOTLIGHT_IMAGE');
+            const nextAlt=nextImage?(alt||(keepCustom&&!uploaded?current[1]:'')):'';
+            await writeSlot(slot,current,[nextImage,nextAlt,productId]);
+          }
           await tx.commit();
         }catch(error){try{await tx.rollback();}catch{}throw error;}
       });
@@ -3662,9 +3696,11 @@ app.post('/admin/branding/spotlight',requireManager,upload.single('spotlightImag
     return res.redirect(303,'/admin/branding?spotlight=saved#homepage-spotlight');
   }catch(error){
     if(uploaded&&!committed)await deleteUploadedAsset(uploaded).catch(cleanupError=>logOperationalFailure('Spotlight upload cleanup',cleanupError));
-    if(error?.message==='SPOTLIGHT_CONFLICT')return fail(409,'This photo was changed in another window. Review the current photo and try again.');
+    if(error?.message==='SPOTLIGHT_CONFLICT')return fail(409,'This homepage position changed in another window. Review it and try again.');
+    if(error?.message==='SPOTLIGHT_DUPLICATE')return fail(400,'This product is already in another homepage position. Move that card or choose another product.');
+    if(error?.message==='SPOTLIGHT_PRODUCT')return fail(400,'Choose an existing, published product.');
     if(error?.message==='IMAGE_STORAGE_QUOTA_REACHED')return fail(507,'Image storage is full. No new spotlight photo was published.');
-    if(['SPOTLIGHT_INPUT','SPOTLIGHT_SLOT','SPOTLIGHT_INTERVAL','SPOTLIGHT_ALT','SPOTLIGHT_IMAGE'].includes(error?.message))return fail(400,'Choose a valid photo position, an allowed interval and a JPG, PNG or WebP up to 2 MiB. Enter a photo description of 2–180 characters.');
+    if(['SPOTLIGHT_INPUT','SPOTLIGHT_SLOT','SPOTLIGHT_INTERVAL','SPOTLIGHT_ALT','SPOTLIGHT_IMAGE'].includes(error?.message))return fail(400,'Choose a product with a real cover or upload a valid JPG, PNG or WebP up to 2 MiB. Optional descriptions must be 2–180 characters.');
     logOperationalFailure('Homepage spotlight save',error);
     return fail(503,'The spotlight change could not be verified. Reload the page before trying again.');
   }

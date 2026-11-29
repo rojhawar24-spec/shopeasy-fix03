@@ -64,3 +64,43 @@ for(const [name,mime,bytes] of invalidImages) {
     assert.equal(response.status,400);assert.deepEqual(await state(),previous);
   });
 }
+
+test('Manager can publish linked homepage products, upload custom photos, swap, remove and reject stale/invalid links',async()=>{
+  const {spotlightSlotRevision}=await import('../src/home-spotlight.js');
+  const empty=spotlightSlotRevision(['','','']);
+  const makeProduct=async(name,slug)=>{
+    const image='/uploads/'+'a'.repeat(32)+'.webp';
+    return store.adminCreateOrUpdateProduct({name,slug,shortDescription:'Synthetic item',description:'Synthetic',imageUrl:image,galleryImages:[image],priceCents:2500,costPriceCents:1000,sku:slug.toUpperCase(),stock:3,reorderLevel:0,categoryId:null,tags:'',featured:false,active:true,automaticDiscountPercent:0,variants:[],variantOptionName:'Size',variantOptionName2:''});
+  };
+  const idA=await makeProduct('Spotlight fixture A','spotlight-fixture-a'),idB=await makeProduct('Spotlight fixture B','spotlight-fixture-b');
+  const request=async(fields,image)=>{
+    const body=new FormData();for(const [k,v] of Object.entries({_csrf:manager.csrf,...fields}))body.set(k,String(v));
+    if(image)body.set('spotlightImage',new Blob([image],{type:'image/png'}),'fixture.png');
+    const res=await fetch(base+'/admin/branding/spotlight',{method:'POST',headers:{cookie:`sid=${manager.sid}`},body,redirect:'manual'});
+    return {status:res.status,text:await res.text()};
+  };
+  const managerPage=await fetch(base+'/admin/branding',{headers:{cookie:`sid=${manager.sid}`}});
+  assert.equal(managerPage.status,200);assert.match(await managerPage.text(),/name="productId"/);
+  assert.equal((await request({spotlightAction:'save',slot:1,expectedRevision:empty,productId:idA,alt:''})).status,303);
+  const a=spotlightSlotRevision(['','',String(idA)]);
+  assert.equal((await request({spotlightAction:'save',slot:2,expectedRevision:empty,productId:idA,alt:''})).status,400);
+  assert.equal((await request({spotlightAction:'save',slot:2,expectedRevision:empty,productId:idB,alt:'Custom preview'},fixture('r19-sample.png'))).status,303);
+  const custom=await store.getSetting('hero_spotlight_image_2','');
+  assert.match(custom,/^\/uploads\/[a-f0-9]{32}\.png$/);
+  const b=spotlightSlotRevision([custom,'Custom preview',String(idB)]);
+  let home=await (await fetch(base+'/')).text();
+  assert.match(home,/href="\/product\/spotlight-fixture-a"/);
+  assert.match(home,/href="\/product\/spotlight-fixture-b"/);
+  assert.ok(home.includes(custom));
+  assert.equal((await request({spotlightAction:'move',slot:1,targetSlot:2,expectedRevision:a,expectedTargetRevision:b})).status,303);
+  assert.equal(await store.getSetting('hero_spotlight_product_1',''),String(idB));
+  assert.equal(await store.getSetting('hero_spotlight_product_2',''),String(idA));
+  assert.equal((await request({spotlightAction:'remove',slot:1,expectedRevision:a})).status,409);
+  await store.default.execute({sql:'UPDATE products SET active=0 WHERE id=?',args:[idB]});
+  home=await (await fetch(base+'/')).text();
+  assert.doesNotMatch(home,/href="\/product\/spotlight-fixture-b"/);
+  assert.equal((await request({spotlightAction:'remove',slot:1,expectedRevision:b})).status,303);
+  assert.equal(await store.getSetting('hero_spotlight_product_1',''),'');
+  assert.equal((await store.default.execute({sql:'SELECT path FROM uploaded_assets WHERE path=?',args:[custom]})).rows.length,0);
+  assert.equal((await request({spotlightAction:'remove',slot:2,expectedRevision:a})).status,303);
+});

@@ -4,6 +4,19 @@ export const SPOTLIGHT_INTERVALS=Object.freeze(['0','5','7','8','10','15','20'])
 export const DEFAULT_SPOTLIGHT_INTERVAL='7';
 export const spotlightImageKey=slot=>'hero_spotlight_image_'+slot;
 export const spotlightAltKey=slot=>'hero_spotlight_alt_'+slot;
+export const spotlightProductKey=slot=>'hero_spotlight_product_'+slot;
+export const spotlightSlotKeys=slot=>[spotlightImageKey(slot),spotlightAltKey(slot),spotlightProductKey(slot)];
+export function readSpotlightProductId(value){
+  if(typeof value!=='string'||! /^[1-9][0-9]{0,15}$/.test(value)||!Number.isSafeInteger(Number(value)))return '';
+  return value;
+}
+export function normalizeSpotlightProductId(value){
+  const id=readSpotlightProductId(value);
+  if(!id)throw new Error('SPOTLIGHT_PRODUCT');
+  return id;
+}
+export function spotlightSlotRevision(values){return JSON.stringify(values.map(value=>String(value??'')));}
+export function isSpotlightProductImage(value){return isSpotlightUpload(value)||(typeof value==='string'&&/^https:\/\//i.test(value));}
 export const isSpotlightUpload=value=>typeof value==='string'&&/^\/uploads\/[a-f0-9]{32}\.(?:png|jpg|webp)$/i.test(value);
 export function parseSpotlightSlot(value){
   if(typeof value!=='string'||!/^([1-8])$/.test(value))throw new Error('SPOTLIGHT_SLOT');
@@ -21,10 +34,20 @@ export function normalizeSpotlightAlt(value){
   return value.trim();
 }
 export function makeSpotlightSlides(slots,legacyImage,products){
-  const uploads=slots.filter(item=>isSpotlightUpload(item.image)).map(item=>({image:item.image,alt:item.alt||'',product:null}));
-  if(uploads.length)return uploads;
+  // Never guess a destination for an old custom upload or an unpublished product.
+  // Existing custom uploads are retained in Manager so they can be linked later.
+  const seen=new Set(),linked=[];
+  for(const item of slots){
+    const id=readSpotlightProductId(item.productId),product=item.product;
+    if(!id||!product||String(product.id)!==id||Number(product.active)!==1||!product.slug||seen.has(id))continue;
+    const image=isSpotlightUpload(item.image)?item.image:product.image_url;
+    if(!isSpotlightProductImage(image))continue;
+    seen.add(id);
+    linked.push({image,alt:(isSpotlightUpload(item.image)&&item.alt)||product.name,product});
+  }
+  if(linked.length)return linked.slice(0,8);
+  // The explicitly configured older general shop banner remains a separate fallback.
   if(legacyImage)return [{image:legacyImage,alt:'',product:null}];
-  const seen=new Set();
   return products.filter(p=>{
     if(!p||!p.image_url||seen.has(String(p.id)))return false;
     seen.add(String(p.id));return true;

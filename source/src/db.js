@@ -1722,6 +1722,17 @@ export async function countSellableProducts({exact=true}={}) {
   const result=await getRow(exact?`SELECT COUNT(*) AS c ${predicate}`:`SELECT 1 AS c ${predicate} LIMIT 1`);
   return Number(result?.c||0);
 }
+// Resolve up to eight pinned product IDs in one bounded query, regardless of catalogue sort.
+export async function getSpotlightProducts(ids,now=new Date()) {
+  const unique=[...new Set(ids.map(Number))].filter(id=>Number.isSafeInteger(id)&&id>0).slice(0,8);
+  if(!unique.length)return [];
+  const params={catalogNow:now.toISOString(),arrivalStart:defaultArrivalStart(now)};
+  const marks=unique.map((id,index)=>{const key='spotlightId'+index;params[key]=id;return '@'+key;});
+  return getRows(`SELECT p.*,c.name AS category_name,c.slug AS category_slug,
+    ${productArrivalStatusSql} AS is_new_arrival
+    FROM products p LEFT JOIN categories c ON c.id=p.category_id ${productArrivalJoin}
+    WHERE p.active=1 AND p.id IN (${marks.join(',')})`,params);
+}
 export async function getProductBySlug(slug) {
   const now=new Date();
   return getRow(`SELECT p.*, c.name AS category_name, c.slug AS category_slug, ${productAvailabilitySql} AS available_stock,

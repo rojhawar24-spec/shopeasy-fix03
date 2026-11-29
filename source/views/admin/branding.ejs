@@ -17,11 +17,11 @@
       <label for="store-name">Store name <span class="field-note">Shown in the header, page titles and footer.</span></label>
       <input id="store-name" name="storeName" maxlength="100" minlength="2" required value="<%= branding.storeName %>">
     </div>
-    <div class="form-section">
-      <span class="eyebrow">02 · HOMEPAGE VISUAL</span><h2>Hero image</h2>
-      <p class="field-note">Legacy single-image fallback. If any slideshow photos above are saved, they take priority. With no slideshow photos, this custom image is used; otherwise the homepage rotates real catalogue products.</p>
+    <details class="form-section form-options">
+      <summary><strong>General shop banner (optional, advanced)</strong></summary>
+      <p class="field-note">The linked products above always take priority. This older general shop banner opens the shop, not a particular product. Leave it empty if every homepage image should link to a product.</p>
       <div class="branding-hero-preview"><img src="<%= safeImageUrl(currentHero) %>" data-fallback-src="/assets/product-placeholder.svg" alt="Current custom homepage hero preview" width="180" height="220" loading="lazy" decoding="async"><div><strong><%= hasCustomHero ? 'Custom hero image selected' : 'Catalogue-led homepage in use' %></strong><span class="field-note"><%= hasCustomHero ? 'This image is shown only in the homepage hero. Product photos remain separate.' : 'Without a custom hero, the homepage uses a real uploaded product photo. It never substitutes generic editorial artwork.' %></span><label for="hero-image-upload">Upload a custom homepage image (optional)</label><input id="hero-image-upload" name="heroImage" type="file" accept="image/jpeg,image/png,image/webp"><label class="branding-remove-image"><input type="checkbox" name="removeHeroImage" value="1"> Remove custom image and show a catalogue product instead</label></div></div>
-    </div>
+    </details>
     <% branding.locales.forEach(language => { %>
       <div class="form-section" lang="<%= language.code==='kmr'?'kmr-Arab':language.code==='ckb'?'ckb':language.code==='ar'?'ar':language.code==='nl'?'nl-BE':language.code==='fr'?'fr-BE':'en' %>" dir="<%= language.dir %>">
         <span class="eyebrow">03 · LANGUAGE SETTINGS</span><h2><span data-no-translate><%= language.label %></span> homepage text</h2>

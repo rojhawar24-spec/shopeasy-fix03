@@ -34,6 +34,7 @@ const checks=[
   ['--check','src/server.js'],
   ['--check','src/shared-rate-limiter.js'],
   ['--check','public/js/home-spotlight.js'],
+  ['--check','public/js/spotlight-manager.js'],
   ['--check','public/js/product-news.js'],
   ['--check','public/js/category-scroll.js'],
   ['--check','public/js/shop-category-nav.js'],

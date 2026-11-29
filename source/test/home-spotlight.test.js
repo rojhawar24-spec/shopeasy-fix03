@@ -21,7 +21,13 @@ test('custom photos take precedence, catalogue is deduplicated and bounded, empt
   const items=Array.from({length:12},(_,i)=>({id:i+1,image_url:image,name:'Product '+i}));
   assert.equal(makeSpotlightSlides([],null,[]).length,0);
   assert.equal(makeSpotlightSlides([],null,[items[0],items[0],...items]).length,8);
-  assert.deepEqual(makeSpotlightSlides([{image,alt:'A photo'}],null,items),[{image,alt:'A photo',product:null}]);
+  assert.deepEqual(makeSpotlightSlides([{image,alt:'A photo'}],null,[]),[],'unlinked legacy images stay private until linked');
+  const product={...items[0],active:1,slug:'real-product'};
+  assert.deepEqual(makeSpotlightSlides([{image,alt:'A photo',productId:'1',product}],null,items),[{image,alt:'A photo',product}]);
+  assert.equal(makeSpotlightSlides([{image:'',productId:'1',product}],null,items)[0].image,product.image_url);
+  assert.deepEqual(makeSpotlightSlides([{image,productId:'1',product:{...product,active:0}}],null,[]),[]);
+  assert.deepEqual(makeSpotlightSlides([{image,productId:'2',product}],null,[]),[]);
+  assert.equal(makeSpotlightSlides([{image,productId:'1',product},{image,productId:'1',product}],null,[]).length,1);
   assert.equal(makeSpotlightSlides([],image,items)[0].product,null);
 });
 test('manager upload is role-gated and protected after multipart parsing; previous images retained until commit',()=>{
