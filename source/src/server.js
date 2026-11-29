@@ -41,6 +41,7 @@ import { resolveCatalogueSeoPagination, buildIndexableSeoLinks, indexedLocaleFro
 import { selectedAvailableVariantId, parseLegacyVariantRows } from './product-variants.js';
 import { parseCartProductId, parseCartVariantId, parseCartQuantity } from './cart-form-inputs.js';
 import { MAX_ADDITIONAL_GALLERY_UPLOADS, normalizeProductGallery } from './product-images.js';
+import { SPOTLIGHT_SLOTS, SPOTLIGHT_INTERVALS, DEFAULT_SPOTLIGHT_INTERVAL, spotlightImageKey, spotlightAltKey, isSpotlightUpload, parseSpotlightSlot, normalizeSpotlightInterval, readSpotlightInterval, normalizeSpotlightAlt, makeSpotlightSlides } from './home-spotlight.js';
 import { readImageDimensions } from './image-dimensions.js';
 import { getLicenseInfo, warnIfLicenseMetadataIncomplete } from './license.js';
 import { evaluateLaunchReadiness, launchGateMessage, minimumCustomerTermsLength, MARKET_SETUP_MODES, normalizeMarketSetupMode, effectiveLaunchMode } from './launch-gate.js';
@@ -362,6 +363,16 @@ const BRANDING_DEFAULTS = Object.freeze({
   })
 });
 
+async function loadSpotlightSettings(){
+  const [interval,...slots]=await Promise.all([
+    getSetting('hero_spotlight_interval',DEFAULT_SPOTLIGHT_INTERVAL),
+    ...SPOTLIGHT_SLOTS.map(async slot=>{
+      const [image,alt]=await Promise.all([getSetting(spotlightImageKey(slot),''),getSetting(spotlightAltKey(slot),'')]);
+      return {slot,image:isSpotlightUpload(image)?image:'',alt:typeof alt==='string'?alt.slice(0,180):''};
+    })
+  ]);
+  return {interval:readSpotlightInterval(interval),intervals:SPOTLIGHT_INTERVALS,slots};
+}
 async function loadBrandingFormData(overrides = null) {
   const storeName = overrides && Object.hasOwn(overrides, 'storeName')
     ? overrides.storeName
@@ -383,7 +394,7 @@ async function loadBrandingFormData(overrides = null) {
   // Old releases stored a fallback/hero path without recording an explicit choice.
   // Treat those records as catalogue-led until the manager intentionally re-uploads a hero.
   const heroImage = safeCustomHero ? storedHeroImage.trim() : '';
-  return { storeName, locales, heroImage, heroImageMode: safeCustomHero ? 'custom' : 'catalogue' };
+  return { storeName, locales, heroImage, heroImageMode: safeCustomHero ? 'custom' : 'catalogue', spotlight:await loadSpotlightSettings() };
 }
 
 // Cloudflare serves /public files directly from its global static-assets CDN.
@@ -606,7 +617,7 @@ app.use(csrfToken);
 app.use(checkoutDiagnosticStage('csrf-validation'));
 app.use(async(req,res,next)=>{
   const multipartTokenParsedAtRoute = req.method==='POST' && req.is('multipart/form-data') &&
-    ['/admin/categories/save','/admin/products/save','/admin/stories/save','/admin/branding','/admin/appearance'].includes(req.path);
+    (['/admin/categories/save','/admin/products/save','/admin/stories/save','/admin/branding','/admin/appearance'].includes(req.path)||req.path==='/admin/branding/spotlight');
   if (multipartTokenParsedAtRoute) return next();
   // Mollie server-to-server webhooks do not have a browser CSRF token. The route
   // independently authenticates every event by fetching the payment from Mollie
@@ -1130,7 +1141,7 @@ async function uploadedAssetIsReferenced(value, tx = null) {
     UNION ALL SELECT 1 AS used FROM product_variants WHERE image_url=?
     UNION ALL SELECT 1 AS used FROM stories WHERE image_url=?
     UNION ALL SELECT 1 AS used FROM categories WHERE image_url=?
-    UNION ALL SELECT 1 AS used FROM settings WHERE key IN ('hero_image','appearance_logo') AND value=?
+    UNION ALL SELECT 1 AS used FROM settings WHERE (key IN ('hero_image','appearance_logo') OR key IN ('hero_spotlight_image_1','hero_spotlight_image_2','hero_spotlight_image_3','hero_spotlight_image_4','hero_spotlight_image_5','hero_spotlight_image_6','hero_spotlight_image_7','hero_spotlight_image_8')) AND value=?
     LIMIT 1`, [value, value, value, value, value, value], tx);
   return Boolean(reference);
 }
@@ -1333,7 +1344,7 @@ function boundedPage(value,total,pageSize) {
 // Arrival eligibility is applied inside the database query before the display limit.
 
 app.get('/',async(req,res)=>{
-  const [featuredProducts,latestProducts,newProducts,categories,heroSettings]=await Promise.all([
+  const [featuredProducts,latestProducts,newProducts,categories,heroSettings,spotlight]=await Promise.all([
     listProducts({onlyActive:true,sort:'featured',limit:48,offset:0}),
     listProducts({onlyActive:true,sort:'newest',limit:32,offset:0}),
     listProducts({onlyActive:true,newOnly:true,sort:'newest',limit:5,offset:0}),
@@ -1341,7 +1352,7 @@ app.get('/',async(req,res)=>{
     Promise.all([
       ...BRANDING_FIELDS.map(field=>getSetting(`hero_${field}_${BRANDING_LOCALES.includes(res.locals.locale)?res.locals.locale:'en'}`,BRANDING_DEFAULTS[BRANDING_LOCALES.includes(res.locals.locale)?res.locals.locale:'en'][field])),
       getSetting('hero_image',''),getSetting('hero_image_mode','catalogue')
-    ])
+    ]),loadSpotlightSettings()
   ]);
   const newIds=new Set(newProducts.map(p=>Number(p.id)));
   // The collection is a catalogue preview, not a mutually exclusive status.
@@ -1365,8 +1376,9 @@ app.get('/',async(req,res)=>{
     return /^\/uploads\/[a-f0-9]{32}\.(?:png|jpg|webp)$/i.test(image)||/^https:\/\//i.test(image);
   };
   const heroProduct=latestProducts.find(hasRealProductImage)||null;
+  const spotlightSlides=makeSpotlightSlides(spotlight.slots,heroImage,latestProducts.filter(hasRealProductImage));
   const locale=BRANDING_LOCALES.includes(res.locals.locale)?res.locals.locale:'en';
-  render(res,'home',{products,newProducts,hasFeaturedProducts:false,heroProduct,categories,heroEyebrow,heroTitle,heroAccent,heroDescription,heroImage,added:req.query.added==='1'});
+  render(res,'home',{products,newProducts,hasFeaturedProducts:false,heroProduct,categories,heroEyebrow,heroTitle,heroAccent,heroDescription,heroImage,spotlightSlides,spotlightInterval:spotlight.interval,added:req.query.added==='1'});
 });
 app.get('/category/:slug',async(req,res)=>{
   const categorySlug=cleanText(req.params.slug,80);
@@ -3667,7 +3679,59 @@ app.post('/admin/appearance',requireManager,upload.single('shopLogo'),verifyCsrf
   await safeAudit(req.user.id,'appearance_updated','store',null,{font,primary,featureNames:Object.keys(APPEARANCE_SWITCHES)});
   return res.redirect(303,'/admin/appearance?saved=1');
 });
-app.get('/admin/branding',requireManager,async(req,res)=>render(res,'admin/branding',{branding:await loadBrandingFormData(),saved:req.query.saved==='1'}));
+app.get('/admin/branding',requireManager,async(req,res)=>render(res,'admin/branding',{branding:await loadBrandingFormData(),saved:req.query.saved==='1',spotlightSaved:req.query.spotlight==='saved'}));
+// Each slot is saved separately so a 2 MiB image remains within serverless request limits.
+app.post('/admin/branding/spotlight',requireManager,upload.single('spotlightImage'),verifyCsrf,async(req,res)=>{
+  let uploaded='',oldImage='',committed=false,slot;
+  const fail=async(status,message)=>render(res.status(status),'admin/branding',{branding:await loadBrandingFormData(),saved:false,spotlightSaved:false,error:message});
+  try {
+    const action=req.body.spotlightAction;
+    if(action==='timing'){
+      if(req.file)throw new Error('SPOTLIGHT_INPUT');
+      await setSettings([['hero_spotlight_interval',normalizeSpotlightInterval(req.body.interval)]]);
+    } else {
+      if(action!=='save'&&action!=='remove')throw new Error('SPOTLIGHT_INPUT');
+      slot=parseSpotlightSlot(req.body.slot);
+      const key=spotlightImageKey(slot),altKey=spotlightAltKey(slot);
+      const expected=req.body.expectedImage;
+      if(expected!==''&&!isSpotlightUpload(expected))throw new Error('SPOTLIGHT_INPUT');
+      oldImage=expected;
+      let alt='';
+      if(action==='save'){
+        alt=normalizeSpotlightAlt(req.body.alt);
+        if(!req.file&&!oldImage)throw new Error('SPOTLIGHT_INPUT');
+        if(req.file){
+          uploaded=await safeImagePath(req.file.buffer,req.file.mimetype)||'';
+          if(!uploaded)throw new Error('SPOTLIGHT_IMAGE');
+        }
+      } else if(req.file||!oldImage)throw new Error('SPOTLIGHT_INPUT');
+      const nextImage=action==='remove'?'':uploaded||oldImage;
+      await withBusyRetry(async()=>{
+        const tx=await db.transaction('write');
+        try {
+          const current=(await getRow('SELECT value FROM settings WHERE key=?',[key],tx))?.value||'';
+          if(current!==expected)throw new Error('SPOTLIGHT_CONFLICT');
+          // Conditional upsert also detects concurrent edits after the initial read.
+          const changed=await run('INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value WHERE settings.value=?',[key,nextImage,expected],tx);
+          if(changed.changes!==1)throw new Error('SPOTLIGHT_CONFLICT');
+          await run('INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value',[altKey,alt],tx);
+          await tx.commit();
+        }catch(error){try{await tx.rollback();}catch{}throw error;}
+      });
+      committed=true;
+      if(oldImage&&oldImage!==nextImage)await deleteUploadedAsset(oldImage).catch(error=>logOperationalFailure('Spotlight old image cleanup',error));
+    }
+    await safeAudit(req.user.id,'homepage_spotlight_updated','store',null,{action,slot});
+    return res.redirect(303,'/admin/branding?spotlight=saved#homepage-spotlight');
+  }catch(error){
+    if(uploaded&&!committed)await deleteUploadedAsset(uploaded).catch(cleanupError=>logOperationalFailure('Spotlight upload cleanup',cleanupError));
+    if(error?.message==='SPOTLIGHT_CONFLICT')return fail(409,'This photo was changed in another window. Review the current photo and try again.');
+    if(error?.message==='IMAGE_STORAGE_QUOTA_REACHED')return fail(507,'Image storage is full. No new spotlight photo was published.');
+    if(['SPOTLIGHT_INPUT','SPOTLIGHT_SLOT','SPOTLIGHT_INTERVAL','SPOTLIGHT_ALT','SPOTLIGHT_IMAGE'].includes(error?.message))return fail(400,'Choose a valid photo position, an allowed interval and a JPG, PNG or WebP up to 2 MiB. Enter a photo description of 2–180 characters.');
+    logOperationalFailure('Homepage spotlight save',error);
+    return fail(503,'The spotlight change could not be verified. Reload the page before trying again.');
+  }
+});
 app.post('/admin/branding',requireManager,upload.single('heroImage'),verifyCsrf,async(req,res)=>{
   const rawStoreName=String(req.body.storeName??'').trim();
   const storeName=cleanText(rawStoreName,100);

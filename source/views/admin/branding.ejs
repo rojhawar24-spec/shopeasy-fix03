@@ -9,6 +9,7 @@
 <section class="container form-page">
   <% if(error){ %><div class="alert" role="alert"><%= error %></div><% } %>
   <% if(saved){ %><div class="alert success-alert" role="status">Storefront branding saved. Open the preview to check every available language.</div><% } %>
+  <%- include('homepage-spotlight-settings',{spotlight:branding.spotlight,spotlightSaved:typeof spotlightSaved!=='undefined'&&spotlightSaved}) %>
   <form class="panel form-stack" method="post" action="/admin/branding" enctype="multipart/form-data">
     <input type="hidden" name="_csrf" value="<%= csrf %>">
     <div class="form-section">
@@ -18,7 +19,7 @@
     </div>
     <div class="form-section">
       <span class="eyebrow">02 · HOMEPAGE VISUAL</span><h2>Hero image</h2>
-      <p class="field-note">Optional: upload a store-owned JPG, PNG or WebP image up to 2 MiB. By default, ShopEasy features a real product photo from the catalogue. A custom hero replaces that product spotlight only after you upload it here. Older saved hero defaults will not mask product photos.</p>
+      <p class="field-note">Legacy single-image fallback. If any slideshow photos above are saved, they take priority. With no slideshow photos, this custom image is used; otherwise the homepage rotates real catalogue products.</p>
       <div class="branding-hero-preview"><img src="<%= safeImageUrl(currentHero) %>" data-fallback-src="/assets/product-placeholder.svg" alt="Current custom homepage hero preview" width="180" height="220" loading="lazy" decoding="async"><div><strong><%= hasCustomHero ? 'Custom hero image selected' : 'Catalogue-led homepage in use' %></strong><span class="field-note"><%= hasCustomHero ? 'This image is shown only in the homepage hero. Product photos remain separate.' : 'Without a custom hero, the homepage uses a real uploaded product photo. It never substitutes generic editorial artwork.' %></span><label for="hero-image-upload">Upload a custom homepage image (optional)</label><input id="hero-image-upload" name="heroImage" type="file" accept="image/jpeg,image/png,image/webp"><label class="branding-remove-image"><input type="checkbox" name="removeHeroImage" value="1"> Remove custom image and show a catalogue product instead</label></div></div>
     </div>
     <% branding.locales.forEach(language => { %>

@@ -70,6 +70,7 @@
   <link rel="stylesheet" href="/css/design-foundation.min.css?v=2027-r28<%= typeof assetRevision === 'string' ? assetRevision : '' %>">
   <link rel="stylesheet" href="/theme/shop.css?v=2027-p1<%= typeof themeRevision === 'function' && themeRevision(appearance) ? '&appearance='+themeRevision(appearance) : '' %>">
   <link rel="stylesheet" href="/css/design-polish.min.css?v=2027-r28.fix03<%= typeof assetRevision === 'string' ? assetRevision : '' %>">
+  <% if(path==='/'||path==='/admin/branding'||path==='/admin/branding/spotlight'){ %><link rel="stylesheet" href="/css/home-spotlight.css?v=1<%= typeof assetRevision === 'string' ? assetRevision : '' %>"><% } %>
 </head>
 <body data-design-version="research-2027" data-page-kind="<%= isAdminRoute ? 'manager' : isCheckoutRoute ? 'checkout' : 'storefront' %>" data-motion="<%= appearance.motion?'on':'off' %>" class="<%= isAdminRoute ? 'is-admin-app' : 'is-storefront-app' %>">
 <a class="skip-link" href="#main-content"><%= customerText('Skip to content') %></a>

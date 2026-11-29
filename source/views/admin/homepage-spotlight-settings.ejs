@@ -1,0 +1,20 @@
+<section id="homepage-spotlight" class="panel form-stack spotlight-manager" aria-labelledby="spotlight-manager-title">
+  <div><span class="eyebrow">HOMEPAGE · PHOTO SHOWCASE</span><h2 id="spotlight-manager-title">Homepage spotlight</h2><p>Choose up to eight store-owned photos. Photos are displayed in position order. If no photos are saved, your existing custom hero or the real catalogue photos are used. You can update or remove each photo without changing your catalogue, prices or stock.</p></div>
+  <% if(spotlightSaved){ %><div class="alert success-alert" role="status">Spotlight settings saved.</div><% } %>
+  <form class="spotlight-timing" action="/admin/branding/spotlight" method="post" enctype="multipart/form-data"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="spotlightAction" value="timing"><label for="spotlight-interval">Photo rotation</label><select id="spotlight-interval" name="interval"><% spotlight.intervals.forEach(value=>{ %><option value="<%= value %>" <%= value===spotlight.interval?'selected':'' %>><%= value==='0'?'Manual only':value+' seconds' %></option><% }) %></select><button class="btn btn-dark" type="submit">Save timing</button></form>
+  <p class="field-note">Upload JPG, PNG or WebP (maximum 2 MiB each). Each position is saved separately to keep uploads reliable on the hosted shop. Use a short description of the image for accessibility. Remove a photo to skip its position.</p>
+  <div class="spotlight-manager-grid">
+    <% spotlight.slots.forEach(item=>{ %>
+    <article class="spotlight-manager-slot">
+      <div class="spotlight-manager-photo"><% if(item.image){ %><img src="<%= safeImageUrl(item.image) %>" alt="<%= item.alt %>" width="320" height="210" loading="lazy" decoding="async"><% } else { %><span aria-hidden="true">+</span><span>No photo yet</span><% } %></div>
+      <div class="spotlight-manager-slot-head"><strong>Photo <%= item.slot %></strong><span><%= item.image?'Published':'Empty' %></span></div>
+      <form class="spotlight-manager-form" action="/admin/branding/spotlight" method="post" enctype="multipart/form-data"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="slot" value="<%= item.slot %>"><input type="hidden" name="expectedImage" value="<%= item.image %>"><input type="hidden" name="spotlightAction" value="save">
+        <label for="spotlight-file-<%= item.slot %>"><%= item.image?'Replace photo':'Select photo' %></label><input id="spotlight-file-<%= item.slot %>" name="spotlightImage" type="file" accept="image/jpeg,image/png,image/webp" <% if(!item.image){ %>required<% } %>>
+        <label for="spotlight-alt-<%= item.slot %>">Photo description</label><input id="spotlight-alt-<%= item.slot %>" name="alt" value="<%= item.alt %>" minlength="2" maxlength="180" required>
+        <button class="btn btn-dark" type="submit"><%= item.image?'Save changes':'Publish photo' %></button>
+      </form>
+      <% if(item.image){ %><form action="/admin/branding/spotlight" method="post" enctype="multipart/form-data"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="slot" value="<%= item.slot %>"><input type="hidden" name="expectedImage" value="<%= item.image %>"><input type="hidden" name="spotlightAction" value="remove"><button class="btn btn-light" type="submit">Remove photo <%= item.slot %></button></form><% } %>
+    </article>
+    <% }) %>
+  </div>
+</section>

@@ -15,8 +15,10 @@
       <span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 10a7 7 0 1 0 2-5M3 3v4h4M10 6v4l3 2"/></svg><%= pageText(locale==='ar'?'طلب سهل':locale==='ckb'?'داواکاریی ئاسان':'An easy order') %></span>
     </div>
   </div>
-  <div class="v17-home-visual" role="group" aria-label="<%= pageText('Store catalogue spotlight') %>">
-    <% if(heroImage){ %>
+  <div class="v17-home-visual spotlight-stage" role="group" aria-label="<%= pageText('Store catalogue spotlight') %>">
+    <% if(typeof spotlightSlides!=='undefined' && spotlightSlides.length){ %>
+      <%- include('partials/home-spotlight',{slides:spotlightSlides,interval:spotlightInterval}) %>
+    <% } else if(heroImage){ %>
       <div class="v17-custom-hero-image">
         <img src="<%= safeImageUrl(heroImage) %>" data-fallback-src="/assets/product-placeholder.svg" alt="<%= pageText(locale==='ckb'?'وێنەی تایبەتی فرۆشگا':locale==='ar'?'الصورة الرئيسية للمتجر':locale==='nl'?'Afbeelding van de winkel':'Storefront image') %>" width="1200" height="1200" fetchpriority="high" decoding="async">
         <span class="v17-image-caption"><span class="v17-image-caption-dot"></span><%= pageText(locale==='ar'?'اختيار من المتجر':locale==='ckb'?'هەڵبژاردەی فرۆشگا':'A selection from the store') %></span>

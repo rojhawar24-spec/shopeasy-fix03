@@ -1,0 +1,33 @@
+<%
+const copy={
+ en:{title:'Store spotlight',previous:'Previous photo',next:'Next photo',pause:'Pause slideshow',play:'Play slideshow',browse:'Explore the collection',selected:'Photo',of:'of',store:'From our store',show:'View photo'},
+ nl:{title:'In de spotlight',previous:'Vorige foto',next:'Volgende foto',pause:'Diavoorstelling pauzeren',play:'Diavoorstelling afspelen',browse:'Ontdek de collectie',selected:'Foto',of:'van',store:'Uit onze winkel',show:'Bekijk foto'},
+ fr:{title:'À la une',previous:'Photo précédente',next:'Photo suivante',pause:'Mettre en pause',play:'Lancer le diaporama',browse:'Découvrir la collection',selected:'Photo',of:'sur',store:'Notre boutique',show:'Voir la photo'},
+ ckb:{title:'هەڵبژاردەی فرۆشگا',previous:'وێنەی پێشوو',next:'وێنەی دواتر',pause:'وەستاندنی پیشاندانی وێنەکان',play:'دەستپێکردنی پیشاندان',browse:'کۆمەڵەکە ببینە',selected:'وێنە',of:'لە',store:'لە فرۆشگاکەمان',show:'بینینی وێنە'},
+ kmr:{title:'هەلبژارتنا فرۆشگەهێ',previous:'وێنەیا بەرێ',next:'وێنەیا پاشتر',pause:'پیشاندانا وێنەیان راوەستینە',play:'پیشاندانا وێنەیان دەستپێبکە',browse:'کۆمەلا بەرهەمان ببینە',selected:'وێنە',of:'ژ',store:'ژ فرۆشگەها مە',show:'وێنەیێ ببینە'},
+ ar:{title:'اختيارات المتجر',previous:'الصورة السابقة',next:'الصورة التالية',pause:'إيقاف العرض مؤقتًا',play:'تشغيل عرض الصور',browse:'اكتشف المجموعة',selected:'الصورة',of:'من',store:'من متجرنا',show:'عرض الصورة'}
+}[locale]||{title:'Store spotlight',previous:'Previous photo',next:'Next photo',pause:'Pause slideshow',play:'Play slideshow',browse:'Explore the collection',selected:'Photo',of:'of',store:'From our store',show:'View photo'};
+const autoplay=appearance.motion && interval!=='0';
+%>
+<section class="home-spotlight" data-spotlight data-interval="<%= autoplay?Number(interval)*1000:0 %>" data-pause-label="<%= copy.pause %>" data-play-label="<%= copy.play %>" data-count-label="<%= copy.selected %>" data-of-label="<%= copy.of %>" aria-label="<%= copy.title %>" aria-roledescription="carousel">
+  <div class="spotlight-top"><span class="spotlight-kicker"><span aria-hidden="true"></span><%= copy.title %></span><% if(slides.length>1){ %><span class="spotlight-count" data-spotlight-count aria-hidden="true">01 / <%= String(slides.length).padStart(2,'0') %></span><% } %></div>
+  <div class="spotlight-window" data-spotlight-window>
+  <% slides.forEach((slide,index)=>{ const p=slide.product; %>
+    <a class="spotlight-slide" data-spotlight-slide data-spotlight-title="<%= p?p.name:(slide.alt||copy.store) %>" href="<%= p?'/product/'+encodeURIComponent(p.slug):'/shop' %>" aria-label="<%= p?p.name:copy.browse %>" <% if(index){ %>hidden<% } %>>
+      <div class="spotlight-photo"><img src="<%= safeImageUrl(slide.image) %>" data-fallback-src="/assets/product-placeholder.svg" alt="<%= slide.alt||copy.store %>" width="1000" height="800" loading="<%= index?'lazy':'eager' %>" <% if(!index){ %>fetchpriority="high"<% } %> decoding="async"></div>
+      <div class="spotlight-caption">
+        <div class="spotlight-caption-copy"><span class="spotlight-category" data-no-translate><%= p?(p.category_name||copy.store):copy.store %></span><h2 <% if(p){ %>data-no-translate<% } %>><%= p?p.name:copy.browse %></h2><% if(p&&p.short_description){ %><p data-no-translate><%= p.short_description %></p><% } %></div>
+        <div class="spotlight-caption-action"><% if(p){ %><strong><%= formatPrice(effectivePrice(p),currency) %></strong><% } %><span class="spotlight-arrow" aria-hidden="true">↗</span></div>
+      </div>
+    </a>
+  <% }) %>
+  </div>
+  <% if(slides.length>1){ %>
+    <div class="spotlight-controls" data-spotlight-controls hidden>
+      <button class="spotlight-control" type="button" data-spotlight-prev aria-label="<%= copy.previous %>"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></button>
+      <div class="spotlight-dots" role="group" aria-label="<%= copy.title %>"><% slides.forEach((_,index)=>{ %><button type="button" class="spotlight-dot" data-spotlight-go="<%= index %>" aria-label="<%= copy.show %> <%= index+1 %> <%= copy.of %> <%= slides.length %>" <% if(index===0){ %>aria-current="true"<% } %>><span aria-hidden="true"></span></button><% }) %></div>
+      <% if(autoplay){ %><button class="spotlight-control spotlight-play" type="button" data-spotlight-toggle aria-label="<%= copy.pause %>"><svg data-spotlight-pause-icon viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="7" y="5" width="3" height="14" rx="1"/><rect x="14" y="5" width="3" height="14" rx="1"/></svg><svg data-spotlight-play-icon viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" hidden><path d="m8 5 12 7-12 7z"/></svg></button><% } %>
+      <button class="spotlight-control" type="button" data-spotlight-next aria-label="<%= copy.next %>"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
+    </div><span class="sr-only" data-spotlight-live aria-live="polite" aria-atomic="true"></span>
+  <% } %>
+</section>
