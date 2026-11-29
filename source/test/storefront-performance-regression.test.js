@@ -16,7 +16,14 @@ test('catalogue pagination reads one extra row in the same query',()=>{
 });
 test('homepage and product data fetches overlap without caching private data',()=>{
  const s=read('src/server.js');
- assert.match(s,/featuredProducts,latestProducts,newProducts,categories,heroSettings\]=await Promise\.all/);
+ const home=s.slice(s.indexOf("app.get('/',"),s.indexOf("app.get('/category/:slug'"));
+ const parallel=home.slice(home.indexOf('await Promise.all(['),home.indexOf('const newIds='));
+ assert.match(home,/featuredProducts,latestProducts,newProducts,categories,heroSettings,spotlight\]=await Promise\.all/);
+ assert.match(parallel,/loadSpotlightSettings\(\)/);
+ assert.match(parallel,/sort:'featured'/);
+ assert.match(parallel,/sort:'newest'/);
+ assert.match(parallel,/listCategories\(\{activeOnly:true\}\)/);
+ assert.match(home,/spotlightSlides=makeSpotlightSlides\(spotlight\.slots,heroImage,latestProducts\.filter\(hasRealProductImage\)\)/);
  assert.match(s,/listProducts\(\{onlyActive:true,newOnly:true,sort:'newest',limit:5,offset:0\}\)/);
  assert.match(s,/managerProduct,reviewData,arrivalCandidates\]=await Promise\.all/);
  const productRoute=s.slice(s.indexOf("app.get('/product/:slug'"),s.indexOf("app.get('/wishlist'"));
