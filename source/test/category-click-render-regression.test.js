@@ -44,7 +44,7 @@ const common = {
 };
 
 test('category and shop routes render the shared view without retired AI locals',()=>{
-  const block=server.slice(server.indexOf("app.get('/category/:slug'"),server.indexOf("app.get('/api/search'"));
+  const block=server.slice(server.indexOf("app.get('/category/:slug'"),server.indexOf("app.get('/api/search'",server.indexOf("app.get('/shop'")));
   assert.ok(block.includes("render(res,'shop'"));
   assert.doesNotMatch(block,/\b(?:aiSearchUsed|aiEnabled|expandCatalogSearch)\b/);
   assert.doesNotMatch(shopView,/\b(?:aiSearchUsed|aiEnabled)\b/);

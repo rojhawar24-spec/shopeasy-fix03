@@ -65,7 +65,10 @@ test('R17 design keeps responsive and RTL-safe layouts with only scoped importan
   assert.ok(headerVersion,'current stylesheet has a cache version');
   assert.equal(read('PREVIEW.html').match(latestStyle)?.[1],headerVersion);
   assert.equal(read('PREVIEW-MANAGER.html').match(latestStyle)?.[1],headerVersion);
-  // Any JS behaviour change must invalidate the cached live app for returning users.
-  const appVersion=footer.match(/\/js\/app\.js\?v=(2027-r\d+)/)?.[1];
-  assert.equal(appVersion,headerVersion,'app.js and the stylesheet must ship with the same release cache version');
+  // JS and CSS are independently versioned; any deployment adds the same validated revision suffix.
+  const appVersion=footer.match(/\/js\/app\.js\?v=(2027-r\d+(?:[.-][a-zA-Z0-9]+)*)/)?.[1];
+  assert.ok(appVersion,'app.js must use a versioned cache key');
+  assert.ok(Number(appVersion.match(/r(\d+)/)[1])>=Number(headerVersion.match(/r(\d+)/)[1]));
+  for(const template of [read('views/partials/header.ejs'),footer])assert.ok(template.includes("typeof assetRevision === 'string' ? assetRevision : ''"));
+
 });

@@ -19,10 +19,19 @@ test('admin action controls no longer turn table cells into flex columns', () =>
   const css = read('test/fixtures/legacy-css/style.css') + '\n' + read('test/fixtures/legacy-css/design-v12.css');
   assert.match(css, /td\.table-actions\s*\{[^}]*display:\s*table-cell\s*!important/s);
   assert.match(css, /\.table-action-group\s*\{[^}]*display:\s*flex/s);
-  for (const file of ['views/admin/products.ejs', 'views/admin/categories.ejs', 'views/admin/stories.ejs', 'views/admin/coupons.ejs']) {
+  for (const file of ['views/admin/products.ejs']) {
     const view = read(file);
     assert.match(view, /<td class="table-actions">\s*(?:<span class="table-mobile-label">[\s\S]*?<\/span>\s*)?<div class="table-action-group">/s, `${file} must keep actions inside the action cell`);
     assert.match(view, /<\/div>\s*<\/td>/s, `${file} must close its action group inside the table cell`);
+  }
+  for(const [file,cardClass,deleteRoute] of [['categories','manager-category-card','/admin/categories/delete'],['stories','manager-story-card','/admin/stories/delete'],['coupons','manager-coupon-card','/admin/coupons/delete']]){
+    const source=read('views/admin/'+file+'.ejs');
+    assert.match(source,/<article\b[^>]*role="listitem"/);
+    assert.ok(source.includes(cardClass));
+    assert.ok(source.includes('action="'+deleteRoute+'"'));
+    assert.match(source,/data-confirm=/);
+    assert.match(source,/name="_csrf"/);
+    assert.doesNotMatch(source,/<table\b/);
   }
   const products = read('views/admin/products.ejs');
   assert.match(products, /<colgroup>[\s\S]*products-col-actions/);

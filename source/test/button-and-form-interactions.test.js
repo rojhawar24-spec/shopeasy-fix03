@@ -75,7 +75,107 @@ test('every non-submit button in EJS has a matching app.js interaction handler',
   const homeLoginJs = fs.readFileSync(path.join(root, 'public/js/home-login.js'), 'utf8');
   const cartStudioJs = fs.readFileSync(path.join(root, 'public/js/cart-studio.js'), 'utf8');
   const checkoutAutoJs = fs.readFileSync(path.join(root, 'public/js/checkout-auto-price-v1.js'), 'utf8');
+  const scopedHandlers = [
+  [
+    "data-design-reset",
+    "manager-content-easy",
+    "reset"
+  ],
+  [
+    "data-category-reset",
+    "manager-categories-easy",
+    "reset"
+  ],
+  [
+    "data-gallery-add",
+    "product-image-preview",
+    "addButton"
+  ],
+  [
+    "data-gallery-clear",
+    "product-image-preview",
+    "clearButton"
+  ],
+  [
+    "data-home-category-left",
+    "category-scroll",
+    "left"
+  ],
+  [
+    "data-home-category-right",
+    "category-scroll",
+    "right"
+  ],
+  [
+    "data-manager-nav-toggle",
+    "manager-workspace-easy",
+    "toggle"
+  ],
+  [
+    "data-manager-nav-clear",
+    "manager-workspace-easy",
+    "clear"
+  ],
+  [
+    "data-spotlight-toggle",
+    "home-spotlight",
+    "toggle"
+  ],
+  [
+    "data-spotlight-prev",
+    "home-spotlight",
+    "prev"
+  ],
+  [
+    "data-spotlight-next",
+    "home-spotlight",
+    "next"
+  ],
+  [
+    "data-spotlight-go",
+    "home-spotlight",
+    "dot"
+  ],
+  [
+    "data-record-reset",
+    "manager-content-easy",
+    "reset"
+  ],
+  [
+    "data-news-prev",
+    "product-news",
+    "prev"
+  ],
+  [
+    "data-news-toggle",
+    "product-news",
+    "toggle"
+  ],
+  [
+    "data-news-next",
+    "product-news",
+    "next"
+  ],
+  [
+    "data-shop-category-left",
+    "shop-category-nav",
+    "left"
+  ],
+  [
+    "data-shop-category-right",
+    "shop-category-nav",
+    "right"
+  ]
+].map(([attribute,script,listenerVariable])=>({
+    attribute, source:script, handler:new RegExp(String.raw`\b${listenerVariable}(?:\?\.)?\.?addEventListener\('click'`)
+  }));
+  const scopedSources=Object.fromEntries([...new Set(scopedHandlers.map(item=>item.source))].map(name=>[name,fs.readFileSync(path.join(root,'public/js',name+'.js'),'utf8')]));
+  for(const [attribute,script] of [["data-design-reset","manager-content-easy"],["data-category-reset","manager-categories-easy"],["data-gallery-add","product-image-preview"],["data-gallery-clear","product-image-preview"],["data-home-category-left","category-scroll"],["data-home-category-right","category-scroll"],["data-manager-nav-toggle","manager-workspace-easy"],["data-manager-nav-clear","manager-workspace-easy"],["data-spotlight-toggle","home-spotlight"],["data-spotlight-prev","home-spotlight"],["data-spotlight-next","home-spotlight"],["data-spotlight-go","home-spotlight"],["data-record-reset","manager-content-easy"],["data-news-prev","product-news"],["data-news-toggle","product-news"],["data-news-next","product-news"],["data-shop-category-left","shop-category-nav"],["data-shop-category-right","shop-category-nav"]]){
+    assert.ok(scopedSources[script].includes('['+attribute+']'),attribute+' is selected by '+script);
+    assert.ok(fs.readFileSync(path.join(viewsRoot,'partials/footer.ejs'),'utf8').includes('/js/'+script+'.js?v='),script+' must be loaded by the shell');
+  }
   const handlers = [
+    ...scopedHandlers,
     { attribute:'data-colour-preset', handler:/querySelectorAll\('\[data-colour-preset\]'\)\.forEach\(button=>button\.addEventListener\('click'/ },
     { attribute:'data-add-variant-colour', handler:/querySelectorAll\('\[data-add-variant-colour\]'\)\.forEach\(b=>b\.addEventListener\('click'/ },
     { attribute:'data-add-custom-colour', handler:/querySelector\('\[data-add-custom-colour\]'\)\?\.addEventListener\('click'/ },
@@ -143,7 +243,7 @@ test('every non-submit button in EJS has a matching app.js interaction handler',
       const tag = match.tag;
       if (!/\btype\s*=\s*(["'])button\1/i.test(tag)) continue;
       if (/\bdisabled(?:\s|>|$)/i.test(tag)) continue;
-      const registered = handlers.some(({ attribute, handler, source }) => tag.includes(attribute) && handler.test(source === 'home-login' ? homeLoginJs : source === 'photo-zoom' ? photoZoomJs : source === 'retail' ? retailJs : source === 'cart-studio' ? cartStudioJs : source === 'checkout-auto' ? checkoutAutoJs : appJs))
+      const registered = handlers.some(({ attribute, handler, source }) => tag.includes(attribute) && handler.test(source === 'home-login' ? homeLoginJs : source === 'photo-zoom' ? photoZoomJs : source === 'retail' ? retailJs : source === 'cart-studio' ? cartStudioJs : source === 'checkout-auto' ? checkoutAutoJs : scopedSources[source] || appJs))
         || pageSpecificHandlers.some(({ attribute, handler }) => tag.includes(attribute) && handler.test(mfaSetupJs));
       if (!registered) {
         const line = template.source.slice(0, match.index).split('\n').length;
