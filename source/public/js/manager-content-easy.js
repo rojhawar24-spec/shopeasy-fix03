@@ -25,3 +25,67 @@
  for(const input of [primary,accent,font]){input.addEventListener('input',sync);input.addEventListener('change',sync);}
  reset.hidden=false;reset.addEventListener('click',()=>{primary.value='#244c40';accent.value='#d8b68a';font.value='inter';sync();});sync();
 })();
+
+/* Scoped record filtering and safe form interaction for Manager operations. */
+(() => {
+ 'use strict';
+ document.querySelectorAll('[data-record-list]').forEach(root=>{
+   const tools=root.querySelector('[data-record-tools]'),query=root.querySelector('[data-record-query]'),filter=root.querySelector('[data-record-filter]'),reset=root.querySelector('[data-record-reset]'),count=root.querySelector('[data-record-count]');
+   if(!tools||!query||!reset||!count)return;
+   const rows=[...root.querySelectorAll('[data-record-row]')];
+   const normalize=value=>String(value||'').trim().normalize('NFKC').toLocaleLowerCase();
+   const sync=()=>{
+     const term=normalize(query.value),type=filter?.value||'';
+     let visible=0;
+     for(const row of rows){
+       const match=(!type||row.dataset.recordType===type)&&(!term||normalize(row.dataset.recordText||row.textContent).includes(term));
+       row.hidden=!match;if(match)visible++;
+     }
+     count.textContent=tools.dataset.showing+' '+visible+' '+tools.dataset.of+' '+rows.length+(rows.length&&!visible?' · '+tools.dataset.empty:'');
+   };
+   tools.hidden=false;query.addEventListener('input',sync);filter?.addEventListener('change',sync);
+   reset.addEventListener('click',()=>{query.value='';if(filter)filter.value='';sync();query.focus();});sync();
+ });
+ const lang=String(document.documentElement.lang||'en').split('-')[0];
+ const copy=({
+  en:['The passwords do not match.','Due date must be on or after the issue date.','Type SEND PEPPOL exactly before sending.'],
+  nl:['De wachtwoorden komen niet overeen.','De vervaldatum mag niet voor de factuurdatum liggen.','Typ exact SEND PEPPOL om te verzenden.'],
+  fr:['Les mots de passe ne correspondent pas.','L’échéance doit être égale ou postérieure à la date de facture.','Tapez exactement SEND PEPPOL pour envoyer.'],
+  ckb:['وشە نهێنییەکان وەک یەک نین.','بەرواری وادە دەبێت هاوشێوە یان دواتر لە بەرواری فاکتور بێت.','بۆ ناردن بە وردی SEND PEPPOL بنووسە.'],
+  kmr:['پەیڤێن نهێنی وەک ئێک نینن.','مێژووا وادەیێ نابیت بەری مێژووا فاکتورێ بیت.','ژ بۆ هنارتنێ SEND PEPPOL بنڤیسە.'],
+  ar:['كلمتا المرور غير متطابقتين.','يجب ألا يسبق تاريخ الاستحقاق تاريخ الفاتورة.','اكتب SEND PEPPOL بالضبط للإرسال.']
+ })[lang]||['The passwords do not match.','Due date must be on or after the issue date.','Type SEND PEPPOL exactly before sending.'];
+ document.querySelectorAll('[data-password-match]').forEach(form=>{
+   const first=form.elements.namedItem(form.dataset.passwordMatch),second=form.elements.namedItem('confirmPassword');
+   if(!first||!second)return;
+   const sync=()=>second.setCustomValidity(second.value&&first.value!==second.value?copy[0]:'');
+   first.addEventListener('input',sync);second.addEventListener('input',sync);sync();
+ });
+ const peppol=document.querySelector('[data-peppol-form]');
+ if(peppol){
+   const issue=peppol.elements.namedItem('issueDate'),due=peppol.elements.namedItem('dueDate'),confirmation=peppol.elements.namedItem('confirmation');
+   if(issue&&due){
+     const sync=()=>due.setCustomValidity(issue.value&&due.value&&due.value<issue.value?copy[1]:'');
+     issue.addEventListener('input',sync);due.addEventListener('input',sync);sync();
+   }
+   if(confirmation){
+     peppol.addEventListener('submit',event=>{
+       if(event.submitter?.value==='send'&&confirmation.value!=='SEND PEPPOL'){
+         event.preventDefault();confirmation.setCustomValidity(copy[2]);confirmation.reportValidity();confirmation.setCustomValidity('');
+       }
+     });
+   }
+ }
+ document.querySelectorAll('[data-manager-ops-submit]').forEach(form=>{
+   let locked=false;
+   const restore=()=>{locked=false;form.removeAttribute('aria-busy');};
+   form.addEventListener('submit',event=>{
+     if(event.defaultPrevented)return;
+     if(locked){event.preventDefault();return;}
+     locked=true;form.setAttribute('aria-busy','true');
+     // Keep the clicked submitter enabled so its name/value is serialized.
+     queueMicrotask(()=>{if(event.defaultPrevented)restore();});
+   });
+   window.addEventListener('pageshow',event=>{if(event.persisted)restore();});
+ });
+})();

@@ -272,7 +272,7 @@ const footerFrench = {
 <% if(String(path||'').startsWith('/admin/products')){ %><script src="/js/manager-products-easy.js?v=1<%= typeof assetRevision === 'string' ? assetRevision : '' %>" defer></script><% } %>
 <% if(String(path||'').startsWith('/admin/categories')){ %><script src="/js/manager-categories-easy.js?v=1<%= typeof assetRevision === 'string' ? assetRevision : '' %>" defer></script><% } %>
 <% if(/^\/admin\/(?:coupons|bundles)(?:\/|$)/.test(String(path||''))){ %><script src="/js/manager-promotions-easy.js?v=1<%= typeof assetRevision === 'string' ? assetRevision : '' %>" defer></script><% } %>
-<% if(/^\/admin\/(?:stories|appearance)(?:\/|$)/.test(String(path||''))){ %><script src="/js/manager-content-easy.js?v=1<%= typeof assetRevision === 'string' ? assetRevision : '' %>" defer></script><% } %>
+<% if(/^\/admin\/(?:stories|appearance|e-invoicing|staff|audit)(?:\/|$)/.test(String(path||''))){ %><script src="/js/manager-content-easy.js?v=2<%= typeof assetRevision === 'string' ? assetRevision : '' %>" defer></script><% } %>
 <script src="/js/app.js?v=2027-r29.fix03-photo-queue-1-content-1<%= typeof assetRevision === 'string' ? assetRevision : '' %>" defer></script>
 <script src="/js/retail-2027.js?v=2027-p4.fix03<%= typeof assetRevision === 'string' ? assetRevision : '' %>" defer></script>
 <% if(path==='/'){ %><script src="/js/home-spotlight.js?v=2<%= typeof assetRevision === 'string' ? assetRevision : '' %>" defer></script><% } %>

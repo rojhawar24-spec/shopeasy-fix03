@@ -39,3 +39,23 @@ body.is-admin-app .manager-branding-image{display:grid;place-items:center;min-he
 body.is-admin-app .manager-branding-image img{max-width:100%;height:auto;object-fit:contain}
 body.is-admin-app [data-branding-form] [hidden]{display:none!important}
 @media(max-width:600px){body.is-admin-app .manager-content-jump{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}body.is-admin-app .manager-branding-preview-head label{width:100%}}
+
+/* Manager operations: responsive, theme-aware, no changes to customer pages. */
+body.is-admin-app .manager-ops-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:12px}
+body.is-admin-app .manager-ops-summary>div{display:grid;gap:6px;min-width:0;padding:14px;border:1px solid var(--line);border-radius:10px;background:var(--surface-soft);overflow-wrap:anywhere}
+body.is-admin-app .manager-ops-summary strong{font-size:1.15rem;color:var(--text)}
+body.is-admin-app .manager-ops-summary span,body.is-admin-app .manager-ops-summary small{color:var(--muted)}
+body.is-admin-app .manager-ops-toggle{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+body.is-admin-app .manager-ops-fieldset{min-width:0;margin:0;padding:14px;border:1px solid var(--line);border-radius:10px}
+body.is-admin-app .manager-ops-fieldset legend{font-weight:650;padding-inline:5px}
+body.is-admin-app .manager-ops-action{display:grid;gap:10px;padding:14px;border:1px solid var(--line);border-radius:10px;background:var(--surface-soft)}
+body.is-admin-app .manager-ops-action .btn{min-height:44px;white-space:normal;justify-self:start}
+body.is-admin-app .manager-ops-sensitive{border-inline-start-width:4px}
+body.is-admin-app .manager-record-tools{display:flex;flex-wrap:wrap;align-items:end;gap:10px;padding:12px;background:var(--surface-soft);border:1px solid var(--line);border-radius:10px}
+body.is-admin-app .manager-record-tools label{flex:1;min-width:min(100%,170px);display:grid;gap:5px}
+body.is-admin-app .manager-record-tools p{width:100%;margin:0;color:var(--muted);font-size:.86rem}
+body.is-admin-app .manager-record-tools[hidden],body.is-admin-app [data-record-row][hidden]{display:none!important}
+body.is-admin-app .manager-ops-event{font-size:.88rem;overflow-wrap:anywhere}
+body.is-admin-app [data-manager-ops-submit][aria-busy=true]{cursor:progress}
+body.is-admin-app :is(#manager-account,#manager-create-admin,#manager-admin-accounts){scroll-margin-block-start:90px}
+@media(max-width:600px){body.is-admin-app .manager-ops-fieldset{padding:10px}body.is-admin-app .manager-ops-action .btn{width:100%}body.is-admin-app .manager-record-tools label{width:100%;flex-basis:100%}}

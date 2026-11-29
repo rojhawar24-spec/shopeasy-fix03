@@ -1,0 +1,14 @@
+<% const recordCopy=({
+ en:['Search records','All types','Filter by type','Clear','No matching records','Showing','of'],
+ nl:['Zoek records','Alle typen','Filter op type','Wissen','Geen overeenkomende records','Zichtbaar','van'],
+ fr:['Rechercher','Tous les types','Filtrer par type','Effacer','Aucun résultat','Affichage','sur'],
+ ckb:['گەڕان لە تۆمارەکان','هەموو جۆرەکان','فلتەر بە جۆر','پاککردنەوە','هیچ ئەنجامێک نەدۆزرایەوە','پیشاندانی','لە'],
+ kmr:['ل تۆماران بگەڕە','هەمی جور','پالفتن ب جور','پاککرن','هیچ ئەنجامەک نەهاتە دیتن','دیارکرنا','ژ'],
+ ar:['البحث في السجلات','كل الأنواع','تصفية حسب النوع','مسح','لا توجد نتائج مطابقة','عرض','من']
+})[locale]||['Search records','All types','Filter by type','Clear','No matching records','Showing','of']; %>
+<div class="manager-record-tools" data-record-tools hidden data-showing="<%= recordCopy[5] %>" data-of="<%= recordCopy[6] %>" data-empty="<%= recordCopy[4] %>" data-no-translate>
+  <label><%= recordCopy[0] %><input type="search" data-record-query autocomplete="off"></label>
+  <% if(types&&types.length){ %><label><%= recordCopy[2] %><select data-record-filter><option value=""><%= recordCopy[1] %></option><% types.forEach(type=>{ %><option value="<%= type %>"><%= type.replace(/_/g,' ') %></option><% }) %></select></label><% } %>
+  <button type="button" class="btn btn-light" data-record-reset><%= recordCopy[3] %></button>
+  <p data-record-count role="status" aria-live="polite"></p>
+</div>

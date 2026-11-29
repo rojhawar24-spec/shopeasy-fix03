@@ -2773,6 +2773,7 @@ app.get('/api/cart/preview',async(req,res)=>{
 // Staff management is intentionally available only to the full-access Manager.
 // Admin accounts are created in this screen, never through .env bootstrap or the CLI.
 async function renderStaffManagement(req,res, options={}, status=200) {
+  res.set('Cache-Control','private, no-store, max-age=0');
   const adminAccounts=await getRows("SELECT id,full_name,email,created_at FROM users WHERE role='admin' ORDER BY created_at DESC");
   res.status(status);
   return render(res,'admin/staff',{
@@ -3528,15 +3529,23 @@ app.post('/admin/coupons/delete',requireManager,verifyCsrf,async(req,res)=>{
   return res.redirect(303,'/admin/coupons?notice=deleted');
 });
 
-app.get('/admin/e-invoicing',requireManager,async(req,res)=>render(res,'admin/e-invoicing',{
- submissions:await listPeppolSubmissions(),result:null,error:null,
- configured:Boolean(process.env.PEPPOL_RECOMMAND_COMPANY_ID&&process.env.PEPPOL_RECOMMAND_API_KEY&&process.env.PEPPOL_RECOMMAND_API_SECRET),
- isPlayground:process.env.PEPPOL_RECOMMAND_ENV==='playground',peppolEnabled:(await getSetting('feature_peppol_enabled','0'))==='1'
-}));
+async function renderPeppolManager(res,{draft={},error=null,result=null,status=200}={}){
+ const configured=Boolean(process.env.PEPPOL_RECOMMAND_COMPANY_ID&&process.env.PEPPOL_RECOMMAND_API_KEY&&process.env.PEPPOL_RECOMMAND_API_SECRET);
+ const isPlayground=process.env.PEPPOL_RECOMMAND_ENV==='playground';
+ const peppolEnabled=(await getSetting('feature_peppol_enabled','0'))==='1';
+ const sendApproved=process.env.PEPPOL_SEND_APPROVED==='1'&&(isPlayground||process.env.PEPPOL_PRODUCTION_SEND_APPROVED==='1');
+ res.set('Cache-Control','private, no-store, max-age=0');
+ return render(res.status(status),'admin/e-invoicing',{submissions:await listPeppolSubmissions(),result,error,configured,isPlayground,peppolEnabled,sendApproved,draft});
+}
+app.get('/admin/e-invoicing',requireManager,async(req,res)=>renderPeppolManager(res));
 app.post('/admin/e-invoicing',requireManager,verifyCsrf,async(req,res)=>{
  const isPlayground=process.env.PEPPOL_RECOMMAND_ENV==='playground';
  const configured=Boolean(process.env.PEPPOL_RECOMMAND_COMPANY_ID&&process.env.PEPPOL_RECOMMAND_API_KEY&&process.env.PEPPOL_RECOMMAND_API_SECRET);
- const page=async result=>render(res,'admin/e-invoicing',{submissions:await listPeppolSubmissions(),configured,isPlayground,peppolEnabled:(await getSetting('feature_peppol_enabled','0'))==='1',...result});
+ // Only bounded strings are returned to this authenticated, non-cacheable form.
+ // Never retain an IBAN or send confirmation in the response.
+ const fields={invoiceNumber:50,issueDate:10,dueDate:10,recipient:15,buyerVatNumber:14,buyerName:160,buyerStreet:200,buyerPostalZone:4,buyerCity:100,itemName:180,quantity:6,netPriceAmount:10,vatRate:2};
+ const draft=Object.fromEntries(Object.entries(fields).map(([key,max])=>[key,typeof req.body[key]==='string'?req.body[key].slice(0,max):'']));
+ const page=async result=>renderPeppolManager(res,{draft,...result});
  const action=String(req.body.action||'');
  try {
   if(!configured||!['validate','send'].includes(action))throw new Error('NOT_CONFIGURED');
@@ -3549,7 +3558,7 @@ app.post('/admin/e-invoicing',requireManager,verifyCsrf,async(req,res)=>{
   const config={companyId:process.env.PEPPOL_RECOMMAND_COMPANY_ID,key:process.env.PEPPOL_RECOMMAND_API_KEY,secret:process.env.PEPPOL_RECOMMAND_API_SECRET,payload};
   if(action==='validate') {
    const response=await requestRecommand({...config,send:false});
-   return page({error:response.ok?null:'Provider did not validate this draft. Review all invoice fields in the Peppol provider dashboard.',result:response.ok?'The provider validated the invoice draft without sending it.':'Draft was not validated.'});
+   return response.ok?page({error:null,result:'The provider validated the invoice draft without sending it.'}):page({status:422,error:'Provider did not validate this draft. Review all invoice fields in the Peppol provider dashboard.',result:null});
   }
   const claim=await claimPeppolSubmission({invoiceNumber:payload.document.invoiceNumber,recipient:payload.recipient,payloadHash:peppolPayloadHash(payload),managerId:req.user.id});
   if(!claim.claimed)throw new Error('INVOICE_ALREADY_SUBMITTED');
@@ -3559,14 +3568,17 @@ app.post('/admin/e-invoicing',requireManager,verifyCsrf,async(req,res)=>{
   await finishPeppolSubmission(claim.id,response.ok?'submitted':'reconciliation_required',response.reference||'');
   if(!response.ok)throw new Error('SEND_RECONCILIATION_REQUIRED');
   await safeAudit(req.user.id,'peppol_invoice_submitted','invoice',claim.id,{invoiceNumber:payload.document.invoiceNumber,playground:isPlayground});
-  return page({error:null,result:'The provider accepted the invoice submission. Verify delivery separately in the provider dashboard.'});
+  return page({draft:{},error:null,result:'The provider accepted the invoice submission. Verify delivery separately in the provider dashboard.'});
  }catch(error){
   const messages={NOT_CONFIGURED:'Peppol integration is not configured.',DISABLED:'Enable Peppol in Manager first.',CONFIRMATION_REQUIRED:'Type SEND PEPPOL exactly before sending.',SEND_NOT_APPROVED:'Provider submission is disabled. Set PEPPOL_SEND_APPROVED=1 only after independently verifying that the credentials are for the intended company and environment.',PRODUCTION_NOT_APPROVED:'Production submission is disabled. Use playground until legal/company verification and provider configuration are complete.',INVOICE_ALREADY_SUBMITTED:'This invoice number was already used. Reconcile in the provider dashboard instead of sending again.',SEND_RECONCILIATION_REQUIRED:'The outcome is uncertain or rejected. Do not send again without checking the provider dashboard.'};
-  return res.status(400).render('admin/e-invoicing',{submissions:await listPeppolSubmissions(),result:null,error:messages[error.message]||'Check the invoice fields, VAT, buyer and bank details. Nothing has been claimed as delivered.',configured,isPlayground,peppolEnabled:(await getSetting('feature_peppol_enabled','0'))==='1'});
+  return page({status:400,result:null,error:messages[error.message]||'Check the invoice fields, VAT, buyer and bank details. Nothing has been claimed as delivered.'});
  }
 });
 app.post('/admin/e-invoicing/toggle',requireManager,verifyCsrf,async(req,res)=>{
- await setSetting('feature_peppol_enabled',req.body.enabled==='on'?'1':'0');
+ if(req.body.enabled!==undefined&&req.body.enabled!=='on')return renderPeppolManager(res,{status:400,error:'Invalid Peppol adapter setting.'});
+ const enabled=req.body.enabled==='on';
+ await setSetting('feature_peppol_enabled',enabled?'1':'0');
+ await safeAudit(req.user.id,'peppol_adapter_updated','store',null,{enabled});
  return res.redirect(303,'/admin/e-invoicing');
 });
 
@@ -3690,7 +3702,10 @@ app.post('/admin/customers/:id/approve-registration',requireManager,verifyCsrf,a
     return redirect('unavailable');
   }
 });
-app.get('/admin/audit',requireManager,async(req,res)=>render(res,'admin/audit',{logs:await listAuditLogs()}));
+app.get('/admin/audit',requireManager,async(req,res)=>{
+  res.set('Cache-Control','private, no-store, max-age=0');
+  return render(res,'admin/audit',{logs:await listAuditLogs(150)});
+});
 app.get('/admin/gdpr',requireManager,async(req,res)=>render(res,'admin/gdpr',{privacyCopy:privacyActionCopy(res.locals.locale),logs:await listGdprAuditLogs(150),error:null,deleted:req.query.deleted==='1',minimized:req.query.minimized==='1',customerId:'',email:''}));
 app.post('/admin/gdpr/export',requireManager,verifyCsrf,async(req,res)=>{
   const customerId=String(req.body.customerId??'').trim();

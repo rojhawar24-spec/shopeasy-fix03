@@ -44,6 +44,7 @@ const checks=[
   ['--check','public/js/manager-promotions-easy.js'],
   ['--check','public/js/manager-content-easy.js'],
   ['--test','test/manager-content-easy.test.js','test/restock-stories-ux.test.js'],
+  ['--test','test/manager-operations-easy.test.js','test/manager-staff-management.test.js','test/manager-ui-audit.test.js','test/2027-financial-integrations.test.js','test/peppol-transport-security.test.js'],
   ['--test','test/manager-promotions-easy.test.js','test/manager-engagement-easy.test.js','test/customer-engagement-regression.test.js'],
   ['--test','test/manager-orders-easy.test.js','test/workflow-order-ux-regression.test.js','test/order-hardening.test.js','test/manager-after-sales.test.js','test/refund-cross-ledger.test.js'],
   ['--test','test/manager-products-easy.test.js','test/product-list-navigation.test.js'],
