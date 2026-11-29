@@ -164,3 +164,16 @@ test('real Manager can extend an existing two-photo product to six without repla
   const afterReject=await store.listProductImages(product.id);
   assert.deepEqual(afterReject.map(p=>p.image_url),six.map(p=>p.image_url));
 });
+
+// Verify every main Manager page in an authenticated isolated HTTP session.
+test('all twenty manager navigation destinations and both create forms render without server errors',async()=>{
+  for(const path of ['/admin','/admin/products','/admin/categories','/admin/orders','/admin/returns','/admin/customers','/admin/coupons','/admin/bundles','/admin/gift-cards','/admin/newsletter','/admin/reviews','/admin/stories','/admin/appearance','/admin/branding','/admin/settings','/admin/e-invoicing','/admin/staff','/admin/audit','/admin/gdpr','/admin/license','/admin/products/new','/admin/stories/new']){
+    const response=await fetch(base+path,{headers:{cookie:`sid=${manager.sid}`},redirect:'manual'});
+    const html=await response.text();
+    assert.equal(response.status,200,path+' '+html.slice(0,180));
+    assert.match(html,/data-manager-nav\b/,path);
+    assert.match(html,/id="manager-page-content"/,path);
+    assert.match(html,/manager-workspace-easy\.js/,path);
+    assert.doesNotMatch(html,/<title>[^<]*(?:Error|Sign in)/i,path);
+  }
+});

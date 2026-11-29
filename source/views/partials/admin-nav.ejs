@@ -1,49 +1,59 @@
 <%
   const adminNavPath = typeof path === 'string' ? path.split('?')[0].replace(/\/$/, '') || '/admin' : '/admin';
   const navActive = (target) => target === '/admin' ? adminNavPath === '/admin' : (adminNavPath === target || adminNavPath.startsWith(`${target}/`));
+  const language=typeof locale==='string'?locale:'en';
+  const tr=message=>typeof managerWorkspaceText==='function'?managerWorkspaceText(language,message):message;
+  const destinations={"/admin":"Overview","/admin/products":"Products","/admin/categories":"Categories","/admin/orders":"Orders","/admin/returns":"Returns","/admin/customers":"Customers","/admin/coupons":"Discounts","/admin/bundles":"Bundles","/admin/gift-cards":"Gift cards","/admin/newsletter":"Newsletter","/admin/reviews":"Reviews","/admin/stories":"Stories","/admin/appearance":"Design studio","/admin/branding":"Storefront","/admin/settings":"Settings","/admin/e-invoicing":"E-invoicing","/admin/staff":"Staff & account","/admin/audit":"Audit trail","/admin/gdpr":"Privacy tools","/admin/license":"License"};
+  const current=Object.keys(destinations).find(target=>navActive(target))||'/admin';
 %>
 <% if(user?.role==='manager'){ %>
-<nav class="admin-nav container" aria-label="Store manager navigation" aria-describedby="manager-nav-help" tabindex="0">
-  <span class="sr-only" id="manager-nav-help">On smaller screens, scroll horizontally for more sections.</span>
+<nav class="admin-nav container" aria-label="<%= tr('Store manager navigation') %>" aria-describedby="manager-nav-help" tabindex="0" data-manager-nav data-no-translate>
+  <span class="sr-only" id="manager-nav-help"><%= tr('Open the sections button or search for a page. All links remain available without JavaScript.') %></span>
+  <div class="manager-nav-controls">
+    <button class="manager-nav-toggle" type="button" data-manager-nav-toggle aria-expanded="true" aria-controls="manager-nav-links" hidden><span><small><%= tr('Sections') %></small><strong><%= tr(destinations[current]) %></strong></span><span class="manager-nav-chevron" aria-hidden="true"></span></button>
+    <div class="manager-nav-search" data-manager-nav-search hidden><label class="sr-only" for="manager-section-search"><%= tr('Search sections') %></label><div class="manager-nav-search-row"><input id="manager-section-search" type="search" autocomplete="off" placeholder="<%= tr('Search sections') %>" data-manager-nav-query><button type="button" data-manager-nav-clear aria-label="<%= tr('Clear search') %>" hidden>×</button></div><p data-manager-nav-empty role="status" hidden><%= tr('No matching sections') %></p></div>
+  </div>
+  <div class="manager-nav-links" id="manager-nav-links">
   <div class="admin-nav-group">
-    <span class="admin-nav-label">WORKSPACE</span>
-    <a href="/admin" class="<%= navActive('/admin')?'active':'' %>"<% if(navActive('/admin')){ %> aria-current="page"<% } %>>Overview</a>
+    <span class="admin-nav-label"><%= tr('WORKSPACE') %></span>
+    <a href="/admin" class="<%= navActive('/admin')?'active':'' %>"<% if(navActive('/admin')){ %> aria-current="page"<% } %>><%= tr('Overview') %></a>
   </div>
   <div class="admin-nav-group">
-    <span class="admin-nav-label">CATALOGUE</span>
-    <a href="/admin/products" class="<%= navActive('/admin/products')?'active':'' %>"<% if(navActive('/admin/products')){ %> aria-current="page"<% } %>>Products</a>
-    <a href="/admin/categories" class="<%= navActive('/admin/categories')?'active':'' %>"<% if(navActive('/admin/categories')){ %> aria-current="page"<% } %>>Categories</a>
+    <span class="admin-nav-label"><%= tr('CATALOGUE') %></span>
+    <a href="/admin/products" class="<%= navActive('/admin/products')?'active':'' %>"<% if(navActive('/admin/products')){ %> aria-current="page"<% } %>><%= tr('Products') %></a>
+    <a href="/admin/categories" class="<%= navActive('/admin/categories')?'active':'' %>"<% if(navActive('/admin/categories')){ %> aria-current="page"<% } %>><%= tr('Categories') %></a>
   </div>
   <div class="admin-nav-group">
-    <span class="admin-nav-label">SALES</span>
-    <a href="/admin/orders" class="<%= navActive('/admin/orders')?'active':'' %>"<% if(navActive('/admin/orders')){ %> aria-current="page"<% } %>>Orders</a>
-    <a href="/admin/returns" class="<%= navActive('/admin/returns')?'active':'' %>"<% if(navActive('/admin/returns')){ %> aria-current="page"<% } %>>Returns</a>
-    <a href="/admin/customers" class="<%= navActive('/admin/customers')?'active':'' %>"<% if(navActive('/admin/customers')){ %> aria-current="page"<% } %>>Customers</a>
+    <span class="admin-nav-label"><%= tr('SALES') %></span>
+    <a href="/admin/orders" class="<%= navActive('/admin/orders')?'active':'' %>"<% if(navActive('/admin/orders')){ %> aria-current="page"<% } %>><%= tr('Orders') %></a>
+    <a href="/admin/returns" class="<%= navActive('/admin/returns')?'active':'' %>"<% if(navActive('/admin/returns')){ %> aria-current="page"<% } %>><%= tr('Returns') %></a>
+    <a href="/admin/customers" class="<%= navActive('/admin/customers')?'active':'' %>"<% if(navActive('/admin/customers')){ %> aria-current="page"<% } %>><%= tr('Customers') %></a>
   </div>
   <div class="admin-nav-group">
-    <span class="admin-nav-label">PROMOTIONS</span>
-    <a href="/admin/coupons" class="<%= navActive('/admin/coupons')?'active':'' %>"<% if(navActive('/admin/coupons')){ %> aria-current="page"<% } %>>Discounts</a>
-    <a href="/admin/bundles" class="<%= navActive('/admin/bundles')?'active':'' %>"<% if(navActive('/admin/bundles')){ %> aria-current="page"<% } %>>Bundles</a>
-    <a href="/admin/gift-cards" class="<%= navActive('/admin/gift-cards')?'active':'' %>"<% if(navActive('/admin/gift-cards')){ %> aria-current="page"<% } %>>Gift cards</a>
-    <a href="/admin/newsletter" class="<%= navActive('/admin/newsletter')?'active':'' %>"<% if(navActive('/admin/newsletter')){ %> aria-current="page"<% } %>>Newsletter</a>
-    <a href="/admin/reviews" class="<%= navActive('/admin/reviews')?'active':'' %>"<% if(navActive('/admin/reviews')){ %> aria-current="page"<% } %>>Reviews</a>
-    <a href="/admin/stories" class="<%= navActive('/admin/stories')?'active':'' %>"<% if(navActive('/admin/stories')){ %> aria-current="page"<% } %>>Stories</a>
+    <span class="admin-nav-label"><%= tr('PROMOTIONS') %></span>
+    <a href="/admin/coupons" class="<%= navActive('/admin/coupons')?'active':'' %>"<% if(navActive('/admin/coupons')){ %> aria-current="page"<% } %>><%= tr('Discounts') %></a>
+    <a href="/admin/bundles" class="<%= navActive('/admin/bundles')?'active':'' %>"<% if(navActive('/admin/bundles')){ %> aria-current="page"<% } %>><%= tr('Bundles') %></a>
+    <a href="/admin/gift-cards" class="<%= navActive('/admin/gift-cards')?'active':'' %>"<% if(navActive('/admin/gift-cards')){ %> aria-current="page"<% } %>><%= tr('Gift cards') %></a>
+    <a href="/admin/newsletter" class="<%= navActive('/admin/newsletter')?'active':'' %>"<% if(navActive('/admin/newsletter')){ %> aria-current="page"<% } %>><%= tr('Newsletter') %></a>
+    <a href="/admin/reviews" class="<%= navActive('/admin/reviews')?'active':'' %>"<% if(navActive('/admin/reviews')){ %> aria-current="page"<% } %>><%= tr('Reviews') %></a>
+    <a href="/admin/stories" class="<%= navActive('/admin/stories')?'active':'' %>"<% if(navActive('/admin/stories')){ %> aria-current="page"<% } %>><%= tr('Stories') %></a>
   </div>
   <div class="admin-nav-group">
-    <span class="admin-nav-label">STORE CONTENT</span>
+    <span class="admin-nav-label"><%= tr('STORE CONTENT') %></span>
     <a href="/admin/appearance" class="<%= navActive('/admin/appearance')?'active':'' %>">Design studio</a>
-    <a href="/admin/branding" class="<%= navActive('/admin/branding')?'active':'' %>"<% if(navActive('/admin/branding')){ %> aria-current="page"<% } %>>Storefront</a>
+    <a href="/admin/branding" class="<%= navActive('/admin/branding')?'active':'' %>"<% if(navActive('/admin/branding')){ %> aria-current="page"<% } %>><%= tr('Design studio') %></a>
   </div>
   <div class="admin-nav-group admin-nav-manager-tools">
-      <span class="admin-nav-label">MANAGER TOOLS</span>
-      <a href="/admin/settings" class="<%= navActive('/admin/settings')?'active':'' %>"<% if(navActive('/admin/settings')){ %> aria-current="page"<% } %>>Settings</a>
-      <a href="/admin/e-invoicing" class="<%= navActive('/admin/e-invoicing')?'active':'' %>"<% if(navActive('/admin/e-invoicing')){ %> aria-current="page"<% } %>>E-invoicing</a>
-      <a href="/admin/staff" class="<%= navActive('/admin/staff')?'active':'' %>"<% if(navActive('/admin/staff')){ %> aria-current="page"<% } %>>Staff &amp; account</a>
-      <a href="/admin/audit" class="<%= navActive('/admin/audit')?'active':'' %>"<% if(navActive('/admin/audit')){ %> aria-current="page"<% } %>>Audit trail</a>
-      <a href="/admin/gdpr" class="<%= navActive('/admin/gdpr')?'active':'' %>"<% if(navActive('/admin/gdpr')){ %> aria-current="page"<% } %>>Privacy tools</a>
-      <a href="/admin/license" class="<%= navActive('/admin/license')?'active':'' %>"<% if(navActive('/admin/license')){ %> aria-current="page"<% } %>>License</a>
+      <span class="admin-nav-label"><%= tr('MANAGER TOOLS') %></span>
+      <a href="/admin/settings" class="<%= navActive('/admin/settings')?'active':'' %>"<% if(navActive('/admin/settings')){ %> aria-current="page"<% } %>><%= tr('Settings') %></a>
+      <a href="/admin/e-invoicing" class="<%= navActive('/admin/e-invoicing')?'active':'' %>"<% if(navActive('/admin/e-invoicing')){ %> aria-current="page"<% } %>><%= tr('E-invoicing') %></a>
+      <a href="/admin/staff" class="<%= navActive('/admin/staff')?'active':'' %>"<% if(navActive('/admin/staff')){ %> aria-current="page"<% } %>><%= tr('Staff & account') %></a>
+      <a href="/admin/audit" class="<%= navActive('/admin/audit')?'active':'' %>"<% if(navActive('/admin/audit')){ %> aria-current="page"<% } %>><%= tr('Audit trail') %></a>
+      <a href="/admin/gdpr" class="<%= navActive('/admin/gdpr')?'active':'' %>"<% if(navActive('/admin/gdpr')){ %> aria-current="page"<% } %>><%= tr('Privacy tools') %></a>
+      <a href="/admin/license" class="<%= navActive('/admin/license')?'active':'' %>"<% if(navActive('/admin/license')){ %> aria-current="page"<% } %>><%= tr('License') %></a>
     </div>
-  <a class="admin-nav-preview" href="/shop">View shop ↗</a>
+  <a class="admin-nav-preview" href="/shop"><%= tr('View shop') %> ↗</a>
+  </div>
 </nav>
 <div class="admin-workspace-content" id="manager-page-content">
 <% } %>
