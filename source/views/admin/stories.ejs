@@ -6,7 +6,7 @@ const labels={live:'Live',scheduled:'Scheduled',expired:'Expired',hidden:'Hidden
 <%- include('../partials/header',{title:'Stories'}) %><%- include('../partials/admin-nav') %>
 <section class="container page-head admin-head"><%- include('../partials/back-button',{fallback:'/admin'}) %><div><span class="eyebrow">CONTENT</span><h1>Stories</h1><p>Create short store updates with a photo, product link and publication period.</p></div><a class="btn btn-dark" href="/admin/stories/new">+ Add story</a></section>
 <section class="container section manager-content-workspace">
-  <% if(error){ %><div class="alert" role="alert"><%= error %></div><% } %>
+  <% if(typeof error !== 'undefined' && error){ %><div class="alert" role="alert"><%= error %></div><% } %>
   <% if(typeof notice==='string'&&notice){ %><div class="success-alert" role="status"><%= notice %></div><% } %>
   <% if(!featureStoriesEnabled){ %><div class="alert" role="note">The public Stories page is disabled in Settings. Stories are retained, but customers cannot open the page. <a href="/admin/settings">Open Settings</a>.</div><% } %>
   <nav class="manager-order-status-tabs" aria-label="Filter stories"><% for(const [key,label] of [['','All stories'],...Object.entries(labels)]){ %><a href="/admin/stories?status=<%= key %>" class="<%= state===key?'is-selected':'' %>"<% if(state===key){ %> aria-current="page"<% } %>><%= label %> (<%= key?Number(totals[key]||0):Object.values(totals).reduce((sum,n)=>sum+Number(n||0),0) %>)</a><% } %></nav>

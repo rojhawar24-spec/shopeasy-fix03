@@ -87,8 +87,8 @@ test('category and search examples use reusable general-retail copy', () => {
   assert.match(productForm, /placeholder="lightweight, everyday, handmade"/);
   assert.doesNotMatch(shop + categories + productForm, /perfume, face cream, serum|Perfume, skincare or makeup|Serums under Skincare|floral, woody, skincare|Shoes, Clothing or Gifts|Trainers under Shoes/);
   assert.doesNotMatch(categories, /child categor<%=/, 'child-category plural must not be split across an untranslated English suffix');
-  assert.match(categories, /فئة فرعية/);
-  assert.match(categories, /پۆلی لاوەکی/);
+  assert.match(categories, /فئات فرعية/);
+  assert.match(categories, /پۆلە لاوەکییەکان/);
 });
 
 

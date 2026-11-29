@@ -4,6 +4,7 @@
 const visibleIds=typeof visibleCategoryIds!=='undefined'?visibleCategoryIds:new Set(categories.filter(c=>Number(c.active)===1).map(c=>Number(c.id)));
 const noticeSafe=typeof categoryNotice!=='undefined'?categoryNotice:'';
 const savedPhoto=editCategory?.image_url||editCategory?.imageUrl||'';
+const subcategoryLabel=({en:'Subcategories',nl:'Subcategorieën',fr:'Sous-catégories',ar:'فئات فرعية',ckb:'پۆلە لاوەکییەکان',kmr:'پۆلێن لاوەکی'})[typeof locale==='string'?locale:'en']||'Subcategories';
 const categoryEditorActive=editCategory?Boolean(Number(editCategory.active)||editCategory.active==='on'):true;
 %>
 <section class="container page-head admin-head"><%- include('../partials/back-button', { fallback: '/admin' }) %><div><span class="eyebrow">PRODUCT CATEGORIES</span><h1>Categories</h1><p>Create clear groups so customers can find products quickly, such as Clothing, Homeware or Accessories.</p></div></section>
@@ -43,7 +44,7 @@ const categoryEditorActive=editCategory?Boolean(Number(editCategory.active)||edi
         <% if(c.image_url){ %><img src="<%= safeImageUrl(c.image_url,'/assets/category-placeholder.svg') %>" alt="" width="68" height="68" loading="lazy" decoding="async" data-fallback-src="/assets/category-placeholder.svg"><% } else { %><span class="manager-category-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h7l2 3h9v12H3z"/></svg></span><% } %>
         <div><h3 data-no-translate><%= c.name %></h3><span class="field-note"><%= depth?'↳ '+(c.parent_name||'Subcategory'):'Top-level category' %></span><span class="status <%= visible?'':'off' %>"><%= visible?'Live':directActive?'Hidden by parent':'Hidden' %></span></div>
       </div>
-      <dl class="manager-category-facts"><div><dt>Direct products</dt><dd><%= Number(c.product_count||0) %></dd></div><div><dt>Subcategories</dt><dd><%= Number(c.child_count||0) %></dd></div><div><dt>Display order</dt><dd><%= Number(c.sort_order||0) %></dd></div></dl>
+      <dl class="manager-category-facts"><div><dt>Direct products</dt><dd><%= Number(c.product_count||0) %></dd></div><div><dt data-no-translate><%= subcategoryLabel %></dt><dd><%= Number(c.child_count||0) %></dd></div><div><dt>Display order</dt><dd><%= Number(c.sort_order||0) %></dd></div></dl>
       <div class="manager-category-actions">
         <a class="btn btn-dark btn-small" href="/admin/categories?edit=<%= Number(c.id) %>#category-editor">Edit</a>
         <a class="btn btn-light btn-small" href="/admin/products?category=<%= encodeURIComponent(c.slug) %>&amp;status=all" title="Manage products in this category and its subcategories">View products</a>

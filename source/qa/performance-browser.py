@@ -87,18 +87,20 @@ def main():
                                 # Mobile auto-zoom must not turn a wide layout into a false pass.
                                 values["horizontalOverflow"]=max(values["horizontalOverflow"], values["scrollWidth"]-viewport["width"])
                                 result={"profile":profile,"locale":locale,"route":route,"repeat":repeat+1,**values}
-                                # Exercise the actual mobile rail AFTER collecting cold paint metrics.
-                                # The CSS must never snap the rail to a card before the first user action.
+                                # The owner requested a wrapping collection grid, not a carousel.
+                                # Preserve all cold-paint budgets and test the actual mobile layout.
                                 if mobile and route=="/":
-                                    stage="home-rail-initial-position"
-                                    rail=page.locator("#featured .home-product-rail")
-                                    initial=rail.evaluate("""e=>({offset:e.scrollLeft,overflow:e.scrollWidth-e.clientWidth,snap:getComputedStyle(e).scrollSnapType})""")
-                                    if initial["snap"]!="none" or abs(initial["offset"])>1 or initial["overflow"]<10:
-                                        raise RuntimeError("Unexpected initial rail geometry")
-                                    stage="home-rail-manual-interaction"
-                                    page.locator("#featured .category-scroll-controls button:not([disabled])").first.click(timeout=10000)
-                                    page.wait_for_function("""initial=>Math.abs(document.querySelector('#featured .home-product-rail').scrollLeft-initial)>10""",arg=initial["offset"],timeout=5000)
-                                    result["homeRailInteraction"]={"initialOffset":initial["offset"],"manualOffset":rail.evaluate("e=>e.scrollLeft"),"snap":initial["snap"]}
+                                    stage="home-collection-grid"
+                                    grid=page.locator("#featured .product-grid-signature")
+                                    geometry=grid.evaluate("""e=>({offset:e.scrollLeft,overflow:e.scrollWidth-e.clientWidth,display:getComputedStyle(e).display,count:e.querySelectorAll('.product-card').length,columns:getComputedStyle(e).gridTemplateColumns.split(' ').length})""")
+                                    if geometry["display"]!="grid" or geometry["count"]<2 or geometry["columns"]<1 or geometry["overflow"]>1 or abs(geometry["offset"])>1:
+                                        raise RuntimeError("Collection must wrap without horizontal scrolling")
+                                    stage="home-collection-product-link"
+                                    link=grid.locator('.product-card a[href^="/product/"]').first
+                                    href=link.get_attribute("href")
+                                    if not href or not href.startswith("/product/"):
+                                        raise RuntimeError("Missing real product destination")
+                                    result["homeCollection"]={"cards":geometry["count"],"columns":geometry["columns"],"overflow":geometry["overflow"],"productLink":True}
                                 results.append(result)
                                 print("PERF_BROWSER_SAMPLE "+json.dumps(result,separators=(",",":")),flush=True)
                             except Exception as error:

@@ -24,5 +24,8 @@ test('main product image retains high priority while hidden and offscreen images
   assert.ok(enlarged,'enlarged photo element');
   assert.match(enlarged,/\bloading="lazy"/);
   assert.match(enlarged,/\bfetchpriority="low"/);
-  assert.match(html,/width="80" height="80" loading="lazy"/);
+  const thumbs=[...markup.matchAll(/<img\b[^>]*width="100" height="120"[^>]*>/g)].map(match=>match[0]);
+  assert.ok(thumbs.length>0,'gallery thumbnails');
+  for(const thumb of thumbs){assert.match(thumb,/\bloading="lazy"/);assert.match(thumb,/\bdecoding="async"/);}
+  assert.match(markup,/width="160" height="160" loading="lazy"/);
 });

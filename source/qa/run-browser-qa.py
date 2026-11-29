@@ -513,6 +513,9 @@ class Audit:
         require(result["version"] == "4.11.0", "axe-pinned-version")
         observed_locale = (page.locator("html").get_attribute("lang") or "").split("-")[0]
         observed_direction = page.locator("html").get_attribute("dir")
+        if result["violations"]:
+            # Report only rule IDs and selector targets from disposable synthetic pages.
+            print("AXE_VIOLATIONS "+json.dumps({"check":name,"rules":[{"id":item["id"],"targets":[node["target"] for node in item["nodes"]]} for item in result["violations"]]},ensure_ascii=True),flush=True)
         self.record(name, locale=observed_locale, direction=observed_direction, status="FAIL" if result["violations"] else "PASS", axe=result, manual_review="PENDING" if result["incomplete"] else "No incomplete items returned; manual conformance NOT TESTED")
 
     def responsive(self, page):
