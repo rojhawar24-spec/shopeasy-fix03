@@ -14,6 +14,7 @@ for(const key of ['TURSO_DATABASE_URL','TURSO_AUTH_TOKEN','MOLLIE_API_KEY','RESE
 
 const {db}=await import(pathToFileURL(path.join(root,'src/database.js')));
 let rebuildCount=0;
+let migrationStage='startup-schema';
 if(process.env.R27_MIGRATION_GATE==='1') {
   const nativeTransaction=db.transaction.bind(db);
   db.transaction=async function gatedMigrationTransaction(...args) {
@@ -21,17 +22,21 @@ if(process.env.R27_MIGRATION_GATE==='1') {
       if(message?.operation!=='acquire-migration-lock') throw new Error('FIXTURE_GATE_MESSAGE');
       resolve();
     }));
+    migrationStage='waiting-for-fixture-gate';
     process.send({waiting_for_migration_write:true});
     await allowed;
+    migrationStage='acquiring-migration-write';
     const tx=await nativeTransaction(...args);
+    migrationStage='migration-write-acquired';
     return new Proxy(tx,{
       get(target,key) {
         const value=Reflect.get(target,key,target);
         if(key==='execute') return async statement=>{
           const sql=typeof statement==='string'?statement:statement.sql;
-          if(/CREATE TABLE product_variants_v289_migration/i.test(sql)) rebuildCount++;
+          if(/CREATE TABLE product_variants_v289_migration/i.test(sql)){rebuildCount++;migrationStage='rebuilding-variants';}
           return value.call(target,statement);
         };
+        if(key==='commit')return async(...args)=>{migrationStage='committing-migration';const result=await value.apply(target,args);migrationStage='post-migration-startup';return result;};
         return typeof value==='function'?value.bind(target):value;
       }
     });
@@ -71,7 +76,7 @@ try {
   }
 } catch(error) {
   // Only safe diagnostics: never serialize a database statement or fixture secret.
-  console.log(JSON.stringify({import_resolved:false,code:String(error?.code||error?.name||'ERROR'),constraint_failure:/CONSTRAINT|CHECK/i.test(String(error?.code||'')+' '+String(error?.message||''))}));
+  console.log(JSON.stringify({import_resolved:false,stage:migrationStage,code:String(error?.code||error?.name||'ERROR'),constraint_failure:/CONSTRAINT|CHECK/i.test(String(error?.code||'')+' '+String(error?.message||''))}));
   process.exitCode=1;
 } finally {
   db.close();

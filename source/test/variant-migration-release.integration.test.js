@@ -46,7 +46,7 @@ function gatedImport(database) {
       clearTimeout(timer);
       if(signal||status!==0) {
         let diagnostic='unavailable';
-        try { const parsed=JSON.parse(output.trim()); diagnostic=JSON.stringify({code:parsed.code,constraint_failure:parsed.constraint_failure}); } catch {}
+        try { const parsed=JSON.parse(output.trim()); diagnostic=JSON.stringify({code:parsed.code,stage:parsed.stage,constraint_failure:parsed.constraint_failure}); } catch {}
         const error=new Error(`Migration fixture did not complete: status=${status}, signal=${signal}, diagnostic=${diagnostic}`);
         readyReject(error);reject(error);return;
       }
@@ -118,7 +118,7 @@ test('a second actual startup rechecks a migration completed while waiting for t
   }
 });
 
-test('actual local startup waits for a briefly held independent SQLite writer lock',async()=>{
+test('actual local startup waits for an independent SQLite writer lock held beyond the normal runtime retry budget',async()=>{
   const directory=fs.mkdtempSync(path.join(os.tmpdir(),'shopeasy-startup-lock-'));
   const database=path.join(directory,'shop.db');
   let connection,child,done;
@@ -133,7 +133,9 @@ test('actual local startup waits for a briefly held independent SQLite writer lo
     done=new Promise((resolve,reject)=>{child.once('error',reject);child.once('exit',(status,signal)=>{clearTimeout(watchdog);if(status!==0||signal)reject(new Error('startup failed under temporary writer lock: '+output.slice(0,250)));else resolve(JSON.parse(output.trim()));});});
     done.catch(()=>{});
     await entered;
-    await new Promise(resolve=>setTimeout(resolve,200));
+    // Hold longer than the ordinary eight-attempt lock retry schedule (1.775 s).
+    // Do not change runtime transaction limits or accept a failed import.
+    await new Promise(resolve=>setTimeout(resolve,2400));
     connection.exec('COMMIT');
     const result=await done;
     assert.equal(result.composite_schema,true);

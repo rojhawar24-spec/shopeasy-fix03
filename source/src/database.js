@@ -15,6 +15,9 @@ if (unsupportedServerlessTarget && !isPostgresPreview) {
 export const isPostgresStaging = isPostgresPreview || process.env.SHOP_DB_BACKEND === 'postgres-staging';
 let rawClient;
 let localStartupDatabase=false;
+// Startup-only retry budget covers several seconds of competing schema writes
+// on a loaded host; the ordinary runtime transaction queue retains its 8-attempt limit.
+const LOCAL_STARTUP_LOCK_ATTEMPTS=20;
 if (isPostgresStaging) {
   if (!isPostgresPreview && process.env.NODE_ENV !== 'test') throw new Error('PostgreSQL runtime is not release-certified');
   const connectionString = isPostgresPreview ? process.env.SHOP_POSTGRES_URL : process.env.SHOP_POSTGRES_TEST_URL;
@@ -68,7 +71,7 @@ localStartupDatabase=isLocalFileDatabase;
 if (isLocalFileDatabase) {
   // libSQL can replace its underlying connection; a connection-local busy_timeout
   // is not a durable guarantee. Retry explicit lock conflicts during WAL setup.
-  await retryLocalSqliteLock(()=>rawClient.execute('PRAGMA journal_mode = WAL'));
+  await retryLocalSqliteLock(()=>rawClient.execute('PRAGMA journal_mode = WAL'),LOCAL_STARTUP_LOCK_ATTEMPTS);
 }
 
 // The local-file SQLite adapter uses SQLite in-process. Concurrent transaction
@@ -85,7 +88,7 @@ export const db = rawClient;
 // A transaction's individual statements and ordinary order/customer writes
 // never use this retry path. Each local retry requires an explicit lock error.
 export function retryStartupDatabaseOperation(operation,connection=db) {
-  return localStartupDatabase&&connection===db?retryLocalSqliteLock(operation):operation();
+  return localStartupDatabase&&connection===db?retryLocalSqliteLock(operation,LOCAL_STARTUP_LOCK_ATTEMPTS):operation();
 }
 
 export async function execute(sql, connection = db) {

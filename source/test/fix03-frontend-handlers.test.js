@@ -52,7 +52,8 @@ test('FIX03 UI-001: retired AI has no browser request handler or accessible cont
 });
 test('FIX03 UI-001: retired assistant API fails closed even when a legacy client submits a question',()=>{
   const server=read('src/server.js');
-  const route=server.match(/app\.post\('\/api\/ai\/search-assistant',\(req,res\)=>\{[^\n]+?\}\);/);
+  // Match the complete single-line declaration, not the inner res.json(...) call.
+  const route=server.match(/^app\.post\('\/api\/ai\/search-assistant',\(req,res\)=>\{[^\r\n]*\}\);$/m);
   assert.ok(route);
   const callbacks=[];
   vm.runInNewContext(route[0],{app:{post:(_path,fn)=>callbacks.push(fn)}});
