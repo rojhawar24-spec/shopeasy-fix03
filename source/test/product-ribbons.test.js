@@ -27,7 +27,7 @@ test('all storefront locales have an arrival label and correct direction',()=>{
 });
 test('the SQL uses a shared status for the arrival filter and the listing and detail ribbon',()=>{
  assert.match(db,/if\(newOnly\) conditions\.push\(`p\.active=1 AND \(\$\{productArrivalStatusSql\}\)=1`\)/);
- assert.equal((db.match(/\$\{productArrivalStatusSql\} AS is_new_arrival/g)||[]).length,2);
+ assert.equal((db.match(/\$\{productArrivalStatusSql\} AS is_new_arrival/g)||[]).length,3);
 });
 test('ribbon CSS is edge-aligned, non-interactive, contrast-safe and RTL-aware',()=>{
  const css=appearanceCss({});
