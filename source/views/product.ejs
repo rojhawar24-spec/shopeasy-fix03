@@ -84,25 +84,6 @@
     </section>
   </div>
 </section>
-<% if(appearance.stockAlerts && Number(product.available_stock||0)===0){ %>
-<section class="panel engagement-panel container" aria-labelledby="stock-alert-title"><h2 id="stock-alert-title"><%= customerText(locale==='nl'?'Een melding bij nieuwe voorraad':locale==='ckb'?'ئاگادارکردنەوەی بەردەستبوون':locale==='ar'?'تنبيه عند توفر المنتج':'Email me when available') %></h2>
-<p><%= customerText("No message is sent until you confirm your email. One alert per request.") %></p>
-<% if(alertNotice==='check-email'){ %><p role="status"><%= customerText("Check your inbox to confirm the stock alert.") %></p><% } else if(alertNotice==='unavailable'){ %><p role="alert"><%= customerText("Email alerts are not configured yet.") %></p><% } else if(alertNotice==='invalid'){ %><p role="alert"><%= customerText("Enter a valid email address.") %></p><% } %>
-<form method="post" action="/stock-alerts/request" class="engagement-inline-form"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="productId" value="<%= product.id %>"><label for="stock-alert-email"><%= customerText("Email address") %></label><input type="email" id="stock-alert-email" name="email" autocomplete="email" maxlength="254" required><button type="submit" class="btn btn-dark"><%= customerText("Notify me") %></button></form>
-</section><% } %>
-<% if(appearance.reviews){ %>
-<section class="container section reviews-panel" id="reviews" aria-labelledby="reviews-title"><div class="section-head"><div><span class="eyebrow"><%= customerText("VERIFIED PURCHASES") %></span><h2 id="reviews-title"><%= customerText(locale==='nl'?'Beoordelingen':locale==='ckb'?'هەڵسەنگاندنەکان':locale==='ar'?'التقييمات':'Customer reviews') %></h2></div><strong><%= reviewStats.count ? `${reviewStats.average.toFixed(1)} / 5 · ${reviewStats.count}` : 'No published reviews yet' %></strong></div>
-<% if(reviewNotice==='pending'){ %><p role="status" class="success-alert"><%= customerText("Review received. It will appear after moderation.") %></p><% } else if(reviewNotice==='not-eligible'){ %><p role="alert"><%= customerText("Reviews are only available after a completed order on your account. Please check your rating and text.") %></p><% } %>
-<div class="review-grid"><% reviews.forEach(review=>{ %><article class="panel review-card"><span aria-label="<%= review.rating %> out of 5 stars"><%= '★'.repeat(review.rating) %><%= '☆'.repeat(5-review.rating) %></span><h3 data-no-translate><%= review.title %></h3><p data-no-translate><%= review.body %></p><small><%= customerText("Verified purchase · ") %><%= customerText(locale==='nl'?'Geverifieerde koper':locale==='ckb'?'کڕیاری پشتڕاستکراو':locale==='ar'?'مشتري موثّق':'Verified buyer') %> · <%= review.created_at %></small></article><% }) %></div>
-<% if(canReview){ %><form method="post" action="/products/<%= product.id %>/reviews" class="panel form-stack engagement-review-form"><input type="hidden" name="_csrf" value="<%= csrf %>"><h3><%= customerText("Review your purchase") %></h3><label for="review-rating"><%= customerText("Rating") %></label><select name="rating" id="review-rating" required><option value=""><%= customerText("Choose a rating") %></option><% for(let n=5;n>=1;n--){ %><option value="<%= n %>"><%= n %> / 5</option><% } %></select><label for="review-title"><%= customerText("Review title") %></label><input name="title" id="review-title" required minlength="3" maxlength="100"><label for="review-body"><%= customerText("Your review") %></label><textarea name="body" id="review-body" rows="4" required minlength="15" maxlength="2000"></textarea><button class="btn btn-dark" type="submit"><%= customerText("Submit for approval") %></button></form><% } %>
-</section>
-<% } %>
-<% if(featureRelatedProductsEnabled&&Array.isArray(relatedProducts)&&relatedProducts.length){ %>
-<section class="container section product-discovery-section related-products-section" aria-labelledby="related-products-title">
-  <div class="section-head product-discovery-heading"><div><span class="eyebrow"><%= customerText("KEEP EXPLORING") %></span><h2 id="related-products-title"><%= customerText("You may also like") %></h2><p><%= customerText("Discover more from this shop.") %></p></div><a class="btn btn-light btn-small product-discovery-all" href="/shop"><%= customerText("View all products ") %><span aria-hidden="true">→</span></a></div>
-  <div class="product-grid shop-grid product-grid-signature product-discovery-grid" data-product-discovery="related"><% relatedProducts.forEach(p=>{ %><%- include('partials/product-card',{p:p}) %><% }) %></div>
-</section>
-<% } %>
 <% const visibleArrivals=(typeof newArrivalPreview!=='undefined'&&Array.isArray(newArrivalPreview)?newArrivalPreview:[]).filter(p=>p&&p.slug&&p.name).slice(0,6); if(visibleArrivals.length){
 const arrivalLabels=({
 en:{prev:'Previous products',next:'Next products',pause:'Pause automatic movement',play:'Resume automatic movement',new:'NEW',title:'New in the shop',all:'View all'},
@@ -132,12 +113,18 @@ const arrivalDir=['ckb','kmr','ar'].includes(locale)?'rtl':'ltr';
     <div class="product-news-track">
       <% visibleArrivals.forEach(p=>{ %>
         <a class="product-news-card" data-news-card dir="<%= arrivalDir %>" href="/product/<%= encodeURIComponent(p.slug) %>" aria-label="<%= p.name %>">
-          <div class="product-news-media"><img src="<%= safeImageUrl(p.image_url) %>" data-fallback-src="/assets/product-placeholder.svg" alt="" width="600" height="450" loading="lazy" decoding="async"><span class="product-news-label"><%= arrivalLabels.new %></span></div>
+          <div class="product-news-media"><img src="<%= safeImageUrl(p.image_url) %>" data-fallback-src="/assets/product-placeholder.svg" alt="" width="160" height="160" loading="lazy" decoding="async"></div>
           <div class="product-news-info"><div class="product-news-copy"><% if(p.category_name){ %><span class="product-news-category" data-no-translate><%= p.category_name %></span><% } %><h3 data-no-translate dir="auto"><%= p.name %></h3><strong dir="auto"><%= formatPrice(app.locals.effectivePrice(p),currency) %></strong></div><span class="product-news-arrow" aria-hidden="true">↗</span></div>
         </a>
       <% }) %>
     </div>
   </div>
+</section>
+<% } %>
+<% if(featureRelatedProductsEnabled&&Array.isArray(relatedProducts)&&relatedProducts.length){ %>
+<section class="container section product-discovery-section related-products-section" aria-labelledby="related-products-title">
+  <div class="section-head product-discovery-heading"><div><span class="eyebrow"><%= customerText("KEEP EXPLORING") %></span><h2 id="related-products-title"><%= customerText("You may also like") %></h2><p><%= customerText("Discover more from this shop.") %></p></div><a class="btn btn-light btn-small product-discovery-all" href="/shop"><%= customerText("View all products ") %><span aria-hidden="true">→</span></a></div>
+  <div class="product-grid shop-grid product-grid-signature product-discovery-grid" data-product-discovery="related"><% relatedProducts.forEach(p=>{ %><%- include('partials/product-card',{p:p}) %><% }) %></div>
 </section>
 <% } %>
 <% if(appearance.stickyPurchase && Number(product.available_stock||0)>0){ %><div class="product-mobile-purchase"><button type="button" data-purchase-focus><%= customerText(locale==='nl'?'Kies opties en voeg toe':locale==='ckb'?'هەڵبژێرە و زیاد بکە':locale==='ar'?'اختر وأضف للسلة':'Choose options & add to bag') %> · <%= formatPrice(app.locals.effectivePrice(product),currency) %></button></div><% } %>

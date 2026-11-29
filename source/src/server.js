@@ -1434,7 +1434,7 @@ app.get('/product/:slug',async(req,res)=>{
   const isManager=String(req.user?.role||'').trim().toLowerCase()==='manager';
   // Fetch persisted history/reservation facts only for managers so the customer
   // page can show safe lifecycle controls without adding cost to normal browsing.
-  const [currency,variants,images,relatedCandidates,shippingFeeSetting,shippingZoneRulesText,deliveryCountriesSetting,managerProduct,reviewData,arrivalCandidates]=await Promise.all([
+  const [currency,variants,images,relatedCandidates,shippingFeeSetting,shippingZoneRulesText,deliveryCountriesSetting,managerProduct,arrivalCandidates]=await Promise.all([
     getSetting('currency',DEFAULT_STORE_CURRENCY),
     listProductVariants(product.id),
     listProductImages(product.id),
@@ -1443,7 +1443,6 @@ app.get('/product/:slug',async(req,res)=>{
     getSetting('shipping_zone_rules',''),
     getSetting('delivery_countries',''),
     isManager?getProductById(product.id):Promise.resolve(null),
-    res.locals.appearance.reviews ? Promise.all([visibleReviews(product.id),reviewSummary(product.id),req.user?.role==='customer'?userCanReview(req.user.id,product.id):Promise.resolve(false)]) : Promise.resolve([[],{count:0,average:0},false]),
     listProducts({onlyActive:true,newOnly:true,inStockOnly:true,sort:'newest',limit:7,offset:0}).catch(()=>[])
   ]);
   const deliveryCountries=normalizeDeliveryCountries(deliveryCountriesSetting);
@@ -1491,8 +1490,7 @@ app.get('/product/:slug',async(req,res)=>{
     crumbs.push({'@type':'ListItem',position:crumbs.length+1,name:product.name,item:productUrl});
     res.locals.breadcrumbJsonLdSafe=serializeJsonLdSafely({'@context':'https://schema.org','@type':'BreadcrumbList',itemListElement:crumbs});
   }
-  const [reviews,reviewStats,canReview]=reviewData;
-  render(res,'product',{product,managerProduct,isManager,variants,images,shippingDisplay,selectedVariantId,relatedProducts,newArrivalPreview,reviews,reviewStats,canReview,reviewNotice:cleanText(req.query.review,24),alertNotice:cleanText(req.query.alert,24),description:String(product.short_description||product.description||'').slice(0,290),productJsonLdSafe,cartError:safeCartError(req.query.cartError),added:req.query.added==='1'});
+  render(res,'product',{product,managerProduct,isManager,variants,images,shippingDisplay,selectedVariantId,relatedProducts,newArrivalPreview,description:String(product.short_description||product.description||'').slice(0,290),productJsonLdSafe,cartError:safeCartError(req.query.cartError),added:req.query.added==='1'});
 });
 
 app.get('/wishlist',requireAuth,async(req,res)=>{

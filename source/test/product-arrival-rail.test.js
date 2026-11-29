@@ -5,7 +5,7 @@ import {fileURLToPath} from 'node:url';
 import ejs from 'ejs';
 import {selectNewDiscoveryProducts,selectRelatedDiscoveryProducts} from '../src/product-discovery.js';
 const source=fs.readFileSync(new URL('../views/product.ejs',import.meta.url),'utf8');
-const fragment=source.slice(source.indexOf('<% if(featureRelatedProductsEnabled&&Array.isArray(relatedProducts)'),source.indexOf('<% if(appearance.stickyPurchase'));
+const fragment=source.slice(source.indexOf('<% const visibleArrivals='),source.indexOf('<% if(appearance.stickyPurchase'));
 const make=(id,stock=1)=>({id,slug:'item-'+id,name:id===1?'Long <script> product & name':'Item '+id,image_url:'/assets/product-placeholder.svg',price_cents:1295,available_stock:stock,active:1,category_name:'Collection'});
 const render=(related,arrivals,locale='en',enabled=true)=>ejs.render(fragment,{featureRelatedProductsEnabled:enabled,relatedProducts:related,newArrivalPreview:arrivals,locale,appearance:{motion:true,quickView:true,compare:true},isLoggedIn:false,featureWishlistEnabled:false,wishlistIds:new Set(),customerText:x=>x,pageText:x=>x,safeImageUrl:x=>x,formatPrice:()=> '€12.95',currency:'EUR',app:{locals:{effectivePrice:p=>p.price_cents,discountPercent:()=>0}}},{filename:fileURLToPath(new URL('../views/product.ejs',import.meta.url))});
 test('recommendation selection is unique, stock-aware and excludes the viewed product and new arrivals',()=>{
@@ -27,6 +27,8 @@ test('actual EJS renders related cards and a distinct unique new-arrivals rail i
     assert.match(html,new RegExp('class="product-news-card" data-news-card dir="'+(['ar','ckb','kmr'].includes(locale)?'rtl':'ltr')+'"'));
     assert.equal((html.match(/data-product-discovery="related"/g)||[]).length,1);
     assert.equal((html.match(/data-product-news data-motion=/g)||[]).length,1);
+    assert.ok(html.indexOf('data-product-news data-motion=')<html.indexOf('data-product-discovery="related"'));
+    assert.doesNotMatch(html,/product-news-label/);
     assert.doesNotMatch(html,/data-product-arrival-rail|data-arrival-repeat|arrival-studio-viewport|related-products-grid|<script>/);
     assert.match(html,/Long &lt;script&gt; product &amp; name/);
     assert.match(html,/href="\/shop\?sort=newest"/);
@@ -54,4 +56,14 @@ test('related products remain vertical; only new arrivals can scroll horizontall
   const js=fs.readFileSync(new URL('../public/js/retail-2027.js',import.meta.url),'utf8');
   assert.doesNotMatch(js,/data-product-arrival-rail|data-arrival-repeat/);
   assert.match(js,/HOME ARRIVALS END/);
+});
+
+test('stock alert and review sections are removed from the public product view, even when old settings are enabled',()=>{
+  assert.doesNotMatch(source,/Email me when available|No published reviews yet|VERIFIED PURCHASES|Customer reviews|stock-alerts\/request|engagement-review-form|reviews-panel|stock-alert-title/);
+  const css=fs.readFileSync(new URL('../public/css/product-discovery.css',import.meta.url),'utf8');
+  assert.match(css,/min-height:98px/);
+  assert.match(css,/inline-size:76px;block-size:76px/);
+  assert.match(css,/inline-size:64px;block-size:64px/);
+  assert.match(css,/data-news-count="3"\]\{max-inline-size:min\(100%,700px\)/);
+  assert.match(css,/flex:0 0 min\(252px,85%\)/);
 });
