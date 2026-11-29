@@ -85,6 +85,95 @@
   }
   // HOME ARRIVALS END
 
+  // PRODUCT ARRIVAL RAIL START
+  // One real link per product, native scrolling, and no transform resets on focus.
+  // Automatic movement advances one card at a time and reverses at the ends.
+  const productArrivalRail = q('[data-product-arrival-rail]');
+  if(productArrivalRail){
+    const viewport=productArrivalRail.querySelector('.arrival-studio-viewport');
+    const cards=[...productArrivalRail.querySelectorAll('.arrival-studio-card')];
+    const controls=productArrivalRail.querySelector('[data-arrival-rail-controls]');
+    const previous=productArrivalRail.querySelector('[data-arrival-rail-prev]');
+    const next=productArrivalRail.querySelector('[data-arrival-rail-next]');
+    const pause=productArrivalRail.querySelector('[data-arrival-rail-pause]');
+    if(viewport&&controls&&previous&&next&&cards.length>1){
+      const reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
+      let timer=0, direction=1, visible=false, autoMoving=false;
+      const end=()=>Math.max(0,viewport.scrollWidth-viewport.clientWidth);
+      const overflow=()=>end()>3;
+      const syncControls=()=>{
+        const hide=!overflow();
+        if(hide&&controls.contains(document.activeElement))productArrivalRail.querySelector('.arrival-studio-actions>a')?.focus();
+        controls.hidden=hide;
+        previous.setAttribute('aria-disabled',String(viewport.scrollLeft<=3));
+        next.setAttribute('aria-disabled',String(viewport.scrollLeft>=end()-3));
+      };
+      const stop=()=>{
+        window.clearTimeout(timer);timer=0;
+        if(autoMoving){viewport.scrollTo({left:viewport.scrollLeft,behavior:'instant'});autoMoving=false;}
+      };
+      const move=step=>{
+        const current=viewport.scrollLeft,max=end(),left=viewport.getBoundingClientRect().left;
+        const positions=[0,...cards.map(card=>Math.min(max,Math.max(0,card.getBoundingClientRect().left-left+current-2))),max].sort((a,b)=>a-b);
+        const target=step>0?positions.find(n=>n>current+3):positions.slice().reverse().find(n=>n<current-3);
+        if(target===undefined)return false;
+        viewport.scrollTo({left:target,behavior:reduced.matches?'instant':'smooth'});
+        return true;
+      };
+      const allowed=()=>Boolean(pause&&!pause.checked&&!reduced.matches&&visible&&overflow()&&!document.hidden
+        &&!productArrivalRail.matches(':focus-within')&&!productArrivalRail.matches(':hover'));
+      const schedule=()=>{
+        window.clearTimeout(timer);timer=0;
+        if(!allowed())return;
+        timer=window.setTimeout(()=>{
+          if(!allowed())return;
+          if(viewport.scrollLeft>=end()-3)direction=-1;
+          else if(viewport.scrollLeft<=3)direction=1;
+          autoMoving=move(direction);
+          schedule();
+        },5000);
+      };
+      const manualMove=step=>{stop();move(step);syncControls();schedule();};
+      previous.addEventListener('click',()=>manualMove(-1));
+      next.addEventListener('click',()=>manualMove(1));
+      const syncPause=()=>{
+        if(pause){
+          const label=pause.closest('label');
+          if(label)label.title=pause.checked?pause.dataset.resumeLabel:pause.dataset.pauseLabel;
+        }
+        stop();schedule();
+      };
+      pause?.addEventListener('change',syncPause);
+      productArrivalRail.addEventListener('pointerenter',stop);
+      productArrivalRail.addEventListener('pointerleave',schedule);
+      productArrivalRail.addEventListener('focusin',stop);
+      productArrivalRail.addEventListener('focusout',()=>requestAnimationFrame(schedule));
+      viewport.addEventListener('pointerdown',event=>{
+        stop();
+        if(event.pointerType==='touch'&&pause){pause.checked=true;syncPause();}
+      },{passive:true});
+      viewport.addEventListener('scroll',syncControls,{passive:true});
+      viewport.addEventListener('scrollend',()=>{autoMoving=false;syncControls();});
+      document.addEventListener('visibilitychange',()=>{stop();schedule();});
+      const preferenceChanged=()=>{stop();schedule();};
+      if(reduced.addEventListener)reduced.addEventListener('change',preferenceChanged);
+      else reduced.addListener?.(preferenceChanged);
+      const resize=()=>{stop();syncControls();schedule();};
+      if(typeof ResizeObserver==='function')new ResizeObserver(resize).observe(viewport);
+      else window.addEventListener('resize',resize);
+      if(typeof IntersectionObserver==='function'){
+        new IntersectionObserver(entries=>{
+          visible=entries.some(entry=>entry.isIntersecting);
+          if(!visible)stop();else schedule();
+        },{threshold:0.15}).observe(viewport);
+      }
+      // Without IntersectionObserver retain the native manual rail, not an
+      // animation that could run while its content is outside the viewport.
+      syncControls();
+    }
+  }
+  // PRODUCT ARRIVAL RAIL END
+
   // User-initiated theme preference; not analytics and never sent to the server.
   const themeButtons=[...document.querySelectorAll('[data-theme-toggle]')];
   if(themeButtons.length){

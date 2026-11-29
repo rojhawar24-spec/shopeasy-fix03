@@ -2204,3 +2204,23 @@ body.is-storefront-app.shop-filters-js-ready .shop-filter-refined .shop-sort-sub
 
 body.is-storefront-app .new-arrivals-section:not(.arrival-motion-ready) .arrival-ribbon-track{animation-play-state:paused}
 body.is-storefront-app .new-arrivals-section .arrival-ribbon-track{contain:layout}
+
+/* Product-detail new arrivals: single native, bounded, clickable rail. */
+body.is-storefront-app .arrival-studio[data-product-arrival-rail]{padding:clamp(12px,1.5vw,20px);margin-block:18px 26px}
+body.is-storefront-app .arrival-studio[data-product-arrival-rail] .mini-arrivals-heading{margin-block-end:10px;flex-wrap:wrap}
+body.is-storefront-app .arrival-studio[data-product-arrival-rail] .arrival-studio-actions{gap:10px;flex-wrap:wrap}
+body.is-storefront-app .arrival-studio[data-product-arrival-rail] .arrival-rail-controls{display:flex;align-items:center;gap:6px;direction:ltr}
+body.is-storefront-app .arrival-studio[data-product-arrival-rail] .arrival-rail-controls[hidden]{display:none}
+body.is-storefront-app .arrival-studio[data-product-arrival-rail] .arrival-rail-button{display:grid;place-items:center;flex:none;width:44px;height:44px;padding:0;border:1px solid var(--line);border-radius:11px;background:var(--surface-soft);color:var(--text);cursor:pointer}
+body.is-storefront-app .arrival-studio[data-product-arrival-rail] .arrival-rail-button[aria-disabled=true]{opacity:.55;cursor:default}
+body.is-storefront-app .arrival-studio[data-product-arrival-rail] .arrival-rail-button:focus-visible{outline:2px solid var(--focus,var(--brand-primary));outline-offset:2px}
+body.is-storefront-app .arrival-studio[data-product-arrival-rail] .arrival-studio-viewport{overflow-x:auto;overflow-y:hidden;scroll-behavior:auto;overscroll-behavior-inline:contain;scrollbar-width:thin}
+body.is-storefront-app .arrival-studio[data-product-arrival-rail] .arrival-studio-track{width:max-content;min-width:100%;animation:none;transform:none;will-change:auto}
+body.is-storefront-app .arrival-studio[data-product-arrival-rail] .arrival-studio-group{direction:ltr;flex:none;min-width:0;width:max-content;gap:10px;padding:4px 2px 6px}
+body.is-storefront-app .arrival-studio[data-product-arrival-rail] .arrival-studio-card{flex:none;width:clamp(218px,24vw,300px);min-height:94px;max-width:300px;padding:10px;gap:12px;transform:none;transition:border-color .18s,background .18s;align-items:center}
+body.is-storefront-app .arrival-studio[data-product-arrival-rail] .arrival-studio-card img{width:72px;height:72px;object-fit:contain;background:transparent}
+body.is-storefront-app .arrival-studio[data-product-arrival-rail] .arrival-studio-card>span{min-width:0;flex:1}
+body.is-storefront-app .arrival-studio[data-product-arrival-rail] .arrival-studio-card strong{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;line-height:1.35}
+body.is-storefront-app .arrival-studio[data-product-arrival-rail] .arrival-studio-card:focus-visible{outline:2px solid var(--focus,var(--brand-primary));outline-offset:-3px}
+@media(max-width:600px){body.is-storefront-app .arrival-studio[data-product-arrival-rail] .arrival-studio-actions{margin-inline-start:0}body.is-storefront-app .arrival-studio[data-product-arrival-rail] .arrival-studio-card{width:236px;min-height:84px}body.is-storefront-app .arrival-studio[data-product-arrival-rail] .arrival-studio-card img{width:62px;height:62px}}
+@media(prefers-reduced-motion:reduce){body.is-storefront-app .arrival-studio[data-product-arrival-rail] .arrival-studio-pause{display:none}body.is-storefront-app .arrival-studio[data-product-arrival-rail] .arrival-studio-card{transition:none}}

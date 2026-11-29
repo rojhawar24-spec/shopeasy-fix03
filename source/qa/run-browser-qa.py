@@ -721,6 +721,48 @@ class Audit:
                     mobile_menu=mobile, focus_contained=True, escape_returns_visible_control=True,
                     button_returns_visible_control=True, queued_close_preserves_focus=True, cycles=6)
 
+    def product_arrival_rail(self, page, locale, width):
+        page.set_viewport_size({"width": width, "height": 900})
+        require(self.goto(page, "/product/qa-product-11").status == 200, "arrival-product-http200")
+        self.dismiss(page)
+        rail = page.locator("[data-product-arrival-rail]")
+        rail.scroll_into_view_if_needed()
+        viewport = rail.locator(".arrival-studio-viewport")
+        cards = rail.locator(".arrival-studio-card")
+        require(cards.count() == 6, "arrival-six-real-products")
+        links = cards.evaluate_all("els=>els.map(e=>e.getAttribute('href'))")
+        require(len(set(links)) == 6 and all(link.startswith("/product/qa-product-") for link in links), "arrival-unique-destinations")
+        require(rail.locator("[data-arrival-copy]").count() == 0, "arrival-no-clones")
+        require(cards.evaluate_all("els=>els.every(e=>{const r=e.getBoundingClientRect();return r.width>=210&&r.width<=302&&r.height>=70&&e.querySelector('img')&&e.querySelector('strong').textContent.trim()})"), "arrival-bounded-nonempty-cards")
+        require(viewport.evaluate("e=>e.scrollWidth>e.clientWidth+3"), "arrival-fixture-overflows")
+        controls = rail.locator("[data-arrival-rail-controls]")
+        controls.wait_for(state="visible")
+        pause = rail.locator("[data-arrival-rail-pause]")
+        pause.wait_for(state="visible")
+        pause.check()
+        require(pause.is_checked(), "arrival-pause-checked")
+        before = viewport.evaluate("e=>e.scrollLeft")
+        page.wait_for_timeout(150)
+        require(abs(viewport.evaluate("e=>e.scrollLeft")-before)<2, "arrival-pause-preserves-position")
+        next_button = rail.locator("[data-arrival-rail-next]")
+        next_button.press("Enter")
+        page.wait_for_function("(before)=>document.querySelector('#arrival-product-viewport').scrollLeft>before+10", arg=before)
+        page.wait_for_timeout(500)
+        pos = viewport.evaluate("e=>e.scrollLeft")
+        # Focusing a currently visible original card must never reset the row.
+        visible_card = cards.evaluate_all("els=>{const v=document.querySelector('#arrival-product-viewport').getBoundingClientRect();return els.findIndex(e=>{const r=e.getBoundingClientRect();return r.left>=v.left-1&&r.right<=v.right+1})}")
+        require(visible_card >= 0, "arrival-visible-target")
+        card = cards.nth(visible_card)
+        card.focus()
+        require(abs(viewport.evaluate("e=>e.scrollLeft")-pos)<5, "arrival-focus-no-jump")
+        require(card.evaluate("e=>e===document.activeElement"), "arrival-native-focus")
+        target = card.get_attribute("href")
+        card.click()
+        page.wait_for_url(self.fixture.base + target, wait_until="domcontentloaded")
+        require(page.locator("h1").count()==1, "arrival-real-destination")
+        self.record("Product arrival rail", locale=locale, width=width, unique_links=True,
+                    bounded_cards=True, pause_preserves_position=True, focus_no_jump=True, native_click=True)
+
     def public(self):
         routes = ["/", "/shop", "/category/qa-collection", "/product/qa-product-1", "/product/qa-product-11", "/cart", "/login", "/register", "/forgot-password", "/order-lookup", "/stories", "/contact", "/faq", "/privacy", "/terms", "/shipping-returns", "/imprint", "/cookies", "/withdrawal-form"]
         axe_routes = {"/", "/shop", "/product/qa-product-11", "/login", "/register", "/contact", "/faq"}
@@ -804,6 +846,8 @@ class Audit:
                         for width in sorted({min(self.args.widths), max(self.args.widths)}):
                             self.run(f"Cookie keyboard {locale} {width}", lambda width=width: self.cookie_keyboard(page, locale, width))
                 self.run(f"Public {locale} {route}", check)
+            for width in self.args.widths:
+                self.run(f"Product arrival rail {locale} {width}", lambda width=width: self.product_arrival_rail(page, locale, width))
             context.close()
             context = self.context(java_script_enabled=False)
             context.add_cookies([{"name": "shop_lang", "value": locale, "url": self.fixture.base}])

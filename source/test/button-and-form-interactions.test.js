@@ -129,6 +129,8 @@ test('every non-submit button in EJS has a matching app.js interaction handler',
     { attribute: 'data-quick-view', handler: /closest\('\[data-quick-view\]'\)/, source:'retail' },
     { attribute: 'data-compare-add', handler: /closest\('\[data-compare-add\]'\)/, source:'retail' },
     { attribute: 'data-purchase-focus', handler: /mobilePurchase[\s\S]*?addEventListener\('click'/, source:'retail' },
+    { attribute: 'data-arrival-rail-prev', handler: /previous\.addEventListener\('click',\(\)=>manualMove\(-1\)\)/, source:'retail' },
+    { attribute: 'data-arrival-rail-next', handler: /next\.addEventListener\('click',\(\)=>manualMove\(1\)\)/, source:'retail' },
 
   ];
   const pageSpecificHandlers = [
