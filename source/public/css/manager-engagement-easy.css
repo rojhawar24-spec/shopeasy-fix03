@@ -1,0 +1,30 @@
+/* Scoped manager financial and engagement controls. */
+body.is-admin-app .manager-engagement-workspace{display:grid;gap:16px;min-width:0}
+body.is-admin-app .manager-engagement-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:start}
+body.is-admin-app .manager-engagement-metrics{grid-template-columns:repeat(3,minmax(0,1fr))}
+body.is-admin-app .manager-engagement-metrics article{display:grid;gap:8px;padding:14px;min-width:0}
+body.is-admin-app .manager-engagement-metrics strong{font-size:clamp(1rem,2vw,1.35rem);overflow-wrap:anywhere}
+body.is-admin-app .manager-engagement-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px;padding:14px;min-width:0}
+body.is-admin-app .manager-engagement-head>div{flex:1 1 200px;min-width:0}
+body.is-admin-app .manager-engagement-head h2,body.is-admin-app .manager-engagement-form h2,body.is-admin-app .manager-engagement-form h3{margin:0 0 6px;font-size:1.13rem;line-height:1.4;overflow-wrap:anywhere}
+body.is-admin-app .manager-engagement-head p,body.is-admin-app .manager-engagement-form p{margin-block:0;line-height:1.6}
+body.is-admin-app .manager-engagement-form{display:grid;gap:12px;padding:16px;min-width:0;overflow-wrap:anywhere}
+body.is-admin-app .manager-gift-code{display:grid;gap:12px;padding:18px;border:1px solid var(--line);border-radius:11px}
+body.is-admin-app .manager-gift-code code{display:block;max-width:100%;user-select:all;overflow-wrap:anywhere;white-space:normal;padding:14px;background:var(--surface-soft);border-radius:8px;font-size:1rem}
+body.is-admin-app .manager-engagement-counts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:0}
+body.is-admin-app .manager-engagement-counts div{border:1px solid var(--line);border-radius:8px;padding:9px;min-width:0}
+body.is-admin-app .manager-engagement-counts dt,body.is-admin-app .manager-review-meta dt{font-size:.8rem;color:var(--muted)}
+body.is-admin-app .manager-engagement-counts dd{margin:5px 0 0;font-weight:650;font-size:1.25rem}
+body.is-admin-app .manager-review-meta{display:grid;gap:8px;margin:0}
+body.is-admin-app .manager-review-meta dd{margin:3px 0;overflow-wrap:anywhere}
+body.is-admin-app .manager-campaign-message{white-space:pre-wrap;overflow-wrap:anywhere}
+body.is-admin-app .manager-review-stars{font-weight:650;color:var(--text);font-variant-numeric:tabular-nums}
+body.is-admin-app .manager-review-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+body.is-admin-app .manager-review-actions form{margin:0;min-width:0}
+body.is-admin-app .manager-review-actions .btn{width:100%}
+body.is-admin-app .manager-engagement-workspace summary{cursor:pointer;min-height:44px;padding-block:10px;font-weight:600}
+body.is-admin-app .manager-engagement-workspace .btn{min-height:44px;white-space:normal}
+body.is-admin-app .manager-engagement-workspace :is(a,button,summary,input,textarea):focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+body.is-admin-app #gift-ledger{scroll-margin-block-start:calc(var(--header-desktop,90px) + 14px)}
+@media(max-width:850px){body.is-admin-app .manager-engagement-grid{grid-template-columns:1fr}body.is-admin-app .manager-engagement-metrics{grid-template-columns:repeat(auto-fit,minmax(min(100%,165px),1fr))}}
+@media(max-width:420px){body.is-admin-app .manager-review-actions{grid-template-columns:1fr}body.is-admin-app .manager-engagement-form{padding:12px}}

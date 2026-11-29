@@ -56,7 +56,7 @@ import { resolvePublicBaseUrl, warnIfProductionBaseUrlMisconfigured } from './st
 import { resolveSettingsCurrency, resolveDeliveryCountries, readSettingsStringField, CURRENCY_SENSITIVE_COUPON_WHERE } from './settings-inputs.js';
 import { readShopFilters, normalizeCatalogSort } from './shop-filters.js';
 import { normalizeAppearance, appearanceCss, APPEARANCE_SWITCHES, validPrimary, safeHex, allowedFonts } from './store-appearance.js';
-import { emailAddress, validActionToken, subscribeNewsletter, confirmNewsletter, unsubscribeNewsletter, createStockAlert, confirmStockAlert, claimStockAlerts, finishStockAlert, userCanReview, submitVerifiedReview, visibleReviews, reviewSummary, pendingReviews, moderateReview, createNewsletterCampaign, listNewsletterCampaigns, newsletterSubscriberCount, newsletterSubscriberActive, claimNewsletterBatch, finishNewsletterDelivery } from './customer-engagement.js';
+import { emailAddress, validActionToken, subscribeNewsletter, confirmNewsletter, unsubscribeNewsletter, createStockAlert, confirmStockAlert, claimStockAlerts, finishStockAlert, userCanReview, submitVerifiedReview, visibleReviews, reviewSummary, pendingReviews, reviewModerationRevision, reviewModerationCounts, moderateReview, createNewsletterCampaign, listNewsletterCampaigns, newsletterSubscriberCount, newsletterSubscriberActive, claimNewsletterBatch, finishNewsletterDelivery } from './customer-engagement.js';
 import { parseShippingZoneRules, parseTaxRules, selectCommerceRule, calculateConfiguredTax, normalizeCommerceRuleText, normalizeCommerceDestinationValue, normalizeCommercePostalCode } from './commerce-rules.js';
 import { PAYMENT_MODES, PAYMENT_PROVIDER_IDS, PAYMENT_PROVIDER_DIRECTORY, MERCHANT_COUNTRY_OPTIONS, getPaymentProviderStatus, normalizePaymentMode, normalizePaymentProvider, createMollieCardPayment, getMolliePayment, validateMolliePaymentForOrder, parseProviderAmount, parseMollieFinancialSnapshot, buildMollieCredentialFingerprint } from './services/payment-providers.js';
 import { normalizeBankTransferConfig, parseBankTransferSnapshot } from './services/bank-transfer.js';
@@ -2710,19 +2710,29 @@ app.post('/products/:id/reviews',requireAuth,engagementLimiter,async(req,res)=>{
 });
 // Explicit owner-run email campaigns, with hard batch limits and double opt-in.
 const newsletterSendLimiter=makeRateLimiter('newsletter-sends',{windowMs:60*60*1000,max:30,standardHeaders:true,legacyHeaders:false,message:'Email sending rate limit reached.'});
-app.get('/admin/newsletter',requireManager,async(req,res)=>render(res,'admin/newsletter',{campaigns:await listNewsletterCampaigns(),subscriberCount:await newsletterSubscriberCount(),created:req.query.created==='1',sent:req.query.sent||'',error:null}));
+async function renderNewsletterManager(req,res,{created=false,sent='',error=null,draft=null}={}){
+  const sendingConfigured=Boolean(emailEnabled()&&engagementBase(req)&&String(process.env.NEWSLETTER_UNSUBSCRIBE_SECRET||'').length>=32);
+  return render(res,'admin/newsletter',{campaigns:await listNewsletterCampaigns(),subscriberCount:await newsletterSubscriberCount(),created,sent,error,draft,sendingConfigured});
+}
+app.get('/admin/newsletter',requireManager,async(req,res)=>{
+  const sent=typeof req.query.sent==='string'&&(/^(?:[0-9]|1[0-5])$/.test(req.query.sent)||['configure','error','confirmation'].includes(req.query.sent))?req.query.sent:'';
+  return renderNewsletterManager(req,res,{created:req.query.created==='1',sent});
+});
 app.post('/admin/newsletter/create',requireManager,verifyCsrf,async(req,res)=>{
   if(!res.locals.appearance.newsletter)return res.sendStatus(404);
   try{
+    if(typeof req.body.subject!=='string'||typeof req.body.body!=='string')throw new Error('NEWSLETTER_CONTENT_INVALID');
     const id=await createNewsletterCampaign({subject:req.body.subject,body:req.body.body,userId:req.user.id});
     await safeAudit(req.user.id,'newsletter_campaign_created','campaign',id);
     return res.redirect(303,'/admin/newsletter?created=1');
-  }catch{return res.status(400).render('admin/newsletter',{campaigns:await listNewsletterCampaigns(),subscriberCount:await newsletterSubscriberCount(),created:false,sent:'',error:'Enter a subject of 5–140 characters and a message of 20–5000 characters.'});}
+  }catch{return renderNewsletterManager(req,res.status(400),{draft:{subject:typeof req.body.subject==='string'?req.body.subject.slice(0,140):'',body:typeof req.body.body==='string'?req.body.body.slice(0,5000):''},error:'Enter a subject of 5–140 characters and a message of 20–5000 characters.'});}
 });
 app.post('/admin/newsletter/send-batch',requireManager,newsletterSendLimiter,verifyCsrf,async(req,res)=>{
   if(!res.locals.appearance.newsletter)return res.sendStatus(404);
+  if(req.body.confirmSend!=='yes')return res.redirect(303,'/admin/newsletter?sent=confirmation');
   if(!emailEnabled() || !engagementBase(req) || String(process.env.NEWSLETTER_UNSUBSCRIBE_SECRET||'').length<32)return res.redirect(303,'/admin/newsletter?sent=configure');
   try{
+    if(!validId(req.body.campaignId))throw new Error('NEWSLETTER_CAMPAIGN_INVALID');
     const campaignId=Number(req.body.campaignId);
     const batch=await claimNewsletterBatch(campaignId,15);
     let sent=0;
@@ -2741,13 +2751,17 @@ app.post('/admin/newsletter/send-batch',requireManager,newsletterSendLimiter,ver
   }catch(error){logOperationalFailure('Newsletter batch',error);return res.redirect(303,'/admin/newsletter?sent=error');}
 });
 app.get('/admin/reviews',requireManager,async(req,res)=>{
-  return render(res,'admin/reviews',{reviews:await pendingReviews(),notice:req.query?.notice==='saved'});
+  const status=['pending','approved','rejected'].includes(req.query.status)?req.query.status:'pending';
+  const counts=await reviewModerationCounts(),total=Number(counts[status]||0),page=boundedPage(req.query.page,total,30);
+  const reviews=(await pendingReviews({status,limit:30,offset:(page-1)*30})).map(review=>({...review,revision:reviewModerationRevision(review)}));
+  return render(res,'admin/reviews',{reviews,reviewStatus:status,counts,total,page,hasNext:page*30<total,hasPrev:page>1,notice:req.query.notice==='saved',invalid:req.query.notice==='invalid'});
 });
 app.post('/admin/reviews/moderate',requireManager,verifyCsrf,async(req,res)=>{
-  const accepted=await moderateReview(req.body.reviewId,req.body.action);
+  const accepted=validId(req.body.reviewId)&&typeof req.body.revision==='string'&&/^[a-f0-9]{64}$/.test(req.body.revision)&&await moderateReview(req.body.reviewId,req.body.action,req.body.revision);
   if(accepted)await safeAudit(req.user.id,'review_moderation','review',Number(req.body.reviewId),{status:req.body.action});
   return res.redirect(303,`/admin/reviews?notice=${accepted?'saved':'invalid'}`);
 });
+
 // Cart preview never mutates order/stock/coupon state; the real /cart remains canonical.
 app.get('/api/cart/preview',async(req,res)=>{
   if(!res.locals.appearance.cartDrawer)return res.sendStatus(404);
@@ -3588,30 +3602,54 @@ app.post('/admin/bundles',requireManager,verifyCsrf,async(req,res)=>{
   }
 });
 
-app.get('/admin/gift-cards',requireManager,async(req,res)=>render(res,'admin/gift-cards',{cards:await listGiftCards(),createdCode:null,error:null,refunded:req.query.refunded==='1',enabled:(await getSetting('feature_gift_cards_enabled','0'))==='1'}));
+async function renderGiftManager(res,{createdCode=null,error=null,refunded=false,alreadyRefunded=false,selectedCard=null,draftAmount=''}={}){
+  res.set('Cache-Control','private, no-store, max-age=0');
+  const cards=await listGiftCards();
+  const ledger=selectedCard?await getGiftCardLedger(Number(selectedCard.id)):[];
+  return render(res,'admin/gift-cards',{cards,createdCode,error,refunded,alreadyRefunded,selectedCard,ledger,draftAmount,enabled:(await getSetting('feature_gift_cards_enabled','0'))==='1'});
+}
+app.get('/admin/gift-cards',requireManager,async(req,res)=>{
+  let selectedCard=null;
+  if(req.query.card!==undefined){
+    selectedCard=validId(req.query.card)?await getRow('SELECT id,currency,original_amount_cents,balance_cents,active,expires_at,created_at FROM gift_cards WHERE id=?',[Number(req.query.card)]):null;
+    if(!selectedCard)return renderGiftManager(res.status(404),{error:'Gift card not found. Choose an existing card.'});
+  }
+  return renderGiftManager(res,{selectedCard,refunded:req.query.refunded==='1',alreadyRefunded:req.query.refunded==='already'});
+});
 app.post('/admin/gift-cards/toggle',requireManager,verifyCsrf,async(req,res)=>{
+  if(req.body.enabled!==undefined&&req.body.enabled!=='on')return renderGiftManager(res.status(400),{error:'Invalid gift-card payment setting.'});
   const enabled=req.body.enabled==='on';
   await setSetting('feature_gift_cards_enabled',enabled?'1':'0');
   await safeAudit(req.user.id,'gift_cards_toggle','store',null,{enabled});
   return res.redirect(303,'/admin/gift-cards');
 });
 app.post('/admin/gift-cards/issue',requireManager,verifyCsrf,async(req,res)=>{
-  const amount=moneyCents(req.body.amount,await getSetting('currency',DEFAULT_STORE_CURRENCY));
   const currency=await getSetting('currency',DEFAULT_STORE_CURRENCY);
+  const draftAmount=typeof req.body.amount==='string'?req.body.amount.slice(0,24):'';
   try{
+    if(req.body.confirmPayment!=='yes')throw new Error('CONFIRM_PAYMENT');
     if(String(await getSetting('feature_gift_cards_enabled','0'))!=='1')throw new Error('DISABLED');
+    if(typeof req.body.amount!=='string')throw new Error('INVALID_GIFT_CARD_ISSUE');
+    const amount=moneyCents(req.body.amount,currency);
     const created=await issueGiftCard({amountCents:amount,currency,managerId:req.user.id});
     await safeAudit(req.user.id,'gift_card_issued','gift_card',created.id,{currency,amountCents:amount});
-    return render(res,'admin/gift-cards',{cards:await listGiftCards(),createdCode:created.code,error:null,refunded:false,enabled:true});
-  }catch(error){return res.status(400).render('admin/gift-cards',{cards:await listGiftCards(),createdCode:null,error:'Gift card not issued. Check the amount and currency.',refunded:false,enabled:(await getSetting('feature_gift_cards_enabled','0'))==='1'});}
+    return renderGiftManager(res,{createdCode:created.code});
+  }catch(error){
+    const messages={CONFIRM_PAYMENT:'Confirm receipt of the actual payment before issuing credit. No card has been issued.',DISABLED:'Gift-card payments are disabled.',INVALID_GIFT_CARD_ISSUE:'Enter a valid credit amount within the allowed range.'};
+    return renderGiftManager(res.status(400),{draftAmount,error:messages[error.message]||'Gift-card issuance could not be confirmed. Check the card list and ledger before submitting again.'});
+  }
 });
 app.post('/admin/gift-cards/refund',requireManager,verifyCsrf,async(req,res)=>{
   const orderId=validId(req.body.orderId)?Number(req.body.orderId):0;
   try{
+    if(req.body.confirmRefund!=='yes')throw new Error('CONFIRM_REFUND');
+    if(typeof req.body.reason!=='string')throw new Error('INVALID_GIFT_CARD_REFUND');
     const result=await refundGiftCardOrderCredit({orderId,managerId:req.user.id,reason:cleanText(req.body.reason,200)});
     await safeAudit(req.user.id,'gift_card_refund','order',orderId,{refunded:result.refunded,alreadyRefunded:result.alreadyRefunded});
-    return res.redirect(303,'/admin/gift-cards?refunded=1');
-  }catch(error){return res.status(400).render('admin/gift-cards',{cards:await listGiftCards(),createdCode:null,error:'Refund refused: the order must be completed or cancelled, redeemed with a gift card, and the credit must not have been refunded before.',refunded:false,enabled:(await getSetting('feature_gift_cards_enabled','0'))==='1'});}
+    return res.redirect(303,'/admin/gift-cards?refunded='+(result.alreadyRefunded?'already':'1'));
+  }catch(error){
+    return renderGiftManager(res.status(400),{error:error.message==='CONFIRM_REFUND'?'Confirm the customer’s refund entitlement before returning credit.':'Refund refused: check the order, previous refunds, balance and reason. No new credit is confirmed.'});
+  }
 });
 
 app.get('/admin/customers',requireManager,async(req,res)=>{

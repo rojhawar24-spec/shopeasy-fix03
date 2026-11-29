@@ -337,3 +337,57 @@ test('Manager can filter registered customers, manage coupons and choose actual 
  assert.deepEqual(JSON.parse(await store.getSetting('bundle_rules_json','[]')),[]);
  assert.equal(await store.getSetting('feature_bundle_enabled','0'),'0');
 });
+
+
+test('Manager gift-card confirmation, private issuance and ledger; review moderation rejects stale decisions',async()=>{
+ const get=async path=>{const response=await fetch(base+path,{headers:{cookie:'sid='+manager.sid}});return {status:response.status,html:await response.text()};};
+ const post=async(path,fields)=>{const response=await fetch(base+path,{method:'POST',headers:{cookie:'sid='+manager.sid,'content-type':'application/x-www-form-urlencoded'},body:new URLSearchParams({_csrf:manager.csrf,...fields}),redirect:'manual'});return {status:response.status,html:await response.text(),location:response.headers.get('location'),cache:response.headers.get('cache-control')};};
+ const before=(await store.listGiftCards()).length;
+ assert.equal((await post('/admin/gift-cards/toggle',{enabled:'on'})).status,303);
+ const denied=await post('/admin/gift-cards/issue',{amount:'25.00'});
+ assert.equal(denied.status,400);assert.equal((await store.listGiftCards()).length,before);
+ const issued=await post('/admin/gift-cards/issue',{amount:'25.00',confirmPayment:'yes'});
+ assert.equal(issued.status,200,issued.html.slice(0,300));assert.match(issued.cache,/no-store/);
+ const code=issued.html.match(/SEGC-[A-F0-9]{48}/)?.[0];assert.ok(code);
+ const card=(await store.listGiftCards())[0];assert.equal(Number(card.original_amount_cents),2500);
+ const ledger=await get('/admin/gift-cards?card='+card.id);
+ assert.equal(ledger.status,200);assert.match(ledger.html,/Manager-issued credit/);assert.ok(!ledger.html.includes(code));
+ assert.equal((await post('/admin/gift-cards/refund',{orderId:'1',reason:'Fixture refund reason'})).status,400);
+ assert.equal((await post('/admin/gift-cards/toggle',{})).status,303);
+ assert.equal((await post('/admin/gift-cards/issue',{amount:'25.00',confirmPayment:'yes'})).status,400);
+ const p=await store.getProductBySlug('six-photo-fixture');
+ const {DUMMY_PASSWORD_HASH}=await import('../src/password-hashing.js');
+ const userId=await store.createUser('review-fixture@example.invalid',DUMMY_PASSWORD_HASH,'customer','Review Fixture');
+ const inserted=await store.default.execute({sql:"INSERT INTO product_reviews(product_id,user_id,rating,title,body,status) VALUES(?,?,?,?,?,'pending')",args:[p.id,userId,4,'Original review','The original synthetic review content.']});
+ const rid=Number(inserted.lastInsertRowid);
+ const engagement=await import('../src/customer-engagement.js');
+ const original=(await engagement.pendingReviews()).find(r=>Number(r.id)===rid);
+ const rev=engagement.reviewModerationRevision(original);
+ assert.match((await get('/admin/reviews')).html,new RegExp(rev));
+ await store.default.execute({sql:'UPDATE product_reviews SET body=? WHERE id=?',args:['Changed synthetic review content.',rid]});
+ const stale=await post('/admin/reviews/moderate',{reviewId:String(rid),action:'approved',revision:rev});
+ assert.match(stale.location,/notice=invalid/);
+ assert.equal((await engagement.visibleReviews(p.id)).some(r=>Number(r.id)===rid),false);
+ const changed=(await engagement.pendingReviews()).find(r=>Number(r.id)===rid);
+ const revision=engagement.reviewModerationRevision(changed);
+ const approved=await post('/admin/reviews/moderate',{reviewId:String(rid),action:'approved',revision});
+ assert.match(approved.location,/notice=saved/);
+ assert.equal((await engagement.visibleReviews(p.id)).some(r=>Number(r.id)===rid),true);
+ assert.match((await get('/admin/reviews?status=approved')).html,/Changed synthetic review content/);
+ assert.match((await post('/admin/reviews/moderate',{reviewId:String(rid),action:'rejected',revision})).location,/notice=invalid/);
+ assert.equal((await engagement.reviewModerationCounts()).approved,1);
+});
+
+test('newsletter draft, eligibility counters and no-send guard operate without external email',async()=>{
+ const engagement=await import('../src/customer-engagement.js');
+ const managerId=Number((await store.default.execute("SELECT id FROM users WHERE role='manager' LIMIT 1")).rows[0].id);
+ const id=Number(await engagement.createNewsletterCampaign({subject:'Fixture campaign',body:'Synthetic campaign message never sent to real recipients.',userId:managerId}));
+ const ticket=await engagement.subscribeNewsletter('newsletter-fixture@example.invalid');
+ assert.equal(await engagement.newsletterSubscriberCount(),0);
+ assert.equal(await engagement.confirmNewsletter(ticket.token),true);
+ const row=(await engagement.listNewsletterCampaigns()).find(c=>Number(c.id)===id);
+ assert.equal(Number(row.eligible),1);assert.equal(Number(row.delivered),0);assert.equal(Number(row.uncertain),0);
+ const page=await fetch(base+'/admin/newsletter',{headers:{cookie:'sid='+manager.sid}});
+ assert.equal(page.status,200);const html=await page.text();assert.match(html,/Fixture campaign/);assert.match(html,/Not configured/);
+ assert.equal((await store.default.execute('SELECT COUNT(*) AS n FROM newsletter_deliveries')).rows[0].n,0);
+});

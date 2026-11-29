@@ -40,7 +40,7 @@ const checks=[
   ['--check','public/js/manager-categories-easy.js'],
   ['--test','test/manager-categories-easy.test.js','test/catalog-categories.test.js','test/r22-fix3-category-returns-input-regression.test.js'],
   ['--check','public/js/manager-promotions-easy.js'],
-  ['--test','test/manager-promotions-easy.test.js'],
+  ['--test','test/manager-promotions-easy.test.js','test/manager-engagement-easy.test.js','test/customer-engagement-regression.test.js'],
   ['--test','test/manager-orders-easy.test.js','test/workflow-order-ux-regression.test.js','test/order-hardening.test.js','test/manager-after-sales.test.js','test/refund-cross-ledger.test.js'],
   ['--test','test/manager-products-easy.test.js','test/product-list-navigation.test.js'],
   ['--test','test/manager-workspace-easy.test.js','test/manager-navigation-regression.test.js'],
@@ -67,7 +67,7 @@ const checkoutIntegration=spawnSync(process.execPath,['scripts/run-tests.mjs',
   'test/checkout-template-recovery.test.js','test/order-hardening.test.js','test/payment-providers.test.js',
   'test/order-return-currency-and-discount.test.js','test/cart-coupon-bundle-minimum.test.js',
   'test/checkout-r7-journey.test.js','test/r22-fix4-checkout-variant-regression.test.js',
-  'test/checkout-access.test.js','test/checkout-session-revision.integration.test.js','test/checkout-fulfillment.integration.test.js'
+  'test/checkout-access.test.js','test/checkout-session-revision.integration.test.js','test/checkout-fulfillment.integration.test.js','test/gift-card-commerce.integration.test.js'
 ],{cwd,stdio:'inherit',shell:false,timeout:180000});
 if(checkoutIntegration.error||checkoutIntegration.status!==0)throw new Error('Preview checkout integration check failed');
 console.info('Isolated checkout integration checks passed.');

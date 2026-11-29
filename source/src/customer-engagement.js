@@ -95,14 +95,29 @@ export async function reviewSummary(productId){
      WHERE product_id=? AND status='approved'`,[productId]);
   return {count:Number(row?.count||0),average:Number(row?.average||0)};
 }
-export async function pendingReviews(){
-  return getRows(`SELECT r.*,p.name AS product_name,u.email AS account_email FROM product_reviews r
-    JOIN products p ON p.id=r.product_id JOIN users u ON u.id=r.user_id
-    WHERE r.status='pending' ORDER BY r.created_at ASC LIMIT 100`);
+export async function reviewModerationCounts(){
+  const counts={pending:0,approved:0,rejected:0};
+  for(const row of await getRows('SELECT status,COUNT(*) AS n FROM product_reviews GROUP BY status')){
+    if(Object.hasOwn(counts,row.status))counts[row.status]=Number(row.n||0);
+  }
+  return counts;
 }
-export async function moderateReview(id,status){
-  if(!Number.isSafeInteger(Number(id))||!['approved','rejected'].includes(status))return false;
-  const result=await run("UPDATE product_reviews SET status=?,updated_at=datetime('now') WHERE id=? AND status='pending'",[status,Number(id)]);
+export async function pendingReviews({status='pending',limit=100,offset=0}={}){
+  const state=['pending','approved','rejected'].includes(status)?status:'pending';
+  return getRows(`SELECT r.*,p.name AS product_name,p.slug AS product_slug,p.active AS product_active,u.email AS account_email FROM product_reviews r
+    JOIN products p ON p.id=r.product_id JOIN users u ON u.id=r.user_id
+    WHERE r.status=? ORDER BY r.created_at ASC,r.id ASC LIMIT ? OFFSET ?`,[state,Math.min(100,Math.max(1,Math.floor(Number(limit)||100))),Math.max(0,Math.floor(Number(offset)||0))]);
+}
+export function reviewModerationRevision(review){
+  return crypto.createHash('sha256').update(JSON.stringify([String(review.id),Number(review.rating),String(review.title),String(review.body),String(review.updated_at||'')])).digest('hex');
+}
+export async function moderateReview(id,status,expectedRevision){
+  if(!Number.isSafeInteger(Number(id))||Number(id)<1||!['approved','rejected'].includes(status))return false;
+  const row=await getRow("SELECT id,rating,title,body,updated_at FROM product_reviews WHERE id=? AND status='pending'",[Number(id)]);
+  if(!row||expectedRevision!==reviewModerationRevision(row))return false;
+  // Compare the reviewed content in the mutation itself so a stale browser or
+  // a concurrent customer edit cannot silently approve changed text.
+  const result=await run("UPDATE product_reviews SET status=?,updated_at=datetime('now') WHERE id=? AND status='pending' AND rating=? AND title=? AND body=? AND COALESCE(updated_at,'')=?",[status,Number(id),Number(row.rating),row.title,row.body,row.updated_at||'']);
   return result.changes===1;
 }
 
@@ -120,7 +135,10 @@ export async function createNewsletterCampaign({subject,body,userId}){
 }
 export async function listNewsletterCampaigns(){
   return getRows(`SELECT c.id,c.subject,c.body,c.created_at,
-   (SELECT COUNT(*) FROM newsletter_deliveries d WHERE d.campaign_id=c.id AND d.status='sent') AS delivered
+   (SELECT COUNT(*) FROM newsletter_deliveries d WHERE d.campaign_id=c.id AND d.status='sent') AS delivered,
+   (SELECT COUNT(*) FROM newsletter_deliveries d WHERE d.campaign_id=c.id AND d.status='sending') AS uncertain,
+   (SELECT COUNT(*) FROM newsletter_deliveries d WHERE d.campaign_id=c.id AND d.status='failed') AS failed,
+   (SELECT COUNT(*) FROM newsletter_subscriptions s LEFT JOIN newsletter_deliveries d ON d.campaign_id=c.id AND d.email=s.email WHERE s.status='active' AND (d.status IS NULL OR (d.status='failed' AND d.attempts<3))) AS eligible
    FROM newsletter_campaigns c ORDER BY c.id DESC LIMIT 30`);
 }
 export async function newsletterSubscriberActive(email){

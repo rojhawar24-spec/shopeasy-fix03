@@ -1,9 +1,32 @@
-<%- include('../partials/header',{title:'Newsletter'}) %>
-<%- include('../partials/admin-nav') %>
-<section class="container page-head"><span class="eyebrow">CONSENT-BASED EMAIL</span><h1>Newsletter campaigns</h1><p>Confirmed subscribers: <strong><%= subscriberCount %></strong>. Subscribers confirm each address before receiving campaigns. Sending requires Resend, a HTTPS BASE_URL and a 32+ character NEWSLETTER_UNSUBSCRIBE_SECRET; every email has an unsubscribe link.</p></section>
-<section class="container section"><% if(error){ %><p role="alert" class="alert"><%= error %></p><% } %><% if(created){ %><p role="status" class="success-alert">Campaign saved; no messages have been sent.</p><% } %><% if(sent){ %><p role="status"><%= sent==='configure'?'Configure Resend, BASE_URL (HTTPS) and NEWSLETTER_UNSUBSCRIBE_SECRET (at least 32 characters).':sent==='error'?'Batch failed; check server logs.':`${sent} emails sent in the requested batch.` %></p><% } %>
-<% if(!appearance.newsletter){ %><p>Enable verified newsletter signup in Design Studio first.</p><% } else { %>
-<form method="post" action="/admin/newsletter/create" class="panel form-stack engagement-review-form"><input type="hidden" name="_csrf" value="<%= csrf %>"><h2>Create a campaign</h2><label for="newsletter-subject">Subject</label><input id="newsletter-subject" name="subject" maxlength="140" minlength="5" required><label for="newsletter-body">Message (plain text, no HTML)</label><textarea id="newsletter-body" name="body" rows="8" maxlength="5000" minlength="20" required></textarea><button class="btn btn-dark" type="submit">Save campaign (do not send)</button></form>
-<% } %>
-<h2>Saved campaigns</h2><div class="review-grid"><% campaigns.forEach(c=>{ %><article class="panel review-card"><h3><%= c.subject %></h3><p><%= c.body %></p><small>Created: <%= c.created_at %> · Delivered: <%= c.delivered %></small><form method="post" action="/admin/newsletter/send-batch"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="campaignId" value="<%= c.id %>"><button class="btn btn-dark" type="submit" <%= !appearance.newsletter?'disabled':'' %>>Send next batch (max 15)</button></form><p class="field-note">Explicitly sends to confirmed subscribers only. Repeat to deliver more. Failed messages may be retried up to three times; an interrupted sending state requires operator review.</p></article><% }) %></div>
-</section><%- include('../partials/footer',{managerWorkspaceShell:user?.role==='manager'}) %>
+<%
+const configured=typeof sendingConfigured!=='undefined'&&sendingConfigured;
+const content=typeof draft!=='undefined'&&draft?draft:{subject:'',body:''};
+%>
+<%- include('../partials/header',{title:'Newsletter'}) %><%- include('../partials/admin-nav') %>
+<section class="container page-head admin-head"><%- include('../partials/back-button',{fallback:'/admin'}) %><div><span class="eyebrow">CONSENT-BASED EMAIL</span><h1>Newsletter campaigns</h1><p>Write and save campaigns separately from sending. Only confirmed subscribers are eligible.</p></div><a href="/admin/appearance" class="btn btn-light">Design Studio →</a></section>
+<section class="container section manager-engagement-workspace">
+  <% if(error){ %><div role="alert" class="alert"><%= error %></div><% } %>
+  <% if(created){ %><p role="status" class="success-alert">Campaign saved. No messages have been sent.</p><% } %>
+  <% if(sent){ %><p role="status" class="alert"><%= sent==='configure'?'Email delivery is not configured. No batch was started.':sent==='confirmation'?'Confirm sending before starting a batch. No messages have been sent.':sent==='error'?'Batch failed. Check campaign records and provider status before retrying.':sent==='0'?'No emails were accepted by the provider in this batch. Check eligibility and delivery records.':sent+' emails accepted by the provider in this batch. Inbox delivery is not confirmed.' %></p><% } %>
+  <div class="manager-engagement-grid manager-engagement-metrics">
+    <article class="panel"><span class="field-note">Confirmed subscribers</span><strong><%= subscriberCount %></strong></article>
+    <article class="panel"><span class="field-note">Newsletter signup</span><strong><%= appearance.newsletter?'Enabled':'Disabled' %></strong></article>
+    <article class="panel"><span class="field-note">Sending configuration</span><strong><%= configured?'Configured':'Not configured' %></strong><small>Provider acceptance does not guarantee delivery.</small></article>
+  </div>
+  <% if(!appearance.newsletter){ %><div class="panel manager-engagement-form"><h2>Newsletter disabled</h2><p>Enable it in Design Studio only if you intend to offer newsletter signup. Existing campaigns are retained; sending remains blocked.</p><a class="btn btn-light" href="/admin/appearance">Open Design Studio</a></div><% }else{ %>
+  <form method="post" action="/admin/newsletter/create" class="panel form-stack manager-engagement-form" data-refresh-csrf><input type="hidden" name="_csrf" value="<%= csrf %>"><h2>Create a campaign</h2><label for="newsletter-subject">Subject</label><input id="newsletter-subject" name="subject" maxlength="140" minlength="5" required value="<%= content.subject %>"><label for="newsletter-body">Message (plain text, no HTML)</label><textarea id="newsletter-body" name="body" rows="8" maxlength="5000" minlength="20" required><%= content.body %></textarea><button class="btn btn-dark" type="submit">Save campaign (do not send)</button></form>
+  <% } %>
+  <% if(!configured){ %><p class="field-note">To enable sending, configure the email provider, a HTTPS public BASE_URL in production and a newsletter unsubscribe secret of at least 32 characters on the server. No secret values are shown here.</p><% } %>
+  <h2>Saved campaigns · last 30</h2>
+  <% if(!campaigns.length){ %><div class="panel empty"><h3>No saved campaigns</h3><p>Create a campaign when newsletter signup is enabled.</p></div><% } %>
+  <div class="manager-engagement-grid">
+    <% for(const c of campaigns){ %><article class="panel manager-engagement-form manager-campaign">
+      <h3 data-no-translate><%= c.subject %></h3><small><%= formatDateTimeDisplay(c.created_at,storeTimeZone) %></small>
+      <dl class="manager-engagement-counts"><div><dt>Provider accepted</dt><dd><%= Number(c.delivered||0) %></dd></div><div><dt>Eligible now</dt><dd><%= Number(c.eligible||0) %></dd></div><div><dt>Failed</dt><dd><%= Number(c.failed||0) %></dd></div><div><dt>Sending / uncertain</dt><dd><%= Number(c.uncertain||0) %></dd></div></dl>
+      <details><summary>Read saved message</summary><p class="manager-campaign-message" data-no-translate><%= c.body %></p></details>
+      <% if(Number(c.uncertain)>0){ %><p class="alert" role="note">Some messages have an unresolved sending state. Check provider records; do not assume they failed.</p><% } %>
+      <% if(appearance.newsletter&&configured&&Number(c.eligible)>0){ %><form method="post" action="/admin/newsletter/send-batch" class="form-stack" data-refresh-csrf data-confirm="Send the next batch to up to 15 confirmed eligible subscribers?"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="campaignId" value="<%= c.id %>"><label class="checkbox-inline"><input type="checkbox" name="confirmSend" value="yes" required> I have reviewed this message and want to send the next batch.</label><button class="btn btn-dark" type="submit">Send next batch (max 15)</button></form><% }else{ %><p class="field-note"><%= !appearance.newsletter?'Sending disabled.':!configured?'Sending configuration incomplete.':'No currently eligible recipients.' %></p><% } %>
+    </article><% } %>
+  </div>
+</section>
+<%- include('../partials/footer',{managerWorkspaceShell:user?.role==='manager'}) %>

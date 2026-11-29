@@ -1,7 +1,25 @@
-<%- include('../partials/header',{title:'Review moderation'}) %>
-<%- include('../partials/admin-nav') %>
-<section class="container page-head"><span class="eyebrow">CUSTOMER CONTENT</span><h1>Review moderation</h1><p>Only customers with a completed purchase can submit. Reviews remain hidden until you approve them.</p></section>
-<section class="container section"><% if(notice){ %><p class="success-alert" role="status">Review decision saved.</p><% } %>
-<% if(reviews.length===0){ %><div class="panel"><p>No reviews waiting for approval.</p></div><% } %>
-<div class="review-grid"><% reviews.forEach(review=>{ %><article class="panel review-card"><span><%= '★'.repeat(review.rating) %></span><h2 data-no-translate><%= review.title %></h2><p data-no-translate><%= review.body %></p><p><strong>Product:</strong> <span data-no-translate><%= review.product_name %></span></p><p><strong>Submitted by:</strong> <%= review.account_email %></p><div class="review-actions"><form method="post" action="/admin/reviews/moderate"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="reviewId" value="<%= review.id %>"><button type="submit" name="action" value="approved" class="btn btn-dark">Approve</button><button type="submit" name="action" value="rejected" class="btn btn-light">Reject</button></form></div></article><% }) %></div>
-</section><%- include('../partials/footer',{managerWorkspaceShell:user?.role==='manager'}) %>
+<%
+const state=typeof reviewStatus==='string'?reviewStatus:'pending';
+const totals=typeof counts!=='undefined'?counts:{pending:reviews.length,approved:0,rejected:0};
+const currentPage=typeof page==='number'?page:1;
+%>
+<%- include('../partials/header',{title:'Review moderation'}) %><%- include('../partials/admin-nav') %>
+<section class="container page-head admin-head"><%- include('../partials/back-button',{fallback:'/admin'}) %><div><span class="eyebrow">CUSTOMER CONTENT</span><h1>Review moderation</h1><p>Only customers with a completed purchase can submit. Read the actual message before approving or rejecting it.</p></div></section>
+<section class="container section manager-engagement-workspace">
+  <% if(notice){ %><p class="success-alert" role="status">Review decision saved.</p><% } %>
+  <% if(typeof invalid!=='undefined'&&invalid){ %><p class="alert" role="alert">No decision saved. This review may have changed, already been moderated or become unavailable. Review the current content first.</p><% } %>
+  <% if(!appearance.reviews){ %><div class="alert" role="note">Public reviews are currently disabled in Design Studio. Existing reviews remain available for moderation.</div><% } %>
+  <nav class="manager-order-status-tabs" aria-label="Review status"><% for(const [value,title] of [['pending','Pending'],['approved','Approved'],['rejected','Rejected']]){ %><a href="/admin/reviews?status=<%= value %>" class="<%= state===value?'is-selected':'' %>"<% if(state===value){ %> aria-current="page"<% } %>><%= title %> (<%= totals[value] %>)</a><% } %></nav>
+  <% if(!reviews.length){ %><div class="panel empty"><h3>No <%= state %> reviews</h3><p><%= state==='pending'?'There are no reviews waiting for moderation.':'Reviews with this decision will appear here.' %></p></div><% } %>
+  <div class="manager-engagement-grid">
+    <% for(const review of reviews){ %><article class="panel manager-engagement-form manager-review-card">
+      <div class="manager-engagement-head"><span class="manager-review-stars" aria-label="<%= review.rating %> out of 5 stars"><span aria-hidden="true"><%= '★'.repeat(review.rating) %> <%= review.rating %>/5</span></span><span class="status <%= review.status==='approved'?'':'off' %>"><%= review.status %></span></div>
+      <h2 data-no-translate><%= review.title %></h2><p class="manager-campaign-message" data-no-translate><%= review.body %></p>
+      <dl class="manager-review-meta"><div><dt>Product</dt><dd data-no-translate><%= review.product_name %></dd></div><div><dt>Submitted by</dt><dd data-no-translate><%= review.account_email %></dd></div><div><dt>Submitted</dt><dd><%= formatDateTimeDisplay(review.created_at,storeTimeZone) %></dd></div></dl>
+      <% if(Number(review.product_active)===1&&review.product_slug){ %><a class="text-link" href="/product/<%= encodeURIComponent(review.product_slug) %>" target="_blank" rel="noopener noreferrer">View product ↗</a><% } %>
+      <% if(review.status==='pending'){ %><div class="manager-review-actions"><% for(const [action,title] of [['approved','Approve review'],['rejected','Reject review']]){ %><form method="post" action="/admin/reviews/moderate" data-refresh-csrf data-confirm="<%= action==='approved'?'Approve this exact review for publication?':'Reject this review?' %>"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="reviewId" value="<%= review.id %>"><input type="hidden" name="revision" value="<%= review.revision %>"><input type="hidden" name="action" value="<%= action %>"><button type="submit" class="btn <%= action==='approved'?'btn-dark':'btn-light' %>"><%= title %></button></form><% } %></div><% }else{ %><p class="field-note">Decision recorded. A customer edit will return the review to Pending.</p><% } %>
+    </article><% } %>
+  </div>
+  <div class="pagination"><% if(hasPrev){ %><a class="btn btn-light btn-small" href="/admin/reviews?status=<%= state %>&page=<%= currentPage-1 %>">← Previous</a><% }else{ %><span></span><% } %><span>Page <strong><%= currentPage %></strong></span><% if(hasNext){ %><a class="btn btn-dark btn-small" href="/admin/reviews?status=<%= state %>&page=<%= currentPage+1 %>">Next →</a><% }else{ %><span></span><% } %></div>
+</section>
+<%- include('../partials/footer',{managerWorkspaceShell:user?.role==='manager'}) %>
