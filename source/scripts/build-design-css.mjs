@@ -46,8 +46,8 @@ for (const group of groups) {
 // The static cascade audit compares base URLs; runtime EJS adds validated cache suffixes.
 const header = fs.readFileSync(path.join(root, 'views/partials/header.ejs'), 'utf8').replace(/<%[\s\S]*?%>/g,'');
 const runtime = [...header.matchAll(/<link\s+rel="stylesheet"\s+href="([^"?]+)\?v=([^"?]+)"/g)];
-const expected = ['/css/design-foundation.min.css', '/theme/shop.css', '/css/design-polish.min.css', '/css/home-spotlight.css', '/css/product-discovery.css'];
-const routeSpecific = new Set(['/css/home-spotlight.css','/css/product-discovery.css']);
+const expected = ['/css/design-foundation.min.css', '/theme/shop.css', '/css/design-polish.min.css', '/css/home-spotlight.css', '/css/product-discovery.css', '/css/shop-category-nav.css'];
+const routeSpecific = new Set(['/css/home-spotlight.css','/css/product-discovery.css','/css/shop-category-nav.css']);
 for(const href of routeSpecific){const stat=fs.lstatSync(path.join(root,'public',href.slice(1)));if(!stat.isFile()||stat.isSymbolicLink())throw new Error('Invalid route-specific stylesheet: '+href);}
 if (JSON.stringify(runtime.map(([, href]) => href)) !== JSON.stringify(expected)) throw new Error('The runtime must preserve foundation → dynamic /theme/shop.css → polish cascade order.');
 const duplicates = new Set(runtime.map(([, href]) => href));

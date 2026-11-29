@@ -13,13 +13,13 @@ export function assertRuntimeStyles() {
   const preview=read('PREVIEW.html');
   const manager=read('PREVIEW-MANAGER.html');
   const runtime=[...header.matchAll(/<link rel="stylesheet" href="([^"]+)"/g)].map(m=>m[1]);
-  assert.equal(runtime.length,5,'three shared stylesheet links and two route-specific stylesheet links');
+  assert.equal(runtime.length,6,'three shared stylesheet links and three route-specific stylesheet links');
   assert.equal(new Set(runtime).size,runtime.length,'no duplicate stylesheet URLs');
   const manifest=JSON.parse(read('generated/design-css-manifest.json'));
   const expectedSources=ACTIVE.map(name=>`public/css/${name}`);
   assert.deepEqual(manifest.bundles.flatMap(bundle=>bundle.sources.map(source=>source.path)),expectedSources,'all five readable sources must remain in original cascade order');
   for(const filename of ACTIVE)assert.ok(fs.statSync(path.join(root,'public/css',filename)).size>250,`${filename} source must be retained`);
-  const expected=['/css/design-foundation.min.css','/theme/shop.css','/css/design-polish.min.css','/css/home-spotlight.css','/css/product-discovery.css'];
+  const expected=['/css/design-foundation.min.css','/theme/shop.css','/css/design-polish.min.css','/css/home-spotlight.css','/css/product-discovery.css','/css/shop-category-nav.css'];
   assert.deepEqual(runtime.map(url=>url.split('?')[0]),expected,'the dynamic Manager theme must remain between foundation and polish');
   for(const filename of ['design-foundation.min.css','design-polish.min.css']){
     assert.ok(fs.statSync(path.join(root,'public/css',filename)).size>250,'compiled styles must exist');
