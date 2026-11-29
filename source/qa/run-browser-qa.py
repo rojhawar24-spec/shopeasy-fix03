@@ -723,8 +723,21 @@ class Audit:
 
     def product_arrival_rail(self, page, locale, width):
         page.set_viewport_size({"width": width, "height": 900})
-        route_url = self.fixture.base + "/product/qa-product-11"
-        require(self.goto(page, "/product/qa-product-11").status == 200, "arrival-product-http200")
+        # The disposable store's default is en; other product URLs have
+        # canonical ?lang=locale destinations, even when the link is unqualified.
+        suffix = "" if locale == "en" else "?lang=" + locale
+        route = "/product/qa-product-11" + suffix
+        route_url = self.fixture.base + route
+        def destination(href):
+            require(bool(re.fullmatch(r"/product/qa-product-[0-9]+", href or "")), "arrival-fixture-link")
+            return self.fixture.base + href + suffix
+        def verify_locale():
+            require(page.locator("html").get_attribute("lang") == locale, "arrival-destination-locale")
+            require(page.locator("html").get_attribute("dir") == ("rtl" if locale in ("ckb", "kmr", "ar") else "ltr"), "arrival-destination-direction")
+        self.checkpoint = "arrival-open"
+        require(self.goto(page, route).status == 200, "arrival-product-http200")
+        require(page.url == route_url, "arrival-canonical-fixture-url")
+        verify_locale()
         self.dismiss(page)
         rail = page.locator("[data-product-arrival-rail]")
         viewport = rail.locator(".arrival-studio-viewport")
@@ -738,6 +751,7 @@ class Audit:
         page.evaluate("()=>document.activeElement?.blur()")
         rail.scroll_into_view_if_needed()
         rail.locator("[data-arrival-repeat]").first.wait_for(state="attached")
+        self.checkpoint = "arrival-continuous-motion"
         start = viewport.evaluate("e=>e.scrollLeft")
         page.wait_for_function("before=>Math.abs(document.querySelector('#arrival-product-viewport').scrollLeft-before)>8", arg=start, timeout=4000)
         # Multiple samples must show ongoing movement, not a delayed single jump.
@@ -746,12 +760,14 @@ class Audit:
             page.wait_for_timeout(160)
             samples.append(viewport.evaluate("e=>e.scrollLeft"))
         require(all(0 < abs(b-a) < 30 for a,b in zip(samples,samples[1:])), "arrival-continuous-motion")
+        self.checkpoint = "arrival-pause"
         pause = rail.locator("[data-arrival-rail-pause]")
         pause.check()
         before = viewport.evaluate("e=>e.scrollLeft")
         page.wait_for_timeout(240)
         require(pause.is_checked() and abs(viewport.evaluate("e=>e.scrollLeft")-before)<2, "arrival-pause-preserves-position")
         viewport.evaluate("e=>e.scrollLeft=0")
+        self.checkpoint = "arrival-manual-navigation"
         next_button = rail.locator("[data-arrival-rail-next]")
         next_button.press("Enter")
         page.wait_for_function("()=>document.querySelector('#arrival-product-viewport').scrollLeft>10")
@@ -763,14 +779,17 @@ class Audit:
         require(abs(viewport.evaluate("e=>e.scrollLeft")-pos)<5, "arrival-focus-no-jump")
         require(card.evaluate("e=>e===document.activeElement"), "arrival-native-focus")
         target = card.get_attribute("href")
+        self.checkpoint = "arrival-original-click"
         card.click()
-        page.wait_for_url(self.fixture.base + target, wait_until="domcontentloaded")
+        page.wait_for_url(destination(target), wait_until="domcontentloaded")
+        verify_locale()
         require(page.locator("h1").count()==1, "arrival-real-destination")
         # A two-product response is a browser-only fixture: retain the exact
         # server-generated real links, CSS and scripts, but omit four cards.
         # This reproduces the reported wide-screen case without mutating data.
         def short_catalogue(route):
-            response = route.fetch()
+            response = route.fetch(max_redirects=0)
+            require(response.status == 200, "arrival-short-canonical-response")
             html = response.text()
             def retain_two(match):
                 block = match.group(0)
@@ -780,9 +799,12 @@ class Audit:
             html, count = re.subn(r'<aside[^>]*data-product-arrival-rail[^>]*>.*?</aside>', retain_two, html, count=1, flags=re.S)
             require(count==1, "arrival-short-fixture-section")
             route.fulfill(response=response, body=html)
+        self.checkpoint = "arrival-two-product-fixture"
         page.route(route_url, short_catalogue)
         try:
-            require(self.goto(page, "/product/qa-product-11").status == 200, "arrival-short-http200")
+            require(self.goto(page, route).status == 200, "arrival-short-http200")
+            require(page.url == route_url, "arrival-short-canonical-url")
+            verify_locale()
         finally:
             page.unroute(route_url, short_catalogue)
         self.dismiss(page)
@@ -800,12 +822,14 @@ class Audit:
         page.wait_for_timeout(240)
         require(abs(viewport.evaluate("e=>e.scrollLeft")-paused)<2, "arrival-short-pause")
         # Click an actual repeated link, with the pointer freezing movement.
+        self.checkpoint = "arrival-repeat-click"
         repeated = rail.locator("[data-arrival-repeat] .arrival-studio-card").first
         repeated.scroll_into_view_if_needed()
         repeated.hover()
         target = repeated.get_attribute("href")
         repeated.click()
-        page.wait_for_url(self.fixture.base+target, wait_until="domcontentloaded")
+        page.wait_for_url(destination(target), wait_until="domcontentloaded")
+        verify_locale()
         require(page.locator("h1").count()==1, "arrival-repeat-click-destination")
         self.record("Product arrival rail", locale=locale, width=width, unique_links=True,
                     bounded_cards=True, pause_preserves_position=True, focus_no_jump=True, native_click=True,
