@@ -7,9 +7,9 @@ test('slot, timing and description validation reject arrays, empty and out-of-ra
   assert.equal(SPOTLIGHT_SLOTS.length,8);
   for(const slot of SPOTLIGHT_SLOTS)assert.equal(parseSpotlightSlot(String(slot)),slot);
   for(const input of [undefined,0,1,'0','9','01','1e0','1.0',[],['1']])assert.throws(()=>parseSpotlightSlot(input));
-  for(const v of ['0','5','8','10','15','20'])assert.equal(normalizeSpotlightInterval(v),v);
+  for(const v of ['0','5','7','8','10','15','20'])assert.equal(normalizeSpotlightInterval(v),v);
   for(const v of [undefined,'','-1','3','8000',8,['8']])assert.throws(()=>normalizeSpotlightInterval(v));
-  assert.equal(readSpotlightInterval('garbage'),'8');
+  assert.equal(readSpotlightInterval('garbage'),'7');
   assert.equal(normalizeSpotlightAlt('  Green mug  '),'Green mug');
   for(const v of [null,'','x','x'.repeat(181),'test\nimage',[]])assert.throws(()=>normalizeSpotlightAlt(v));
 });

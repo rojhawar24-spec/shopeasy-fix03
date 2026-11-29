@@ -1,7 +1,7 @@
 // Bounded homepage spotlight settings; no arbitrary image URLs accepted from Manager forms.
 export const SPOTLIGHT_SLOTS=Object.freeze(Array.from({length:8},(_,i)=>i+1));
-export const SPOTLIGHT_INTERVALS=Object.freeze(['0','5','8','10','15','20']);
-export const DEFAULT_SPOTLIGHT_INTERVAL='8';
+export const SPOTLIGHT_INTERVALS=Object.freeze(['0','5','7','8','10','15','20']);
+export const DEFAULT_SPOTLIGHT_INTERVAL='7';
 export const spotlightImageKey=slot=>'hero_spotlight_image_'+slot;
 export const spotlightAltKey=slot=>'hero_spotlight_alt_'+slot;
 export const isSpotlightUpload=value=>typeof value==='string'&&/^\/uploads\/[a-f0-9]{32}\.(?:png|jpg|webp)$/i.test(value);

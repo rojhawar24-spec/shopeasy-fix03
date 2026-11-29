@@ -7,17 +7,34 @@ const copy={
  kmr:{title:'هەلبژارتنا فرۆشگەهێ',previous:'وێنەیا بەرێ',next:'وێنەیا پاشتر',pause:'پیشاندانا وێنەیان راوەستینە',play:'پیشاندانا وێنەیان دەستپێبکە',browse:'کۆمەلا بەرهەمان ببینە',selected:'وێنە',of:'ژ',store:'ژ فرۆشگەها مە',show:'وێنەیێ ببینە'},
  ar:{title:'اختيارات المتجر',previous:'الصورة السابقة',next:'الصورة التالية',pause:'إيقاف العرض مؤقتًا',play:'تشغيل عرض الصور',browse:'اكتشف المجموعة',selected:'الصورة',of:'من',store:'من متجرنا',show:'عرض الصورة'}
 }[locale]||{title:'Store spotlight',previous:'Previous photo',next:'Next photo',pause:'Pause slideshow',play:'Play slideshow',browse:'Explore the collection',selected:'Photo',of:'of',store:'From our store',show:'View photo'};
+const state={
+ en:{running:'Auto rotation',paused:'Paused',hover:'Paused while browsing',manual:'Manual navigation',product:'View product'},
+ nl:{running:'Automatische wisseling',paused:'Gepauzeerd',hover:'Gepauzeerd tijdens bekijken',manual:'Handmatige bediening',product:'Bekijk product'},
+ fr:{running:'Défilement automatique',paused:'En pause',hover:'En pause pendant la consultation',manual:'Navigation manuelle',product:'Voir le produit'},
+ ckb:{running:'گۆڕینی خۆکار',paused:'وەستاوە',hover:'وەستاوە لە کاتی بینین',manual:'گۆڕینی دەستی',product:'بینینی بەرهەم'},
+ kmr:{running:'گوهۆڕینا خودکار',paused:'راوەستایە',hover:'د دەمێ دیتنێ دا راوەستایە',manual:'گوهۆڕینا ب دەستی',product:'بەرهەمی ببینە'},
+ ar:{running:'عرض تلقائي',paused:'متوقف مؤقتًا',hover:'متوقف أثناء التصفح',manual:'تنقل يدوي',product:'عرض المنتج'}
+}[locale]||{running:'Auto rotation',paused:'Paused',hover:'Paused while browsing',manual:'Manual navigation',product:'View product'};
 const autoplay=appearance.motion && interval!=='0';
 %>
-<section class="home-spotlight" data-spotlight data-interval="<%= autoplay?Number(interval)*1000:0 %>" data-pause-label="<%= copy.pause %>" data-play-label="<%= copy.play %>" data-count-label="<%= copy.selected %>" data-of-label="<%= copy.of %>" aria-label="<%= copy.title %>" aria-roledescription="carousel">
-  <div class="spotlight-top"><span class="spotlight-kicker"><span aria-hidden="true"></span><%= copy.title %></span><% if(slides.length>1){ %><span class="spotlight-count" data-spotlight-count aria-hidden="true">01 / <%= String(slides.length).padStart(2,'0') %></span><% } %></div>
+<section class="home-spotlight" data-spotlight data-interval="<%= autoplay?Number(interval)*1000:0 %>" data-pause-label="<%= copy.pause %>" data-play-label="<%= copy.play %>" data-count-label="<%= copy.selected %>" data-of-label="<%= copy.of %>" data-running-label="<%= state.running %>" data-paused-label="<%= state.paused %>" data-hover-label="<%= state.hover %>" data-manual-label="<%= state.manual %>" aria-label="<%= copy.title %>" aria-roledescription="carousel">
+  <div class="spotlight-top">
+    <span class="spotlight-kicker"><span aria-hidden="true"></span><%= copy.title %></span>
+    <% if(slides.length>1){ %>
+    <div class="spotlight-top-actions">
+      <span class="spotlight-count" data-spotlight-count aria-hidden="true">01 / <%= String(slides.length).padStart(2,'0') %></span>
+      <% if(autoplay){ %><button class="spotlight-control spotlight-play" type="button" data-spotlight-toggle data-spotlight-controls-ready aria-label="<%= copy.pause %>" hidden><svg data-spotlight-pause-icon viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="7" y="5" width="3" height="14" rx="1"/><rect x="14" y="5" width="3" height="14" rx="1"/></svg><svg data-spotlight-play-icon viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" hidden><path d="m8 5 12 7-12 7z"/></svg></button><% } %>
+    </div><% } %>
+  </div>
   <div class="spotlight-window" data-spotlight-window>
   <% slides.forEach((slide,index)=>{ const p=slide.product; %>
-    <a class="spotlight-slide" data-spotlight-slide data-spotlight-title="<%= p?p.name:(slide.alt||copy.store) %>" href="<%= p?'/product/'+encodeURIComponent(p.slug):'/shop' %>" aria-label="<%= p?p.name:copy.browse %>" <% if(index){ %>hidden<% } %>>
-      <div class="spotlight-photo"><img src="<%= safeImageUrl(slide.image) %>" data-fallback-src="/assets/product-placeholder.svg" alt="<%= slide.alt||copy.store %>" width="1000" height="800" loading="<%= index?'lazy':'eager' %>" <% if(!index){ %>fetchpriority="high"<% } %> decoding="async"></div>
+    <a class="spotlight-slide <%= p?'spotlight-product':'spotlight-custom' %>" data-spotlight-slide data-spotlight-title="<%= p?p.name:(slide.alt||copy.store) %>" href="<%= p?'/product/'+encodeURIComponent(p.slug):'/shop' %>" aria-label="<%= p?p.name:copy.browse %>" <% if(index){ %>hidden<% } %>>
+      <div class="spotlight-photo">
+        <img src="<%= safeImageUrl(slide.image) %>" data-fallback-src="/assets/product-placeholder.svg" alt="<%= slide.alt||copy.store %>" width="1000" height="800" loading="<%= index?'lazy':'eager' %>" <% if(!index){ %>fetchpriority="high"<% } %> decoding="async">
+      </div>
       <div class="spotlight-caption">
         <div class="spotlight-caption-copy"><span class="spotlight-category" data-no-translate><%= p?(p.category_name||copy.store):copy.store %></span><h2 <% if(p){ %>data-no-translate<% } %>><%= p?p.name:copy.browse %></h2><% if(p&&p.short_description){ %><p data-no-translate><%= p.short_description %></p><% } %></div>
-        <div class="spotlight-caption-action"><% if(p){ %><strong><%= formatPrice(effectivePrice(p),currency) %></strong><% } %><span class="spotlight-arrow" aria-hidden="true">↗</span></div>
+        <div class="spotlight-caption-action"><% if(p){ %><strong><%= formatPrice(effectivePrice(p),currency) %></strong><% } %><span class="spotlight-cta"><%= p?state.product:copy.browse %><span aria-hidden="true">↗</span></span></div>
       </div>
     </a>
   <% }) %>
@@ -25,9 +42,13 @@ const autoplay=appearance.motion && interval!=='0';
   <% if(slides.length>1){ %>
     <div class="spotlight-controls" data-spotlight-controls hidden>
       <button class="spotlight-control" type="button" data-spotlight-prev aria-label="<%= copy.previous %>"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></button>
-      <div class="spotlight-dots" role="group" aria-label="<%= copy.title %>"><% slides.forEach((_,index)=>{ %><button type="button" class="spotlight-dot" data-spotlight-go="<%= index %>" aria-label="<%= copy.show %> <%= index+1 %> <%= copy.of %> <%= slides.length %>" <% if(index===0){ %>aria-current="true"<% } %>><span aria-hidden="true"></span></button><% }) %></div>
-      <% if(autoplay){ %><button class="spotlight-control spotlight-play" type="button" data-spotlight-toggle aria-label="<%= copy.pause %>"><svg data-spotlight-pause-icon viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="7" y="5" width="3" height="14" rx="1"/><rect x="14" y="5" width="3" height="14" rx="1"/></svg><svg data-spotlight-play-icon viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" hidden><path d="m8 5 12 7-12 7z"/></svg></button><% } %>
+      <div class="spotlight-center">
+        <div class="spotlight-dots" role="group" aria-label="<%= copy.title %>"><% slides.forEach((_,index)=>{ %><button type="button" class="spotlight-dot" data-spotlight-go="<%= index %>" aria-label="<%= copy.show %> <%= index+1 %> <%= copy.of %> <%= slides.length %>" <% if(index===0){ %>aria-current="true"<% } %>><span aria-hidden="true"></span></button><% }) %></div>
+        <div class="spotlight-playback" data-spotlight-status><%= autoplay?state.running:state.manual %></div>
+      </div>
       <button class="spotlight-control" type="button" data-spotlight-next aria-label="<%= copy.next %>"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
-    </div><span class="sr-only" data-spotlight-live aria-live="polite" aria-atomic="true"></span>
+    </div>
+    <% if(autoplay){ %><progress class="spotlight-progress" data-spotlight-progress max="<%= Number(interval)*1000 %>" value="0" aria-hidden="true" hidden></progress><% } %>
+    <span class="sr-only" data-spotlight-live aria-live="polite" aria-atomic="true"></span>
   <% } %>
 </section>
