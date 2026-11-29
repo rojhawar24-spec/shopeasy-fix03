@@ -89,3 +89,22 @@
    window.addEventListener('pageshow',event=>{if(event.persisted)restore();});
  });
 })();
+
+/* Privacy actions: help the manager choose one target without replacing server checks. */
+(() => {
+ 'use strict';
+ document.querySelectorAll('[data-privacy-identity]').forEach(form=>{
+  const id=form.elements.namedItem('customerId'),email=form.elements.namedItem('email');
+  if(!id||!email)return;
+  const message=({en:'Enter exactly one customer ID or email address.',nl:'Vul precies één klant-ID of e-mailadres in.',fr:'Saisissez un seul identifiant client ou une adresse e-mail.',ckb:'تەنها یەک ناسنامەی کڕیار یان ئیمەیڵ بنووسە.',kmr:'ب تنێ ئێک ناسنامەیا کریاری یان ئیمێلەک بنڤیسە.',ar:'أدخل معرّف عميل واحداً أو بريداً إلكترونياً واحداً.'})[String(document.documentElement.lang||'en').split('-')[0]]||'Enter exactly one customer ID or email address.';
+  const sync=()=>id.setCustomValidity(Boolean(id.value.trim())===Boolean(email.value.trim())?message:'');
+  id.addEventListener('input',sync);email.addEventListener('input',sync);sync();
+  if(form.hasAttribute('data-privacy-action')){
+    const mode=form.elements.namedItem('privacyMode'),policy=form.elements.namedItem('retentionPolicyReference'),ack=form.elements.namedItem('retentionAcknowledged');
+    if(mode&&policy&&ack){
+      const update=()=>{const minimize=mode.value==='minimize-retain-financial';policy.required=minimize;ack.required=minimize;};
+      mode.addEventListener('change',update);update();
+    }
+  }
+ });
+})();

@@ -161,7 +161,7 @@ test('open fulfilment and open returns prevent financial minimization without pa
   const returnId=await store.createOrderReturnRequest({orderId:completed.orderId,userId:completed.customerId,orderItemId:order.items[0].id,quantity:1,requestType:'refund',reason:'Synthetic request'});
   await assert.rejects(store.deleteGdprCustomerData({customerId:completed.customerId},policy),/GDPR_OPEN_RETURNS/);
   assert.equal((await store.getOrder(completed.orderId)).email,completed.email);
-  assert.equal((await store.processOrderReturn({returnId,action:'reject',managerUserId:managerId})).changed,true);
+  assert.equal((await store.processOrderReturn({returnId,action:'reject',managerUserId:managerId,note:'Synthetic return rejection reason'})).changed,true);
   const result=await store.deleteGdprCustomerData({customerId:completed.customerId},policy);
   assert.equal(result.financialRecordsRetained,1);
 });

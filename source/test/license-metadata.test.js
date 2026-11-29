@@ -27,3 +27,11 @@ test('license metadata: malformed key/date/type are rejected without throwing', 
   assert.equal(info.dateFormatValid, false);
   assert.equal(info.licenseType, 'unknown');
 });
+
+test('malformed email is incomplete metadata and key material never leaves the validator',()=>{
+  const info=getLicenseInfo({LICENSOR_NAME:'Licensor',LICENSED_TO:'Customer',LICENSE_EMAIL:'invalid-email',LICENSE_KEY:'Abcdefghijklmnopqrstuvwx12345678',LICENSE_DATE:'2026-10-16'});
+  assert.equal(info.configured,false);
+  assert.equal(info.emailFormatValid,false);
+  assert.ok(info.missing.includes('LICENSE_EMAIL (invalid email format)'));
+  assert.ok(!JSON.stringify(info).includes('Abcdefghijklmnopqrstuvwx12345678'));
+});

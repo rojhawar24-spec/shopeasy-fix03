@@ -3706,12 +3706,22 @@ app.get('/admin/audit',requireManager,async(req,res)=>{
   res.set('Cache-Control','private, no-store, max-age=0');
   return render(res,'admin/audit',{logs:await listAuditLogs(150)});
 });
-app.get('/admin/gdpr',requireManager,async(req,res)=>render(res,'admin/gdpr',{privacyCopy:privacyActionCopy(res.locals.locale),logs:await listGdprAuditLogs(150),error:null,deleted:req.query.deleted==='1',minimized:req.query.minimized==='1',customerId:'',email:''}));
+function privacyIdentityFromBody(body={}){
+  const values=[body.customerId,body.email];
+  const malformed=values.some(value=>value!==undefined&&typeof value!=='string');
+  const id=typeof body.customerId==='string'?body.customerId.trim():'';
+  const address=typeof body.email==='string'?body.email.trim():'';
+  return {customerId:id.slice(0,40),email:address.slice(0,254),identityInvalid:malformed||id.length>40||address.length>254||Boolean(id)===Boolean(address)};
+}
+app.get('/admin/gdpr',requireManager,async(req,res)=>{
+  res.set('Cache-Control','private, no-store, max-age=0');
+  return render(res,'admin/gdpr',{privacyCopy:privacyActionCopy(res.locals.locale),logs:await listGdprAuditLogs(150),error:null,customerId:'',email:''});
+});
 app.post('/admin/gdpr/export',requireManager,verifyCsrf,async(req,res)=>{
-  const customerId=String(req.body.customerId??'').trim();
-  const email=String(req.body.email??'').trim();
+  res.set('Cache-Control','private, no-store, max-age=0');
+  const {customerId,email,identityInvalid}=privacyIdentityFromBody(req.body);
   try {
-    if(Boolean(customerId)===Boolean(email)) throw new Error('GDPR_IDENTITY_REQUIRED');
+    if(identityInvalid) throw new Error('GDPR_IDENTITY_REQUIRED');
     const data=await exportGdprCustomerData({customerId:customerId||null,email:email||''});
     const targetHash=crypto.createHash('sha256').update(String(data.identity.email).toLowerCase()).digest('hex').slice(0,16);
     await createAudit(req.user.id,'gdpr_customer_export','customer',data.user?String(data.user.id):`guest:${targetHash}`,{
@@ -3726,24 +3736,26 @@ app.post('/admin/gdpr/export',requireManager,verifyCsrf,async(req,res)=>{
   }
 });
 app.post('/admin/gdpr/delete',requireManager,verifyCsrf,async(req,res)=>{
-  const customerId=String(req.body.customerId??'').trim();
-  const email=String(req.body.email??'').trim();
-  const confirmation=String(req.body.confirmation??'');
+  res.set('Cache-Control','private, no-store, max-age=0');
+  const {customerId,email,identityInvalid}=privacyIdentityFromBody(req.body);
+  const confirmation=typeof req.body.confirmation==='string'?req.body.confirmation:'';
+  const submittedPrivacyMode=typeof req.body.privacyMode==='string'?req.body.privacyMode:'';
   try {
-    if(Boolean(customerId)===Boolean(email)) throw new Error('GDPR_IDENTITY_REQUIRED');
+    if(identityInvalid) throw new Error('GDPR_IDENTITY_REQUIRED');
     if(confirmation!=='DELETE') throw new Error('GDPR_CONFIRMATION_REQUIRED');
-    const result=await deleteGdprCustomerData({customerId:customerId||null,email:email||''},{
-      actorUserId:req.user.id,mode:String(req.body.privacyMode||'delete'),
-      retentionAcknowledged:req.body.retentionAcknowledged==='on',retentionPolicyReference:String(req.body.retentionPolicyReference||'')
+    if(!['delete','minimize-retain-financial'].includes(submittedPrivacyMode)) throw new Error('GDPR_INVALID_MODE');
+    await deleteGdprCustomerData({customerId:customerId||null,email:email||''},{
+      actorUserId:req.user.id,mode:submittedPrivacyMode,
+      retentionAcknowledged:req.body.retentionAcknowledged==='on',retentionPolicyReference:typeof req.body.retentionPolicyReference==='string'?req.body.retentionPolicyReference:''
     });
-    return res.redirect(303,result.mode==='minimize-retain-financial'?'/admin/gdpr?minimized=1':'/admin/gdpr?deleted=1');
+    return res.redirect(303,'/admin/gdpr#gdpr-audit-log');
   } catch(error) {
     const privacyCopy=privacyActionCopy(res.locals.locale);
     const message=privacyCopy.errors[error?.message]||privacyCopy.errors.fallback;
-    return res.status(error?.message==='GDPR_CUSTOMER_NOT_FOUND'?404:400).render('admin/gdpr',{privacyCopy,logs:await listGdprAuditLogs(150),error,deleted:false,customerId,email,notice:message});
+    return res.status(error?.message==='GDPR_CUSTOMER_NOT_FOUND'?404:400).render('admin/gdpr',{privacyCopy,logs:await listGdprAuditLogs(150),error,deleted:false,customerId,email,notice:message,submittedPrivacyMode});
   }
 });
-app.get('/admin/license',requireManager,async(req,res)=>render(res,'admin/license',{licenseInfo}));
+app.get('/admin/license',requireManager,async(req,res)=>{res.set('Cache-Control','private, no-store, max-age=0');return render(res,'admin/license',{licenseInfo});});
 // Versioned, self-hosted appearance CSS. No inline styles are necessary and CSP stays strict.
 app.get('/theme/shop.css',(req,res)=>{
   res.type('text/css; charset=utf-8').set('Cache-Control','private, no-store');

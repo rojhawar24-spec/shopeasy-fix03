@@ -59,3 +59,7 @@ body.is-admin-app .manager-ops-event{font-size:.88rem;overflow-wrap:anywhere}
 body.is-admin-app [data-manager-ops-submit][aria-busy=true]{cursor:progress}
 body.is-admin-app :is(#manager-account,#manager-create-admin,#manager-admin-accounts){scroll-margin-block-start:90px}
 @media(max-width:600px){body.is-admin-app .manager-ops-fieldset{padding:10px}body.is-admin-app .manager-ops-action .btn{width:100%}body.is-admin-app .manager-record-tools label{width:100%;flex-basis:100%}}
+
+body.is-admin-app :is(#privacy-export,#privacy-action,#gdpr-audit-log){scroll-margin-block-start:90px}
+body.is-admin-app #privacy-action{border-inline-start:4px solid var(--line)}
+body.is-admin-app .manager-ops-summary small{line-height:1.5}

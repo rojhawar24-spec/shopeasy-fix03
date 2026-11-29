@@ -31,7 +31,7 @@ for (const mode of ['delete', 'minimize-retain-financial']) {
     assert.equal((await store.getOrder(created.orderId)).email, customer.email);
     assert.equal((await store.getOrderReturn(returnId)).status, 'requested');
     assert.equal((await store.getProductById(productId)).stock, before.stock);
-    assert.equal((await action(returnId, 'reject')).changed, true);
+    assert.equal((await action(returnId, 'reject', {note:'Synthetic return rejection reason'})).changed, true);
     const result = await store.deleteGdprCustomerData({ customerId: customer.id }, privacyOptions(mode));
     assert.equal(result.accountDeleted, true);
     if (mode === 'delete') assert.equal(await store.getOrder(created.orderId), null);
