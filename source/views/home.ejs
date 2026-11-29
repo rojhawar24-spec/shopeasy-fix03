@@ -55,10 +55,29 @@
 <% }) %></div><% } %><% if(!staticArrivalGrid){ %></div><% } %></div></section>
 <% } %>
 
-<% if (categories && categories.some(c=>!c.parent_id)) { const homeRoots=categories.filter(c=>!c.parent_id); %>
+<% if (categories && categories.some(c=>!c.parent_id)) { const homeRoots=categories.filter(c=>!c.parent_id);
+const categoryLabels=({
+  en:{title:'Shop by category',all:'View all',left:'Scroll categories left',right:'Scroll categories right'},
+  nl:{title:'Shop per categorie',all:'Alles bekijken',left:'Categorieën naar links',right:'Categorieën naar rechts'},
+  fr:{title:'Acheter par catégorie',all:'Tout voir',left:'Défiler les catégories à gauche',right:'Défiler les catégories à droite'},
+  ckb:{title:'بەپێی پۆل بگەڕێ',all:'هەمووی ببینە',left:'پۆلەکان بۆ چەپ',right:'پۆلەکان بۆ ڕاست'},
+  kmr:{title:'ب گۆر پۆلان بکڕە',all:'هەمییان ببینە',left:'پۆلان بەرەڤ چەپێ',right:'پۆلان بەرەڤ راستێ'},
+  ar:{title:'تسوّق حسب الفئة',all:'عرض الكل',left:'تمرير الفئات لليسار',right:'تمرير الفئات لليمين'}
+})[locale]||{title:'Shop by category',all:'View all',left:'Scroll categories left',right:'Scroll categories right'}; %>
 <section class="container home-category-section" aria-labelledby="home-category-title">
-  <div class="home-category-heading"><h2 id="home-category-title"><%= pageText(locale==='nl'?'Shop per categorie':locale==='fr'?'Par catégorie':locale==='ckb'?'بەپێی پۆل بگەڕێ':locale==='ar'?'تسوّق حسب الفئة':'Shop by category') %></h2><a href="/shop" class="home-category-all"><%= pageText(locale==='nl'?'Alles bekijken':locale==='fr'?'Tout voir':locale==='ckb'?'هەمووی ببینە':locale==='ar'?'عرض الكل':'View all') %><span aria-hidden="true"> →</span></a></div>
-  <div class="home-category-rail" role="list">
+  <div class="home-category-heading">
+    <h2 id="home-category-title"><%= categoryLabels.title %></h2>
+    <div class="home-category-actions">
+      <a href="/shop" class="home-category-all"><%= categoryLabels.all %><span aria-hidden="true"> →</span></a>
+      <% if(homeRoots.length>1){ %>
+      <div class="category-scroll-controls home-category-controls" data-home-category-controls hidden>
+        <button type="button" class="category-scroll-arrow" data-home-category-left aria-controls="home-category-rail" aria-label="<%= categoryLabels.left %>" title="<%= categoryLabels.left %>" aria-disabled="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></button>
+        <button type="button" class="category-scroll-arrow" data-home-category-right aria-controls="home-category-rail" aria-label="<%= categoryLabels.right %>" title="<%= categoryLabels.right %>" aria-disabled="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
+      </div>
+      <% } %>
+    </div>
+  </div>
+  <div class="home-category-rail" id="home-category-rail" data-home-category-rail data-category-count="<%= homeRoots.length %>" role="list" aria-labelledby="home-category-title" tabindex="0">
     <% homeRoots.forEach(c=>{ %>
     <div class="home-category-entry" role="listitem"><a class="home-category-tile" href="/category/<%= encodeURIComponent(c.slug) %>">
       <div class="home-category-photo"><img src="<%= c.image_url ? safeImageUrl(c.image_url) : '/assets/category-placeholder.svg' %>" data-fallback-src="/assets/category-placeholder.svg" alt="" width="360" height="360" loading="lazy" decoding="async"></div>
