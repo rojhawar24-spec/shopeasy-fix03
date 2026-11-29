@@ -80,16 +80,11 @@ test('manager product writes and financial tools are declared as role-gated rout
   assert.match(server,/app\.get\('\/admin\/gift-cards',requireManager/);
   assert.match(server,/app\.get\('\/admin\/e-invoicing',requireManager/);
 });
-test('AI search assistant has a server-side off switch, not merely a hidden button',()=>{
+test('AI search assistant endpoint is permanently retired server-side, not merely hidden',()=>{
   const server=read('src/server.js');
-  const start=server.indexOf("app.post('/api/ai/search-assistant'");
-  const end=server.indexOf("app.get('/stories'",start);
-  assert.ok(start>=0&&end>start);
-  const route=server.slice(start,end);
-  assert.match(route,/if\(\(await getSetting\('ai_enabled','0'\)\)!=='1'\)return res\.status\(404\)/);
-  assert.ok(route.indexOf("getSetting('ai_enabled','0')")<route.indexOf('aiLimiter'));
-  assert.ok(route.lastIndexOf("getSetting('ai_enabled','0')")<route.indexOf('aiService.shoppingAssistant'));
-  assert.equal((route.match(/getSetting\('ai_enabled','0'\)/g)||[]).length,2);
+  assert.match(server,/app\.post\('\/api\/ai\/search-assistant',\(req,res\)=>\{res\.set\('Cache-Control','private, no-store'\);return res\.status\(410\)\.json/);
+  assert.doesNotMatch(server,/aiService|aiEnabled|ai_enabled|aiLimiter|expandCatalogSearch/);
+  assert.equal(fs.existsSync(path.join(root,'src/services/ai.js')),false);
 });
 test('login, logout and password recovery use declared limited endpoints',()=>{
   const server=read('src/server.js');

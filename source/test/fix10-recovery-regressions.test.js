@@ -61,11 +61,12 @@ test('FIX10 preview documents contain no dead relative links', async () => {
   }
 });
 
-test('FIX10 French server-rendered AI notices do not silently default to English',()=>{
-  assert.match(read('views/admin/settings.ejs'),/else if\(locale==='fr'\)/);
-  const phrase='AI-assisted results on full search; only your search phrase is sent to the configured AI service.';
-  assert.ok(read('views/partials/header.ejs').includes("customerText('"+phrase+"')"));
-  assert.equal(customerText('fr',phrase),'Recherche assistée par IA ; seule votre requête est transmise au service d’IA configuré.');
+test('FIX10 French storefront has no retired AI disclosure while ordinary catalogue copy remains localized',()=>{
+  for(const file of ['views/admin/settings.ejs','views/partials/header.ejs','views/shop.ejs']){
+    assert.doesNotMatch(read(file),/AI-assisted results|aiSearchUsed|aiEnabled|shop-ai-mode|data-ai-ask/);
+  }
+  assert.notEqual(customerText('fr','Search categories'),'Search categories');
+  assert.notEqual(customerText('fr','No products found.'),'No products found.');
 });
 
 test('FIX10 rate limiter package and lockfile pin patched version with verified integrity',()=>{

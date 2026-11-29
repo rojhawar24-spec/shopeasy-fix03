@@ -46,45 +46,22 @@ const deferredFetch = () => {
   return { pending, fetch: (url, options) => new Promise((resolve, reject) => pending.push({ url, options, resolve, reject })) };
 };
 const response = data => ({ ok: true, json: async () => data });
-function aiFixture() {
-  const ask = element(), input = element({ value: 'First question' }), answer = element();
-  const transport = deferredFetch();
-  const document = { querySelector: () => ask, getElementById: id => id === 'ai-input' ? input : answer };
-  vm.runInNewContext(section(app, '  const ask =', '  const priceInput ='), {
-    document, window: { ShopEasyI18n: { translate: value => value } }, csrf: 'synthetic-csrf', fetch: transport.fetch
-  });
-  return { ask, input, answer, ...transport };
-}
-test('FIX03 UI-001: repeated Enter is serialized and a later question starts only after completion', async () => {
-  const f = aiFixture();
-  await f.input.fire('keydown', { key: 'Enter' });
-  f.input.value = 'Second question';
-  await f.input.fire('keydown', { key: 'Enter' });
-  assert.equal(f.pending.length, 1);
-  assert.equal(f.ask.disabled, true);
-  assert.equal(f.answer.getAttribute('aria-busy'), 'true');
-  f.pending[0].resolve(response({ answer: 'First answer' })); await tick();
-  assert.equal(f.answer.textContent, 'First answer');
-  assert.equal(f.ask.disabled, false);
-  await f.input.fire('keydown', { key: 'Enter' });
-  assert.equal(f.pending.length, 2);
-  assert.equal(JSON.parse(f.pending[1].options.body).message, 'Second question');
-  f.pending[1].resolve(response({ answer: 'Second answer' })); await tick();
-  assert.equal(f.answer.textContent, 'Second answer');
+test('FIX03 UI-001: retired AI has no browser request handler or accessible control',()=>{
+  assert.doesNotMatch(app,/data-ai-ask|ai-input|ai-answer|\/api\/ai\/search-assistant/);
+  for(const file of ['views/home.ejs','views/shop.ejs','views/partials/header.ejs'])assert.doesNotMatch(read(file),/data-ai-ask|shop-ai-mode|ai-input|ai-answer/);
 });
-test('FIX03 UI-001: failed assistant requests unlock retry without displaying an unsuccessful answer', async () => {
-  const f = aiFixture();
-  const first = f.ask.fire('click');
-  f.pending[0].resolve({ ok: false, json: async () => ({ answer: 'Not a successful answer' }) }); await first;
-  assert.equal(f.ask.disabled, false);
-  assert.equal(f.answer.getAttribute('aria-busy'), null);
-  assert.match(f.answer.textContent, /unavailable/);
-  const second = f.ask.fire('click');
-  f.pending[1].reject(new Error('Offline')); await second;
-  assert.equal(f.ask.disabled, false);
-  const third = f.ask.fire('click');
-  f.pending[2].resolve(response({ answer: 'Recovered' })); await third;
-  assert.equal(f.answer.textContent, 'Recovered');
+test('FIX03 UI-001: retired assistant API fails closed even when a legacy client submits a question',()=>{
+  const server=read('src/server.js');
+  const route=server.match(/app\.post\('\/api\/ai\/search-assistant',\(req,res\)=>\{[^\n]+?\}\);/);
+  assert.ok(route);
+  const callbacks=[];
+  vm.runInNewContext(route[0],{app:{post:(_path,fn)=>callbacks.push(fn)}});
+  let code,body,header;
+  const res={set(k,v){header=[k,v];return this;},status(c){code=c;return this;},json(v){body=v;return this;}};
+  callbacks[0]({body:{message:'Synthetic retired request'}},res);
+  assert.equal(code,410);
+  assert.equal(header[0],'Cache-Control');assert.match(header[1],/no-store/);
+  assert.equal(typeof body.error,'string');assert.equal(body.answer,undefined);
 });
 function drawerFixture() {
   const names = ['drawer', 'close', 'items', 'message', 'total', 'checkout'];
@@ -92,7 +69,7 @@ function drawerFixture() {
   const selectors = Object.fromEntries(names.map(name => [`[data-cart-drawer${name === 'drawer' ? '' : '-' + name}]`, nodes[name]]));
   const document = element({ documentElement: { lang: 'en' }, createElement: () => element() });
   const transport = deferredFetch();
-  vm.runInNewContext(section(retail, '  // Accessible drawer:', '  // Privacy-preserving suggestion:'), {
+  vm.runInNewContext(section(retail, '  // Accessible drawer:', '  // The sticky shortcut uses the original purchase form'), {
     document, q: selector => selectors[selector], text: (_, value) => element({ textContent: value }),
     sellerText: (_, value) => element({ textContent: value }), Intl, AbortController, fetch: transport.fetch
   });

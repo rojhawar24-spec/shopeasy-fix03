@@ -71,3 +71,17 @@ test('stock alert and review sections are removed from the public product view, 
   assert.match(source,/data-news-group/);
   assert.doesNotMatch(source,/data-news-visual-copy/);
 });
+
+test('new arrival links use their visible text as their accessible name, without an overriding name-only label',()=>{
+  for(const locale of ['en','nl','fr','ar','ckb','kmr']){
+    const html=render([], [make(4),make(5)],locale);
+    const links=[...html.matchAll(/<a class="product-news-card"[^>]*>[\s\S]*?<\/a>/g)].map(m=>m[0]);
+    assert.equal(links.length,2);
+    for(const link of links){
+      assert.doesNotMatch(link.split('>')[0],/\b(?:aria-label|aria-labelledby)=/);
+      assert.match(link,/<h3[^>]*>Item [45]<\/h3>/);
+      assert.match(link,/<strong[^>]*>€12\.95<\/strong>/);
+      assert.match(link,/<img[^>]*alt=""/);
+    }
+  }
+});

@@ -24,14 +24,12 @@ test('checkout collects contact and delivery location and manager can see it', (
   assert.match(order, /order\.shipping_country/);
 });
 
-test('AI is independently switchable from the manager UI', () => {
-  const settings = read('views/admin/settings.ejs');
-  const server = read('src/server.js');
-  assert.match(settings, /name="aiEnabled"/);
-  assert.match(server, /getSetting\('ai_enabled','0'\)/);
-  assert.match(server, /saveStoreSettingsWithCurrency\(settingsEntries/);
-  assert.match(server, /ai_enabled:aiToggle\?'1':'0'/);
-  assert.match(server, /services\/ai\.js/);
+test('retired AI cannot be enabled through manager settings or server configuration',()=>{
+  const settings=read('views/admin/settings.ejs'),server=read('src/server.js');
+  assert.doesNotMatch(settings,/name="aiEnabled"|AI shopping assistant/);
+  assert.doesNotMatch(server,/ai_enabled|aiToggle|services\/ai\.js/);
+  assert.match(server,/saveStoreSettingsWithCurrency\(settingsEntries/);
+  assert.match(server,/app\.post\('\/api\/ai\/search-assistant',[^\n]*status\(410\)/);
 });
 
 test('layout has one main region and no inline styles under the strict CSP', () => {
@@ -195,7 +193,7 @@ test('main shell provides a keyboard skip link and a stable main content target'
 test('Manager pages use one semantic shared navigation and the active Audit link is correct', () => {
   const pages = ['dashboard','products','product-form','categories','orders','order','stories','story-form','coupons','customers','audit','settings','branding'];
   const navSource = read('views/partials/admin-nav.ejs');
-  assert.match(navSource, /aria-label="Store manager navigation"/);
+  assert.match(ejs.render(navSource,{path:'/admin',user:{role:'manager'},locale:'en'}),/aria-label="Store manager navigation"/);
   assert.match(navSource, /navActive\('\/admin\/audit'\)/);
   for (const page of pages) {
     const source = read(`views/admin/${page}.ejs`);
