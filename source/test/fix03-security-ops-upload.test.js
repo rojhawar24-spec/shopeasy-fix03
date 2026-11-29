@@ -133,3 +133,34 @@ test('real Manager product create saves all six multipart photos; public gallery
   const managerPage=await fetch(base+'/admin/products/'+product.id+'/edit',{headers:{cookie:`sid=${manager.sid}`}});
   assert.equal(managerPage.status,200);assert.match(await managerPage.text(),/data-current-gallery-count="6"/);
 });
+
+test('real Manager can extend an existing two-photo product to six without replacing stored photos',async()=>{
+  const bytes=fixture('r19-alpha.webp');
+  const fields={_csrf:manager.csrf,name:'Extend-photo fixture',price:'35.00',costPrice:'10.00',stock:'8',reorderLevel:'0',automaticDiscountPercent:'0',sku:'EXTEND-PHOTO-FIXTURE',active:'on',newArrivalMode:'automatic'};
+  const submit=async(extra,photos,cover)=>{
+    const body=new FormData();
+    for(const [key,value] of Object.entries({...fields,...extra})){
+      if(Array.isArray(value)){for(const entry of value)body.append(key,String(entry));}
+      else body.set(key,String(value));
+    }
+    if(cover)body.set('image',new Blob([bytes],{type:'image/webp'}),'cover.webp');
+    for(let i=0;i<photos;i++)body.append('galleryImages',new Blob([bytes],{type:'image/webp'}),'photo-'+i+'.webp');
+    const res=await fetch(base+'/admin/products/save',{method:'POST',headers:{cookie:`sid=${manager.sid}`},body,redirect:'manual'});
+    return {status:res.status,body:await res.text()};
+  };
+  const first=await submit({},1,true);assert.equal(first.status,303,first.body.slice(0,500));
+  const product=await store.getProductBySlug('extend-photo-fixture');
+  assert.ok(product);
+  const two=await store.listProductImages(product.id);
+  assert.equal(two.length,2);
+  const old=two.map(p=>p.image_url);
+  const second=await submit({id:product.id,imageUrl:product.image_url,galleryExistingUrl:old,newArrivalMode:'keep'},4,false);
+  assert.equal(second.status,303,second.body.slice(0,500));
+  const six=await store.listProductImages(product.id);
+  assert.equal(six.length,6);
+  assert.deepEqual(six.slice(0,2).map(p=>p.image_url),old);
+  const seventh=await submit({id:product.id,imageUrl:product.image_url,galleryExistingUrl:six.map(p=>p.image_url),newArrivalMode:'keep'},1,false);
+  assert.equal(seventh.status,400);
+  const afterReject=await store.listProductImages(product.id);
+  assert.deepEqual(afterReject.map(p=>p.image_url),six.map(p=>p.image_url));
+});

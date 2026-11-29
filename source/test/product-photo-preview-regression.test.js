@@ -105,6 +105,7 @@ test('real photo queue retains successive picks, accepts six at once and support
   const fields={'[data-product-cover-preview-image]':image,'[data-product-cover-preview-title]':title,'[data-product-cover-preview-status]':status};
   preview.querySelector=sel=>fields[sel];
   form.querySelector=sel=>({'[data-gallery-upload]':galleryInput,'[data-photo-queue]':root,'[data-gallery-stage]':stage,'[data-gallery-stage-grid]':grid,'[data-gallery-stage-title]':stageTitle})[sel]||null;
+  stage.querySelector=sel=>({'[data-gallery-stage-grid]':grid,'[data-gallery-stage-title]':stageTitle})[sel]||null;
   root.querySelector=sel=>({'[data-gallery-picker]':picker,'[data-gallery-enhanced]':enhanced,'[data-gallery-fallback]':fallback,'[data-gallery-add]':add,'[data-gallery-clear]':clear,'[data-photo-count]':count})[sel]||null;
   vm.runInNewContext(read('public/js/product-image-preview.js'),{
     document:{querySelector:s=>s==='[data-product-cover-input]'?input:preview,createElement:()=>new El()},
