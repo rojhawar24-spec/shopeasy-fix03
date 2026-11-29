@@ -69,7 +69,8 @@ test('Manager can publish linked homepage products, upload custom photos, swap, 
   const {spotlightSlotRevision}=await import('../src/home-spotlight.js');
   const empty=spotlightSlotRevision(['','','']);
   const makeProduct=async(name,slug)=>{
-    const image='/uploads/'+'a'.repeat(32)+'.webp';
+    const image=await store.getSetting('appearance_logo','');
+    assert.match(image,/^\/uploads\/[a-f0-9]{32}\.(?:png|jpg|webp)$/);
     return store.adminCreateOrUpdateProduct({name,slug,shortDescription:'Synthetic item',description:'Synthetic',imageUrl:image,galleryImages:[image],priceCents:2500,costPriceCents:1000,sku:slug.toUpperCase(),stock:3,reorderLevel:0,categoryId:null,tags:'',featured:false,active:true,automaticDiscountPercent:0,variants:[],variantOptionName:'Size',variantOptionName2:''});
   };
   const idA=await makeProduct('Spotlight fixture A','spotlight-fixture-a'),idB=await makeProduct('Spotlight fixture B','spotlight-fixture-b');
