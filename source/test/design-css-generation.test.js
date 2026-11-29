@@ -11,7 +11,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const hash = bytes => crypto.createHash('sha256').update(bytes).digest('hex');
 function fixture(t) {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'shopeasy-design-css-'));
-  for (const relative of ['scripts/build-design-css.mjs', 'views/partials/header.ejs', 'PREVIEW.html', 'PREVIEW-MANAGER.html', ...['app.css', 'design-tokens.css', 'retail-2027.css', 'editorial-2027.css', 'research-polish-2027.css', 'home-spotlight.css', 'product-discovery.css', 'shop-category-nav.css'].map(name => 'public/css/' + name)]) {
+  for (const relative of ['scripts/build-design-css.mjs', 'scripts/design-css-contract.mjs', 'views/partials/header.ejs', 'PREVIEW.html', 'PREVIEW-MANAGER.html', ...["app.css","design-tokens.css","retail-2027.css","editorial-2027.css","research-polish-2027.css","manager-workspace-easy.css","manager-products-easy.css","manager-categories-easy.css","manager-orders-easy.css","manager-after-sales.css","manager-promotions-easy.css","manager-engagement-easy.css","manager-content-easy.css","home-spotlight.css","product-discovery.css","product-photo-queue.css","shop-category-nav.css"].map(name => 'public/css/' + name)]) {
     const destination = path.join(directory, relative); fs.mkdirSync(path.dirname(destination), { recursive: true });
     fs.copyFileSync(path.join(root, relative), destination);
   }
@@ -64,4 +64,14 @@ test('CSS build refuses source symlinks without publishing generated files', { s
   const result = run(); assert.equal(result.status, 1);
   assert.match(result.stderr, /regular stylesheet/);
   assert.equal(fs.existsSync(path.join(directory, 'generated/design-css-manifest.json')), false);
+});
+
+test('CSS build refuses an omitted route layer or unexpected duplicate',t=>{
+  const {directory,run}=fixture(t);
+  const filename=path.join(directory,'views/partials/header.ejs');
+  const original=fs.readFileSync(filename,'utf8');
+  fs.writeFileSync(filename,original.replace(/^.*href="\/css\/manager-content-easy\.css[^\n]*\n/m,''));
+  assert.equal(run().status,1,'missing Manager layer must fail');
+  fs.writeFileSync(filename,original.replace('</head>','<link rel="stylesheet" href="/css/manager-content-easy.css?v=4"></head>'));
+  assert.equal(run().status,1,'duplicate Manager layer must fail');
 });

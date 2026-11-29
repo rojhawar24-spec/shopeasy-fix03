@@ -7,6 +7,7 @@ import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import CleanCSS from 'clean-css';
+import {verifyRuntimeStyles, ROUTE_STYLES} from './design-css-contract.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(import.meta.url);
@@ -44,12 +45,10 @@ for (const group of groups) {
     sources: inputs.map(({ name, bytes, sha256 }) => ({ path: 'public/css/' + name, bytes: bytes.length, sha256 })), warnings: result.warnings });
 }
 // The static cascade audit compares base URLs; runtime EJS adds validated cache suffixes.
-const header = fs.readFileSync(path.join(root, 'views/partials/header.ejs'), 'utf8').replace(/<%[\s\S]*?%>/g,'');
-const runtime = [...header.matchAll(/<link\s+rel="stylesheet"\s+href="([^"?]+)\?v=([^"?]+)"/g)];
-const expected = ['/css/design-foundation.min.css', '/theme/shop.css', '/css/design-polish.min.css', '/css/home-spotlight.css', '/css/product-discovery.css', '/css/shop-category-nav.css'];
-const routeSpecific = new Set(['/css/home-spotlight.css','/css/product-discovery.css','/css/shop-category-nav.css']);
-for(const href of routeSpecific){const stat=fs.lstatSync(path.join(root,'public',href.slice(1)));if(!stat.isFile()||stat.isSymbolicLink())throw new Error('Invalid route-specific stylesheet: '+href);}
-if (JSON.stringify(runtime.map(([, href]) => href)) !== JSON.stringify(expected)) throw new Error('The runtime must preserve foundation → dynamic /theme/shop.css → polish cascade order.');
+const header = fs.readFileSync(path.join(root, 'views/partials/header.ejs'), 'utf8');
+const links = verifyRuntimeStyles(root,header);
+const runtime = links.map(href=>[href,...href.split('?v=')]);
+const routeSpecific = new Set(ROUTE_STYLES);
 const duplicates = new Set(runtime.map(([, href]) => href));
 if (duplicates.size !== runtime.length) throw new Error('Duplicate runtime stylesheets.');
 for (const previewName of fs.readdirSync(root).filter(name => /^PREVIEW.*\.html$/.test(name))) {

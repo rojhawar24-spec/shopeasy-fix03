@@ -28,7 +28,7 @@ const savedProduct=id=>choices.find(p=>String(p.id)===String(id));
             <% if(value&&!selected.some(item=>String(item.id)===value)){ %><option value="<%= value %>" selected disabled><%= p?p.name:'Unavailable product' %> (unavailable)</option><% } %>
             <% for(const item of selected){ %><option value="<%= item.id %>" data-name="<%= item.name %>" data-price="<%= formatPrice(effectivePrice(item),currency) %>" data-image="<%= item.image_url?safeImageUrl(item.image_url,''):'' %>" <%= String(item.id)===value?'selected':'' %>><%= item.name %> · <%= formatPrice(effectivePrice(item),currency) %></option><% } %>
           </select></label>
-          <div class="manager-bundle-preview"><img data-bundle-image src="<%= p?.image_url?safeImageUrl(p.image_url,''):'' %>" alt="" width="80" height="80" <%= p?.image_url?'':'hidden' %>><div><strong data-bundle-name data-no-translate><%= p?.name||'Choose a product' %></strong><small data-bundle-price><%= p?formatPrice(effectivePrice(p),currency):'' %></small></div></div>
+          <div class="manager-bundle-preview"><img data-bundle-image data-fallback-src="/assets/product-placeholder.svg" src="<%= p?.image_url?safeImageUrl(p.image_url,''):'' %>" alt="" width="80" height="80" <%= p?.image_url?'':'hidden' %>><div><strong data-bundle-name data-no-translate><%= p?.name||'Choose a product' %></strong><small data-bundle-price><%= p?formatPrice(effectivePrice(p),currency):'' %></small></div></div>
         </div><% } %>
       </div>
       <label>Discount on the cheaper item (%)<input type="number" inputmode="numeric" min="1" max="50" step="1" name="discountPercent" value="<%= percent %>" data-bundle-percent></label>

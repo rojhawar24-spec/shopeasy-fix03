@@ -37,8 +37,10 @@ assert.ok(!/webhooks\/stripe|createStripeCheckout|StripeClient|stripe\.(?:confir
 assert.match(paymentProviderSource,/id:'mollie'[\s\S]*?integrated:true/,'Mollie must be the integrated card adapter');
 assert.match(paymentProviderSource,/id:'stripe'[\s\S]{0,600}integrated:false/,'Stripe is documentation-only and must not be marked integrated');
 for (const providerId of ['paytabs','fib','iyzico','zaincash']) assert.match(paymentProviderSource,new RegExp(`id:'${providerId}'[\\s\\S]{0,500}integrated:false`),`${providerId} must remain onboarding-only until its adapter is implemented and certified`);
-assert.ok(source.includes('AI_ENABLED'),'AI must have an explicit feature toggle');
-assert.ok(source.includes("error?.code === 'ERR_MODULE_NOT_FOUND'"),'Optional AI should tolerate only a missing optional service');
+// AI was removed at the owner's request: assert retirement rather than require a dormant provider.
+assert.doesNotMatch(notificationSource,/\b(?:AI_ENABLED|AI_API_KEY|aiEnabled|expandCatalogSearch|aiService|ai_enabled)\b/,'Retired AI must not be reactivated by server configuration');
+assert.equal(fs.existsSync(path.join(root,'src/services/ai.js')),false,'Retired AI provider implementation must not ship');
+assert.match(notificationSource,/app\.post\('\/api\/ai\/search-assistant',\(req,res\)=>\{res\.set\('Cache-Control','private, no-store'\);return res\.status\(410\)\.json/,'Old assistant API must be retired');
 assert.ok(source.includes('shipping_cents'),'Server-side shipping totals must exist');
 assert.ok(source.includes("app.get('/health'"),'Health endpoint must exist');
 assert.ok(source.includes("app.get('/ready'"),'Readiness endpoint must exist and check database readiness');

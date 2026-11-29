@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
+import {verifyRuntimeStyles} from '../../scripts/design-css-contract.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const digest = value => createHash('sha256').update(value).digest('hex');
@@ -44,9 +45,9 @@ export function assertDesignDelivery(previews = ['PREVIEW.html', 'PREVIEW-MANAGE
     assert.equal(digest(bytes), bundle.sha256, `stale generated digest: ${bundle.output}`);
     assert.deepEqual(bundle.warnings, []);
   }
-  const links = stylesheets(fs.readFileSync(path.join(root, 'views/partials/header.ejs'), 'utf8'));
+  const links = verifyRuntimeStyles(root,fs.readFileSync(path.join(root, 'views/partials/header.ejs'), 'utf8'));
   const urls = links.map(href => new URL(href, 'https://asset-audit.invalid'));
-  assert.deepEqual(urls.map(url => url.pathname), ['/css/design-foundation.min.css', '/theme/shop.css', '/css/design-polish.min.css'], 'keep compiled foundation → configured dynamic theme → compiled polish; no duplicate raw stylesheet requests');
+  assert.deepEqual(urls.slice(0,3).map(url => url.pathname), ['/css/design-foundation.min.css', '/theme/shop.css', '/css/design-polish.min.css'], 'keep compiled foundation → configured dynamic theme → compiled polish');
   assert.ok(links.every(href => href.startsWith('/')), 'runtime stylesheet URLs must be same-origin local paths');
   const versions = new Map();
   for (const url of urls) {

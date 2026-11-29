@@ -216,7 +216,11 @@ test('order lookup and return HTTP routes enforce account ownership or guest bea
       for(const name of ['privacyMode','retentionPolicyReference','retentionAcknowledged'])assert.equal(formHtml.includes(`name="${name}"`),true);
       const denied=await post('/admin/gdpr/delete',other,{customerId:String(customerId),confirmation:'DELETE'});
       assert.equal(denied.response.status,403);
-      const deletion=await post('/admin/gdpr/delete',manager,{customerId:String(customerId),confirmation:'DELETE'});
+      const unspecified=await post('/admin/gdpr/delete',manager,{customerId:String(customerId),confirmation:'DELETE'});
+      assert.equal(unspecified.response.status,400);
+      assert.equal(unspecified.html.includes('Choose a supported privacy action.'),true);
+      assert.equal(Boolean(await store.getUserAuthByEmail('privacy-buyer@order-access.example.test')),true);
+      const deletion=await post('/admin/gdpr/delete',manager,{customerId:String(customerId),confirmation:'DELETE',privacyMode:'delete'});
       assert.equal(deletion.response.status,400);
       assert.equal(deletion.html.includes('Financial ledger records prevent deletion.'),true);
       const missingAck=await post('/admin/gdpr/delete',manager,{customerId:String(customerId),confirmation:'DELETE',privacyMode:'minimize-retain-financial',retentionPolicyReference:'DISPOSABLE-TEST-POLICY'});
@@ -224,7 +228,10 @@ test('order lookup and return HTTP routes enforce account ownership or guest bea
       assert.equal(Boolean(await store.getUserAuthByEmail('privacy-buyer@order-access.example.test')),true);
       const minimized=await post('/admin/gdpr/delete',manager,{customerId:String(customerId),confirmation:'DELETE',privacyMode:'minimize-retain-financial',retentionAcknowledged:'on',retentionPolicyReference:'DISPOSABLE-TEST-POLICY'});
       assert.equal(minimized.response.status,303);
-      assert.equal(minimized.response.headers.get('location'),'/admin/gdpr?minimized=1');
+      assert.equal(minimized.response.headers.get('location'),'/admin/gdpr#gdpr-audit-log');
+      const verified=await fetch(base+'/admin/gdpr?minimized=1',{headers:{cookie:manager.cookie}});
+      assert.equal(verified.status,200);
+      assert.doesNotMatch(await verified.text(),/class="success-alert"/,'a URL cannot manufacture a successful privacy action');
       const retained=await store.getOrder(created.orderId);
       assert.equal(retained.user_id,null);assert.equal(retained.shipping_address,'');assert.equal(Number(retained.total_cents),Number(before.total_cents));
       assert.equal(Boolean(await store.getUserAuthByEmail('privacy-buyer@order-access.example.test')),false);
