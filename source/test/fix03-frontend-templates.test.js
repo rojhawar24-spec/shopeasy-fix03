@@ -138,7 +138,7 @@ test('FIX03 UI-RISK-04: the 101st filtered return remains reachable through page
   const locals = { ...common, user: { role: 'manager' }, resultMessage: '', status: 'completed', pageSize: 100, total: 101, pages: 2 };
   const first = view('admin/returns', { ...locals, returns: all.slice(0, 100), page: 1 });
   const second = view('admin/returns', { ...locals, returns: all.slice(100), page: 2 });
-  assert.equal([...first.matchAll(/class="panel section-topless returns-request-card"/g)].length, 100);
+  assert.equal([...first.matchAll(/class="panel section-topless returns-request-card manager-return-card"/g)].length, 100);
   assert.match(first, /rel="next" href="\/admin\/returns\?page=2&amp;pageSize=100&amp;status=completed"/);
   assert.match(second, /id="return-title-1"/);
   assert.match(second, /rel="prev" href="\/admin\/returns\?page=1&amp;pageSize=100&amp;status=completed"/);

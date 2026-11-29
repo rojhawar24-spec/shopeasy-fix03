@@ -10,7 +10,7 @@
 - Session: browser routes use the ShopEasy session cookie. Keep cookies enabled for cart, authentication, CSRF and guest-order flows.
 - CSRF: state-changing requests require the session CSRF token. Browser forms generally submit `_csrf`; scripted same-origin clients may send `x-csrf-token`. Obtain the current token with `GET /session/csrf`. Multipart image routes use route-level CSRF validation.
 - Authentication: `Customer` means a signed-in customer; `Manager` has full store-management access after MFA; `Admin` has a restricted read-only overview and account-security access. Admin cannot use Manager routes, including settings and audit logs. Roles are enforced server-side. Do not infer permission based only on whether a link is visible.
-- Rate limits are applied to the listed health, search, login, reset, cart, coupon, checkout, AI and admin route families. Exact behavior also depends on deployment bindings/configuration; production shared limiting must be verified on the target host.
+- Rate limits are applied to the listed health, search, login, reset, cart, coupon, checkout and admin route families. Exact behavior also depends on deployment bindings/configuration; production shared limiting must be verified on the target host.
 - URLs containing `:id`, `:slug`, `:filename`, or `:page` use path parameters. Query-string parameters are described where they are material.
 - Unless otherwise noted, responses are HTML pages or 303 redirects, not JSON. Error status codes depend on the input and current store/database state.
 
@@ -140,12 +140,12 @@ These two routes are intentionally restricted to `NODE_ENV=development`, local f
 |---|---|---|---|
 | `POST` | `/payments/mollie/webhook` | Provider callback, rate-limited | Accepts a Mollie payment ID, fetches the authoritative payment from Mollie's API, matches the stored payment reference and validates state/amount/currency before changing order state. Returns a non-2xx response when provider verification or database state fails so the provider can retry. It never treats browser return parameters as proof of payment. |
 
-## Optional AI search assistant
+## Retired AI search assistant
 
 | Method | Path | Access | Purpose / response |
 |---|---|---|---|
 | `GET` | `/ai-assistant` | Public, no-store | Renders the assistant when requested in store settings; otherwise redirects to `/shop`. Actual provider availability is checked separately. |
-| `POST` | `/api/ai/search-assistant` | Public session + CSRF, rate-limited | JSON body `{ "message": "…" }` (message is capped at 500 characters). Returns `{ "answer": "…" }`; HTTP 404 if AI is disabled, 400 if the message is empty, or 503 if the configured AI service is unavailable. Requires an enabled/configured AI service. |
+| `POST` | `/api/ai/search-assistant` | Public session + CSRF | Retired endpoint; returns HTTP 410 without calling an AI provider. |
 
 ## Manager routes
 
@@ -196,6 +196,7 @@ All `/admin` routes below require the `Manager` role except the overview, explic
 | `POST` | `/admin/customers/:id/approve-registration` | Manager + CSRF | Approve a pending customer only after independent ownership verification: `identityConfirmed=yes`, strong `password`, matching `confirmPassword`. The new password must differ from the pending one. Atomically replaces the credential and revokes pending verification/reset tokens and sessions. Generic `registration=approved`, `unavailable`, `confirmation-required` or `invalid-password` redirect; no submitted password is rendered. |
 | `GET` | `/admin/branding` | Manager | View/edit store name and localized storefront hero text. |
 | `POST` | `/admin/branding` | Manager + CSRF | Save configured brand name and localized hero text; optionally upload/remove a dedicated homepage hero image (JPG, PNG or WebP, up to 2 MiB). |
+| `POST` | `/admin/branding/spotlight` | Manager + CSRF | Update the selected homepage spotlight slot, validate product and image, and check the submitted revision. |
 | `GET` | `/admin/audit` | Manager | View the protected application audit log; restricted Admin has no access. |
 | `GET` | `/admin/gdpr` | Manager | Opens the customer privacy-tools page and recent GDPR audit events. |
 | `POST` | `/admin/gdpr/export` | Manager + CSRF | Exports a customer's GDPR data after authorization; audit logging is fail-closed before the data attachment is sent. |
@@ -204,7 +205,7 @@ All `/admin` routes below require the `Manager` role except the overview, explic
 | `GET` | `/admin/appearance` | Manager | Appearance studio for shop logo, allowlisted brand colours/font, and optional design functionality. |
 | `POST` | `/admin/appearance` | Manager + CSRF + upload checks | Persist allowlisted appearance options; product/order/payment settings unchanged. |
 | `GET` | `/admin/settings` | Manager | View store-wide settings and launch checklist. |
-| `POST` | `/admin/settings` | Manager + CSRF | Save store-wide settings: currency, legal/contact fields, default/regional shipping fees and country allow-list, configured tax rules/policy text, AI toggle and related configuration. Saving settings does not mean every launch gate is satisfied. |
+| `POST` | `/admin/settings` | Manager + CSRF | Save store-wide settings: currency, legal/contact fields, default/regional shipping fees and country allow-list, configured tax rules/policy text, related configuration. Saving settings does not mean every launch gate is satisfied. |
 | `GET` | `/admin/staff` | Manager | List restricted Admin accounts and render Manager email/password controls. |
 | `POST` | `/admin/staff/create-admin` | Manager + CSRF | Create a restricted Admin after name, email, password and confirmation validation; duplicate addresses are refused. |
 | `POST` | `/admin/staff/delete-admin` | Manager + CSRF + current password | Permanently removes only a `role=admin` account, cascades its sessions/reset tokens, and preserves historical order records. |
@@ -237,4 +238,4 @@ All endpoints below require a signed-in Manager and an existing CSRF token for P
 
 ## Feature-switch behavior retained from HARDCHECK5
 
-The Manager can disable the optional Stories, wishlist, and search autocomplete features. Their public routes return 404 when disabled; normal product search and the order flow remain accessible. The AI switch is independent and requires an explicit secure server provider setup. Legal pages are information templates, not verified merchant identity or legal compliance.
+The Manager can disable the optional Stories, wishlist, and search autocomplete features. Their public routes return 404 when disabled; normal product search and the order flow remain accessible. AI shopping assistance has been removed. Legal pages are information templates, not verified merchant identity or legal compliance.

@@ -50,7 +50,9 @@ test('inactive category slugs cannot be used to expose active products through t
 
 test('public product lookup cannot expose archived products by slug', () => {
   const source = fs.readFileSync(new URL('../src/db.js', import.meta.url), 'utf8');
-  assert.match(source,/FROM products p LEFT JOIN categories c ON c\.id=p\.category_id WHERE p\.slug=\? AND p\.active=1/);
+  const lookup=source.slice(source.indexOf('export async function getProductBySlug('),source.indexOf('export async function getProductById('));
+  assert.match(lookup,/FROM products p LEFT JOIN categories c ON c\.id=p\.category_id \$\{productArrivalJoin\} WHERE p\.slug=@slug AND p\.active=1/);
+  assert.match(lookup,/\{slug,catalogNow:now\.toISOString\(\),arrivalStart:defaultArrivalStart\(now\)\}/);
 });
 
 

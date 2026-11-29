@@ -126,9 +126,9 @@ test('all non-multipart state-changing routes are protected by global CSRF valid
   assert.ok(auth>=0&&csrf>auth&&guard>csrf&&dynamicRoutes>guard,
     'global CSRF guard must run after session/CSRF token setup and before mutation routes');
   const guardBlock=server.slice(csrf,dynamicRoutes);
-  assert.match(guardBlock,/req\.method==='POST'\s*&&\s*req\.is\('multipart\/form-data'\)\s*&&\s*\['\/admin\/categories\/save','\/admin\/products\/save','\/admin\/stories\/save','\/admin\/branding','\/admin\/appearance'\]\.includes\(req\.path\)/,
+  assert.match(guardBlock,/req\.method==='POST'\s*&&\s*req\.is\('multipart\/form-data'\)\s*&&\s*\(\['\/admin\/categories\/save','\/admin\/products\/save','\/admin\/stories\/save','\/admin\/branding','\/admin\/appearance'\]\.includes\(req\.path\)\|\|req\.path==='\/admin\/branding\/spotlight'\)/,
     'only explicitly listed multipart uploads may defer global CSRF validation until Multer parses the token; each route must validate CSRF afterward');
-  for (const [route, upload] of [['categories/save',"upload.single('image')"],['stories/save',"upload.single('image')"],['branding',"upload.single('heroImage')"],['appearance',"upload.single('shopLogo')"]]) {
+  for (const [route, upload] of [['categories/save',"upload.single('image')"],['stories/save',"upload.single('image')"],['branding',"upload.single('heroImage')"],['appearance',"upload.single('shopLogo')"],['branding/spotlight',"upload.single('spotlightImage')"]]) {
     assert.ok(server.includes("app.post('/admin/"+route+"',requireManager,"+upload+",verifyCsrf,"),route+' must require Manager and validate CSRF after parsing');
   }
   assert.match(server,/app\.post\('\/admin\/products\/save',requireManager,upload\.fields\([^\n]+?\),verifyCsrf,/);

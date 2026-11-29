@@ -20,7 +20,7 @@ function pathMatches(route, actual) {
   return new RegExp(expression).test(actual);
 }
 function routeExists(method, actual) {
-  const pathname = String(actual).split('?')[0];
+  const pathname = new URL(String(actual),'https://route-check.invalid').pathname;
   return routes.some(route => (route.method === method || (method === 'HEAD' && route.method === 'GET')) && pathMatches(route.path, pathname));
 }
 const templates = walk(viewsRoot).map(file => ({ file, source: fs.readFileSync(file, 'utf8') }));
@@ -55,4 +55,11 @@ test('every literal internal page link in EJS templates resolves to a route or s
     }
   }
   assert.deepEqual(missing, [], `Links without routes/assets:\n${missing.join('\n')}`);
+});
+
+test('literal Manager same-page fragments have a real destination ID',()=>{
+  for(const [file,id] of [['admin/categories.ejs','category-editor'],['admin/gdpr.ejs','gdpr-audit-log']]){
+    const source=fs.readFileSync(path.join(viewsRoot,file),'utf8');
+    assert.ok(source.includes('id="'+id+'"'));
+  }
 });

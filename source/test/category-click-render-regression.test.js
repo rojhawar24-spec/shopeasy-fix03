@@ -32,7 +32,6 @@ const common = {
   escapeHtml: value => String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;'),
   safeImageUrl: value => value,
   locale: 'nl',
-  aiEnabled: false, // injected by request middleware on real pages
   appearance: {filterChips: true},
   products: [],
   categories: [
@@ -44,11 +43,11 @@ const common = {
   resultCount:0, securityNotice:null,added:false,cartError:null
 };
 
-test('category route explicitly supplies aiSearchUsed:false to shared shop template', () => {
-  const block = server.slice(server.indexOf("app.get('/category/:slug'"), server.indexOf("app.get('/shop'"));
+test('category and shop routes render the shared view without retired AI locals',()=>{
+  const block=server.slice(server.indexOf("app.get('/category/:slug'"),server.indexOf("app.get('/api/search'"));
   assert.ok(block.includes("render(res,'shop'"));
-  assert.match(block, /resultCount,aiSearchUsed:false,categoryInfo/);
-  assert.match(server, /aiSearchUsed:false,securityNotice:null,categoryInfo:null/);
+  assert.doesNotMatch(block,/\b(?:aiSearchUsed|aiEnabled|expandCatalogSearch)\b/);
+  assert.doesNotMatch(shopView,/\b(?:aiSearchUsed|aiEnabled)\b/);
 });
 
 test('category link renders category heading, child category and empty result without AI variable crash', () => {
@@ -74,11 +73,12 @@ test('category pages expose every subcategory without a huge parent banner', () 
   assert.doesNotMatch(page,/category-context-image|\/uploads\/parent\.webp/);
 });
 
-test('normal shop route still displays AI expansion only when enabled', () => {
-  const ordinary = evaluateShopView(shopView, {...common, aiSearchUsed:false, categoryInfo:null, categoryPath:[], childCategories:[]});
-  assert.doesNotMatch(ordinary, /AI expanded your search/);
-  const expanded = evaluateShopView(shopView, {...common, locale:'en', aiSearchUsed:true, categoryInfo:null, categoryPath:[], childCategories:[]});
-  assert.match(expanded, /AI expanded your search/);
+test('legacy AI flags cannot display an assistant disclosure in the shop',()=>{
+  for(const enabled of [false,true]){
+    const page=evaluateShopView(shopView,{...common,locale:'en',aiEnabled:enabled,aiSearchUsed:enabled,categoryInfo:null,categoryPath:[],childCategories:[]});
+    assert.doesNotMatch(page,/AI expanded your search|shop-ai-mode|data-ai-ask/);
+    assert.match(page,/No products found/);
+  }
 });
 
 test('category pagination preserves category route and query filters', () => {
@@ -94,15 +94,10 @@ test('category pagination preserves category route and query filters', () => {
   assert.match(page, /href="\/category\/kleding\?page=3&category=kleding/);
 });
 
-test('regression proof: old unguarded category template throws on missing aiSearchUsed', () => {
-  const legacyView = shopView.replace(
-    "<% if(typeof aiSearchUsed !== 'undefined' && aiSearchUsed){ %>",
-    '<% if(aiSearchUsed){ %>'
-  );
-  assert.notEqual(legacyView, shopView);
-  const categoryState = {...common,category:'kleding',categoryInfo:{id:1,slug:'kleding',name:'Kleding'},categoryPath:[],childCategories:[]};
-  assert.throws(() => evaluateShopView(legacyView, categoryState), /aiSearchUsed is not defined/);
-  assert.doesNotThrow(() => evaluateShopView(shopView, categoryState));
+test('category and ordinary shop templates render without any obsolete AI locals',()=>{
+  for(const categoryInfo of [null,{id:1,slug:'kleding',name:'Kleding'}]){
+    assert.doesNotThrow(()=>evaluateShopView(shopView,{...common,category:categoryInfo?'kleding':'',categoryInfo,categoryPath:[],childCategories:[]}));
+  }
 });
 
 test('Sorani category navigation accepts Unicode slugs and displays child links', () => {

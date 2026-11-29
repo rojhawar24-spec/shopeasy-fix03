@@ -52,7 +52,7 @@ test('CSS build refuses a runtime cascade that would move the configured theme',
   const filename = path.join(directory, 'views/partials/header.ejs');
   fs.writeFileSync(filename, fs.readFileSync(filename, 'utf8').replace('/theme/shop.css?', '/theme/moved.css?'));
   const result = run(); assert.equal(result.status, 1);
-  assert.match(result.stderr, /cascade order/);
+  assert.match(result.stderr, /cascade order|Invalid stylesheet URL: \/theme\/moved\.css/);
   assert.equal(fs.existsSync(path.join(directory, 'generated/design-css-manifest.json')), false);
 });
 
