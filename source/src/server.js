@@ -2874,7 +2874,26 @@ app.get('/admin',requireDashboardAccess,async(req,res)=>{
   const [stats,recentOrders,launch,lowStockInventory]=await Promise.all([getDashboardStats(),listOrders({limit:6,offset:0}),req.shopLaunchSnapshot??storeLaunchConfig(),listLowStockInventory(12)]);
   render(res,'admin/dashboard',{launch,productCount:Number(stats.products.total||0),activeProducts:Number(stats.products.active||0),soldOutProducts:Number(stats.products.sold_out||0),orderCount:Number(stats.orders.total||0),testOrderCount:Number(stats.testOrders?.total||0),pendingTestOrders:Number(stats.testOrders?.pending||0),storyCount:Number(stats.stories.total||0),liveStories:Number(stats.stories.live||0),customerCount:Number(stats.customers.total||0),pendingOrders:Number(stats.orders.pending||0),paidRevenue:Number(stats.orders.revenue||0),grossProfitCents:Number(stats.accounting.gross_profit_cents||0),grossProfitMissingOrders:Number(stats.accounting.completed_orders_missing_cost||0),grossProductRevenueCents:Number(stats.accounting.product_revenue_cents||0),lowStockCount:Number(stats.lowStock?.count||0),lowStockInventory,recentOrders});
 });
-app.get('/admin/categories',requireManager,async(req,res)=>{const editId=validId(req.query.edit)?Number(req.query.edit):null;const categories=await listCategories();const editCategory=editId?categories.find(c=>Number(c.id)===editId) || await getRow('SELECT * FROM categories WHERE id=?',[editId]):null;render(res,'admin/categories',{categories,editCategory,error:null});});
+function renderCategoryManager(res,categories,editCategory,error=null,categoryNotice='',categoryUploadRetry=false){
+  const visibleCategoryIds=new Set(onlyCategoriesWithActiveAncestors(categories).map(c=>Number(c.id)));
+  return render(res,'admin/categories',{categories,editCategory,error,visibleCategoryIds,categoryNotice,categoryUploadRetry});
+}
+app.get('/admin/categories',requireManager,async(req,res)=>{
+  const categories=await listCategories();
+  const notices={created:'Category created successfully.',updated:'Category saved successfully.',deleted:'Category deleted. Its products were kept.'};
+  const categoryNotice=notices[cleanText(req.query.notice,20)]||'';
+  if(req.query.edit!==undefined){
+    const category=validId(req.query.edit)?categories.find(c=>Number(c.id)===Number(req.query.edit)):null;
+    if(!category)return renderCategoryManager(res.status(404),categories,null,'Category not found. Choose an existing category.');
+    return renderCategoryManager(res,categories,category,null,categoryNotice);
+  }
+  if(req.query.parent!==undefined){
+    const parent=validId(req.query.parent)?categories.find(c=>Number(c.id)===Number(req.query.parent)):null;
+    if(!parent)return renderCategoryManager(res.status(404),categories,null,'Parent category not found.');
+    return renderCategoryManager(res,categories,{parent_id:parent.id,active:1},null,categoryNotice);
+  }
+  return renderCategoryManager(res,categories,null,null,categoryNotice);
+});
 app.post('/admin/categories/save',requireManager,upload.single('image'),verifyCsrf,async(req,res)=>{
   let uploaded='', committed=false;
   try {
@@ -2902,30 +2921,33 @@ app.post('/admin/categories/save',requireManager,upload.single('image'),verifyCs
     if(existingCategory?.image_url && existingCategory.image_url!==imageUrl) await deleteUploadedAsset(existingCategory.image_url).catch(e=>logOperationalFailure('Category photo cleanup',e));
     invalidateCategoryNav();
     await safeAudit(req.user.id,id?'category_updated':'category_created','category',savedId,{name,parentId,active:options.active});
-    return res.redirect(303,'/admin/categories');
+    return res.redirect(303,'/admin/categories?notice='+(id?'updated':'created'));
   } catch(err) {
     if(uploaded&&!committed) await deleteUploadedAsset(uploaded).catch(e=>logOperationalFailure('Category photo cleanup',e));
     const errors={INVALID_ID:'This category form contains an invalid ID. Reload it and check the category and parent-category fields.',CATEGORY_SORT_ORDER:'Display order must be a whole number between 0 and 100,000,000.',CATEGORY_PARENT:'Choose an existing parent category or leave it empty.',CATEGORY_CYCLE:'A category cannot be its own parent or a descendant of itself.',CATEGORY_IMAGE:'Choose a valid JPG, PNG or WebP photo up to 2 MiB, or use a safe HTTPS address.'};
-    return res.status(400).render('admin/categories',{categories:await listCategories(),editCategory:{...req.body,id:req.body.id||null},error:errors[err.message]||'Could not save category. Use a valid unique name and parent. See the fields below.'});
+    const textField=key=>typeof req.body[key]==='string'?req.body[key]:'';
+    const submitted={id:validId(req.body.id)?Number(req.body.id):null,name:textField('name'),description:textField('description'),parent_id:validId(req.body.parentId)?Number(req.body.parentId):null,sort_order:textField('sortOrder'),imageUrl:textField('imageUrl'),removeImage:textField('removeImage'),active:req.body.active==='on'?1:0};
+    return renderCategoryManager(res.status(400),await listCategories(),submitted,errors[err.message]||'Could not save category. Use a valid unique name and parent. See the fields below.','',Boolean(req.file));
   }
 });
 app.post('/admin/categories/delete',requireManager,async(req,res)=>{
   try {
     const id=validId(req.body.id)?Number(req.body.id):null;
-    if(!id) return res.status(400).render('admin/categories',{categories:await listCategories(),editCategory:null,error:'Select a valid category before deleting.'});
-    await deleteCategory(id);invalidateCategoryNav();await safeAudit(req.user.id,'category_deleted','category',id);
-    return res.redirect(303,'/admin/categories');
+    if(!id) return renderCategoryManager(res.status(400),await listCategories(),null,'Select a valid category before deleting.');
+    const deleted=await deleteCategory(id);invalidateCategoryNav();await safeAudit(req.user.id,'category_deleted','category',id);
+    if(deleted?.image_url)await deleteUploadedAsset(deleted.image_url).catch(e=>logOperationalFailure('Deleted category photo cleanup',e));
+    return res.redirect(303,'/admin/categories?notice=deleted');
   } catch(err) {
     const message=err?.message==='CATEGORY_HAS_CHILDREN'?'Move or delete the child categories first. A parent category cannot be deleted while it still has children.':err?.message==='NOT_FOUND'?'This category no longer exists. Refresh the list.':'Could not delete this category.';
     const categories=await listCategories();
-    res.status(400).render('admin/categories',{categories,editCategory:null,error:message});
+    return renderCategoryManager(res.status(400),categories,null,message);
   }
 });
 app.get('/admin/products',requireManager,async(req,res)=>{
   const search=cleanText(req.query.search,80),category=cleanText(req.query.category,80),requestedStatus=cleanText(req.query.status,20);
   const status=['active','archived'].includes(requestedStatus)?requestedStatus:'all';
-  const pageSize=50,total=await countProducts({search,category,onlyActive:false,status}),page=boundedPage(req.query.page,total,pageSize),offset=(page-1)*pageSize;
-  const [products,categories]=await Promise.all([listProducts({search,category,onlyActive:false,status,limit:pageSize,offset}),listCategories()]);
+  const pageSize=50,total=await countProducts({search,category,onlyActive:false,status,includeHiddenCategories:true}),page=boundedPage(req.query.page,total,pageSize),offset=(page-1)*pageSize;
+  const [products,categories]=await Promise.all([listProducts({search,category,onlyActive:false,status,includeHiddenCategories:true,limit:pageSize,offset}),listCategories()]);
   const notices={archived:{type:'success',message:'Product archived. Restore it from this list to put it back in the shop.'},restored:{type:'success',message:'Product restored and visible in the shop again.'},deleted:{type:'success',message:'Product permanently deleted.'},history:{type:'warning',message:'This product has order history and cannot be permanently deleted. Keep it archived to preserve the records.'},reserved:{type:'warning',message:'This product has reserved stock and cannot be changed yet. Finish or cancel its active order first.'},restoreFailed:{type:'warning',message:'This product could not be restored. Refresh the list and check its current state.'},deleteFailed:{type:'warning',message:'This product could not be permanently deleted. Refresh the list and try again.'}};
   const notice=notices[cleanText(req.query.notice,30)]||null;
   render(res,'admin/products',{products,categories,search,category,status,page,total,hasNext:offset+products.length<total,hasPrev:page>1,notice});

@@ -1584,7 +1584,7 @@ export async function deleteCategory(id) {
   // creation cannot slip between the child-count check and the DELETE.
   const tx=await db.transaction('write');
   try {
-    const current=await getRow('SELECT id FROM categories WHERE id=?',[id],tx);
+    const current=await getRow('SELECT id,image_url FROM categories WHERE id=?',[id],tx);
     if(!current) throw new Error('NOT_FOUND');
     const children=Number((await getRow('SELECT COUNT(*) AS c FROM categories WHERE parent_id=?',[id],tx))?.c||0);
     if(children>0) throw new Error('CATEGORY_HAS_CHILDREN');
@@ -1592,6 +1592,7 @@ export async function deleteCategory(id) {
       AND NOT EXISTS(SELECT 1 FROM categories child WHERE child.parent_id=categories.id)`,[id],tx);
     if(result.changes!==1) throw new Error('CATEGORY_HAS_CHILDREN');
     await tx.commit();
+    return current;
   } catch(error) {
     try { await tx.rollback(); } catch {}
     throw error;
@@ -1634,7 +1635,7 @@ const productArrivalStatusSql = `CASE
       WHEN arrival_setting.value LIKE '____-__-__T__:__:__.___Z' AND arrival_setting.value>@catalogNow THEN 1
       ELSE 0 END`;
 
-export async function listProducts({search='', searchAlternatives=[], category='', sort='featured', onlyActive=true, featured=false, status='all', minPriceCents=null, maxPriceCents=null, inStockOnly=false, limit=48, offset=0, now=new Date(), includeAnalytics=!onlyActive, newOnly=false} = {}) {
+export async function listProducts({search='', searchAlternatives=[], category='', sort='featured', onlyActive=true, featured=false, status='all', minPriceCents=null, maxPriceCents=null, inStockOnly=false, limit=48, offset=0, now=new Date(), includeAnalytics=!onlyActive, newOnly=false, includeHiddenCategories=false} = {}) {
   const conditions = [];
   const params = {catalogNow:now.toISOString()};
   const arrivalJoin = productArrivalJoin;
@@ -1646,7 +1647,8 @@ export async function listProducts({search='', searchAlternatives=[], category='
   const searchPredicate=buildProductSearchPredicate(search,searchAlternatives,'term',params);
   if (searchPredicate) conditions.push(searchPredicate);
   if (category) {
-    conditions.push(`c.id IN (WITH RECURSIVE ancestors(id,parent_id,active,path) AS (
+    if(includeHiddenCategories===true&&!onlyActive) conditions.push(`c.id IN (WITH RECURSIVE descendants(id) AS (SELECT id FROM categories WHERE slug=@category UNION SELECT ch.id FROM categories ch JOIN descendants d ON ch.parent_id=d.id) SELECT id FROM descendants)`);
+    else conditions.push(`c.id IN (WITH RECURSIVE ancestors(id,parent_id,active,path) AS (
       SELECT id,parent_id,active,printf('/%d/',id) FROM categories WHERE slug=@category
       UNION ALL
       SELECT parent.id,parent.parent_id,parent.active,ancestors.path || parent.id || '/'
@@ -1694,14 +1696,14 @@ export async function listProducts({search='', searchAlternatives=[], category='
   return products.map(product=>({...product,order_item_count:counts.get(Number(product.id))||0,
     ...(completed.byProduct.get(Number(product.id))||{sold_quantity:0,product_gross_profit_cents:0,sold_units_missing_cost:0})}));
 }
-export async function countProducts({search='', searchAlternatives=[], category='', onlyActive=true, status='all', minPriceCents=null, maxPriceCents=null, inStockOnly=false, now=new Date()} = {}) {
+export async function countProducts({search='', searchAlternatives=[], category='', onlyActive=true, status='all', minPriceCents=null, maxPriceCents=null, inStockOnly=false, now=new Date(), includeHiddenCategories=false} = {}) {
   const conditions=[]; const params={};
   if (status === 'active') conditions.push('p.active=1');
   else if (status === 'archived') conditions.push('p.active=0');
   else if (onlyActive) conditions.push('p.active=1');
   const searchPredicate=buildProductSearchPredicate(search,searchAlternatives,'countTerm',params);
   if(searchPredicate) conditions.push(searchPredicate);
-  if(category){conditions.push(`c.id IN (WITH RECURSIVE ancestors(id,parent_id,active,path) AS (SELECT id,parent_id,active,printf('/%d/',id) FROM categories WHERE slug=@category UNION ALL SELECT parent.id,parent.parent_id,parent.active,ancestors.path || parent.id || '/' FROM categories parent JOIN ancestors ON parent.id=ancestors.parent_id WHERE instr(ancestors.path,printf('/%d/',parent.id))=0), descendants(id) AS (SELECT id FROM categories WHERE slug=@category AND active=1 AND NOT EXISTS (SELECT 1 FROM ancestors WHERE active<>1) UNION SELECT ch.id FROM categories ch JOIN descendants d ON ch.parent_id=d.id WHERE ch.active=1) SELECT id FROM descendants)`);params.category=category;}
+  if(category){if(includeHiddenCategories===true&&!onlyActive) conditions.push(`c.id IN (WITH RECURSIVE descendants(id) AS (SELECT id FROM categories WHERE slug=@category UNION SELECT ch.id FROM categories ch JOIN descendants d ON ch.parent_id=d.id) SELECT id FROM descendants)`);else conditions.push(`c.id IN (WITH RECURSIVE ancestors(id,parent_id,active,path) AS (SELECT id,parent_id,active,printf('/%d/',id) FROM categories WHERE slug=@category UNION ALL SELECT parent.id,parent.parent_id,parent.active,ancestors.path || parent.id || '/' FROM categories parent JOIN ancestors ON parent.id=ancestors.parent_id WHERE instr(ancestors.path,printf('/%d/',parent.id))=0), descendants(id) AS (SELECT id FROM categories WHERE slug=@category AND active=1 AND NOT EXISTS (SELECT 1 FROM ancestors WHERE active<>1) UNION SELECT ch.id FROM categories ch JOIN descendants d ON ch.parent_id=d.id WHERE ch.active=1) SELECT id FROM descendants)`);params.category=category;}
   const basePriceSql = productSalePriceSql;
   const availablePriceSql = `CASE WHEN (${basePriceSql}) > 0 AND p.automatic_discount_percent > 0 THEN MAX(1, (CAST((${basePriceSql}) AS INTEGER) * (100-p.automatic_discount_percent)) / 100) ELSE (${basePriceSql}) END`;
   if(Number.isSafeInteger(minPriceCents)&&minPriceCents>=0){conditions.push(`(${availablePriceSql})>=@minPriceCents`);params.minPriceCents=minPriceCents;}

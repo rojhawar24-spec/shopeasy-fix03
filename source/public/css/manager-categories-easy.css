@@ -1,0 +1,30 @@
+body.is-admin-app .manager-categories-layout{display:grid;grid-template-columns:minmax(260px,1fr) minmax(0,1.8fr);gap:18px;align-items:start}
+body.is-admin-app .manager-category-editor{min-width:0;scroll-margin-block-start:calc(var(--header-desktop,90px) + 16px)}
+body.is-admin-app .manager-category-editor-head,body.is-admin-app .manager-category-list-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:start;gap:12px}
+body.is-admin-app .manager-category-list{min-width:0;display:grid;gap:14px}
+body.is-admin-app .manager-category-list-head h2,body.is-admin-app .manager-category-editor-head h2{margin-block:0 6px}
+body.is-admin-app .manager-category-filter{display:flex;flex-wrap:wrap;gap:10px;align-items:end;padding:14px}
+body.is-admin-app .manager-category-filter label{flex:1 1 155px;min-width:0}
+body.is-admin-app .manager-category-filter p{flex:1 0 100%;margin:0}
+body.is-admin-app .manager-category-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,235px),1fr));gap:12px}
+body.is-admin-app .manager-category-card{padding:14px;min-width:0;display:flex;flex-direction:column;gap:12px}
+body.is-admin-app .manager-category-card-top{display:flex;gap:12px;align-items:center}
+body.is-admin-app .manager-category-card-top img,body.is-admin-app .manager-category-icon{width:64px;height:64px;flex-shrink:0;border:1px solid var(--line);border-radius:11px;object-fit:contain;background:var(--surface-soft)}
+body.is-admin-app .manager-category-icon{display:grid;place-items:center}
+body.is-admin-app .manager-category-icon svg{width:28px;height:28px}
+body.is-admin-app .manager-category-card-top div{min-width:0;overflow-wrap:anywhere}
+body.is-admin-app .manager-category-card h3{margin:0 0 4px;font-size:1rem}
+body.is-admin-app .manager-category-card-top .field-note{display:block;margin-bottom:5px}
+body.is-admin-app .manager-category-facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:0;padding:10px 0;border-block:1px solid var(--line)}
+body.is-admin-app .manager-category-facts dt{font-size:.77rem;line-height:1.35;color:var(--text);opacity:.8}
+body.is-admin-app .manager-category-facts dd{margin:5px 0 0;font-weight:650;font-variant-numeric:tabular-nums}
+body.is-admin-app .manager-category-actions{display:flex;flex-wrap:wrap;gap:6px}
+body.is-admin-app .manager-category-actions .btn{flex:1 1 auto;min-height:44px;text-align:center;justify-content:center;white-space:normal}
+body.is-admin-app .manager-category-more summary{cursor:pointer;min-height:44px;padding:10px 4px;font-weight:650;font-size:.86rem}
+body.is-admin-app .manager-category-more>div{display:grid;gap:8px}
+body.is-admin-app .manager-category-more form{margin:0}
+body.is-admin-app .manager-category-more .btn{width:100%;min-height:44px;white-space:normal}
+body.is-admin-app .manager-categories-layout [hidden]{display:none!important}
+body.is-admin-app .manager-categories-layout :is(a,button,summary,input,select):focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+@media(max-width:1100px){body.is-admin-app .manager-categories-layout{grid-template-columns:1fr}}
+@media(max-width:480px){body.is-admin-app .manager-category-filter label{flex-basis:100%}body.is-admin-app .manager-category-facts dt{font-size:.74rem}}

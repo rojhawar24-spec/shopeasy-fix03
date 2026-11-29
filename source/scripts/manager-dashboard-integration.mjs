@@ -651,7 +651,11 @@ async function main() {
   const productHtml = await productPage.text();
   assert.match(productHtml, /name="salePrice"/);
   assert.match(productHtml, /Product code \(SKU\)/, 'product form must show the current SKU label');
-  assert.match(productHtml, /<summary[^>]*>\s*<strong>Additional details<\/strong>/, 'optional sale/description fields must remain in the additional-details disclosure');
+  assert.match(productHtml, /<summary[^>]*>\s*<strong>Product description and tags<\/strong>/, 'optional description must remain accessible');
+  assert.match(productHtml, /id="product-promotions"[\s\S]*?name="salePrice"/, 'sale controls must be easy to find in the dedicated promotions section');
+  assert.match(productHtml, /name="automaticDiscountPercent"/);
+  assert.match(productHtml, /name="saleStart"/);
+  assert.match(productHtml, /name="saleEnd"/);
   const productCsrf = productHtml.match(/name="_csrf" value="([^"]+)"/)?.[1];
   assert.ok(productCsrf, 'product form must have a CSRF token');
   assert.match(productHtml, /data-refresh-csrf/, 'product form must refresh stale browser-session tokens before submit');
