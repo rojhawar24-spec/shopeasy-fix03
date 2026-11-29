@@ -450,34 +450,6 @@
     });
   });
 
-  const ask = document.querySelector('[data-ai-ask]');
-  const input = document.getElementById('ai-input');
-  const answer = document.getElementById('ai-answer');
-  if (ask && input && answer) {
-    let inFlight = false;
-    const run = async () => {
-      const message = input.value.trim();
-      if (!message || inFlight) return;
-      inFlight = true;
-      ask.disabled = true;
-      answer.setAttribute('aria-busy', 'true');
-      answer.textContent = window.ShopEasyI18n?.translate('Thinking…') || 'Thinking…';
-      try {
-        const res = await fetch('/api/ai/search-assistant', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'x-csrf-token': csrf, 'Accept': 'application/json' },
-          body: JSON.stringify({ message })
-        });
-        const data = await res.json();
-        if (!res.ok) throw new Error('Assistant request failed');
-        answer.textContent = data.answer || window.ShopEasyI18n?.translate(data.error) || data.error || 'No answer available.';
-      } catch { answer.textContent = window.ShopEasyI18n?.translate('The assistant is unavailable right now.') || 'The assistant is unavailable right now.'; }
-      finally { inFlight = false; ask.disabled = false; answer.removeAttribute('aria-busy'); }
-    };
-    ask.addEventListener('click', run);
-    input.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); run(); } });
-  }
-
   const priceInput = document.querySelector('[data-price-input]');
   const saleInput = document.querySelector('[data-sale-input]');
   const productDiscountInput = document.querySelector('[name=automaticDiscountPercent]');
