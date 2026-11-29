@@ -1072,10 +1072,9 @@ body.is-storefront-app .search-results{border-radius:16px}
 /* Easy photo chooser */
 .product-upload-card[data-easy-drop]{display:grid;gap:8px;padding:22px;border:2px dashed var(--line);border-radius:16px;cursor:pointer;background:var(--surface-soft);transition:border-color .15s,background .15s}.product-upload-card[data-easy-drop]:hover,.product-upload-card[data-easy-drop].is-dragging{border-color:var(--brand-primary);background:var(--surface-muted)}.product-upload-card[data-easy-drop] strong{font-size:1.1rem}.product-upload-card[data-easy-drop] input[type=file]{max-inline-size:100%;cursor:pointer}.easy-photo-preview{object-fit:contain;border-radius:12px;background:var(--surface-soft);vertical-align:middle;margin-inline-end:12px}.easy-photo-section{display:grid;gap:12px;min-inline-size:0}.easy-photo-section details{padding:10px;border:1px solid var(--line);border-radius:10px}.easy-photo-section summary{cursor:pointer}
 
-/* Clothing photography: preserve alpha, no crop, no artificial tint. */
-body.is-storefront-app .product-card-clothing .product-media,
-body.is-storefront-app .product-card-clothing .product-image,
-body.is-storefront-app .product-card-clothing .product-image img,
+/* Product cards: preserve image alpha on the shared theme-dependent media surface. Clothing detail photography keeps its existing treatment. */
+body.is-storefront-app .product-card-signature .product-image,
+body.is-storefront-app .product-card-signature .product-image img,
 body.is-storefront-app .product-visual-clothing,
 body.is-storefront-app .product-visual-clothing>img{background:transparent!important}
 body.is-storefront-app .product-card-clothing .product-image img,
@@ -1330,8 +1329,6 @@ body.is-storefront-app .shop-editorial .shop-results .editorial-product-grid{dis
 body.is-storefront-app .shop-editorial .editorial-product-grid .product-card-signature{border:0;border-radius:0;background:transparent;box-shadow:none;overflow:visible;min-width:0}
 body.is-storefront-app .shop-editorial .editorial-product-grid .product-card-signature .product-media{border-radius:12px;aspect-ratio:4/5;background:var(--surface-soft,var(--paper));overflow:hidden}
 body.is-storefront-app .shop-editorial .editorial-product-grid .product-image img{padding:clamp(10px,1.4vw,20px);object-fit:contain!important;transition:transform .22s ease}
-body.is-storefront-app .shop-editorial .editorial-product-grid .product-card-clothing .product-media{background:var(--surface-soft,var(--paper))!important}
-body.is-storefront-app .shop-editorial .editorial-product-grid .product-card-clothing .product-image img{background:transparent!important}
 body.is-storefront-app .shop-editorial .editorial-product-grid .product-card-body{padding:12px 2px 2px;gap:7px;border:0;background:transparent}
 body.is-storefront-app .shop-editorial .editorial-product-grid .product-card-topline{min-height:0;margin:0}
 body.is-storefront-app .shop-editorial .editorial-product-grid .product-category{font-size:.66rem;text-transform:uppercase;letter-spacing:.08em}

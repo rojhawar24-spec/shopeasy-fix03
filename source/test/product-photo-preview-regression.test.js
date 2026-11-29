@@ -62,3 +62,23 @@ test('all product photos fit the shared upload budget',()=>{
  assert.match(source,/galleryInput\.files=transfer\.files/);
  assert.ok(6*550*1024<4*1024*1024);
 });
+
+
+test('catalogue photo backgrounds do not depend on clothing classification',()=>{
+ const author=read('public/css/research-polish-2027.css'),compiled=read('public/css/design-polish.min.css'),discovery=read('public/css/product-discovery.css');
+ for(const css of [author,compiled,discovery]){
+   // No clothing-specific card-media background declaration may override the shared surface.
+   assert.doesNotMatch(css,/\.product-card-clothing\s+\.product-media\b[^{}]*\{[^{}]*\bbackground(?:-color)?\s*:/);
+ }
+ for(const css of [author,compiled]){
+   const shared=/body\.is-storefront-app \.product-card-signature \.product-image,\s*body\.is-storefront-app \.product-card-signature \.product-image img,\s*body\.is-storefront-app \.product-visual-clothing,\s*body\.is-storefront-app \.product-visual-clothing>img\{background:transparent!important\}/;
+   assert.match(css,shared);
+   assert.match(css,/\.shop-grid \.product-card-signature \.product-media\{[^{}]*background:var\(--surface-soft,var\(--paper\)\)/);
+   assert.match(css,/:is\(#featured,\.shop-editorial\) \.product-card-signature \.product-media\{[^{}]*background:var\(--image-wash,var\(--paper\)\)/);
+   assert.match(css,/\.product-visual-clothing>img\{object-fit:contain!important/);
+ }
+ assert.match(discovery,/\.product-discovery-grid \.product-card-signature \.product-media\{[^{}]*background:var\(--surface-soft,var\(--paper\)\)/);
+ const tokens=read('public/css/design-tokens.css');
+ assert.match(tokens,/:root\{[^{}]*--image-wash:/);
+ assert.match(tokens,/html\[data-theme="dark"\]\{[^{}]*--image-wash:/);
+});
