@@ -41,6 +41,7 @@ import { resolveCatalogueSeoPagination, buildIndexableSeoLinks, indexedLocaleFro
 import { selectedAvailableVariantId, parseLegacyVariantRows } from './product-variants.js';
 import { parseCartProductId, parseCartVariantId, parseCartQuantity } from './cart-form-inputs.js';
 import { MAX_ADDITIONAL_GALLERY_UPLOADS, normalizeProductGallery } from './product-images.js';
+import { selectNewDiscoveryProducts, selectRelatedDiscoveryProducts } from './product-discovery.js';
 import { SPOTLIGHT_SLOTS, SPOTLIGHT_INTERVALS, DEFAULT_SPOTLIGHT_INTERVAL, spotlightImageKey, spotlightAltKey, isSpotlightUpload, parseSpotlightSlot, normalizeSpotlightInterval, readSpotlightInterval, normalizeSpotlightAlt, makeSpotlightSlides } from './home-spotlight.js';
 import { readImageDimensions } from './image-dimensions.js';
 import { getLicenseInfo, warnIfLicenseMetadataIncomplete } from './license.js';
@@ -1453,11 +1454,14 @@ app.get('/product/:slug',async(req,res)=>{
     hasDestinationRules:Boolean(String(shippingZoneRulesText||'').trim()&&shippingRuleValidation.valid&&shippingRuleValidation.rules.length),
     feeCents:Math.max(0,Number(shippingFeeSetting)||0)
   };
-  let relatedProducts=relatedCandidates.filter(item=>Number(item.id)!==Number(product.id)).slice(0,8);
-  if(res.locals.featureRelatedProductsEnabled&&relatedProducts.length<4){
-    const generalCandidates=await listProducts({onlyActive:true,limit:16,offset:0,sort:'featured'});
-    const already=new Set([Number(product.id),...relatedProducts.map(item=>Number(item.id))]);
-    for(const item of generalCandidates){ if(!already.has(Number(item.id))){relatedProducts.push(item);already.add(Number(item.id));} if(relatedProducts.length>=8)break; }
+  const newArrivalPreview=selectNewDiscoveryProducts(arrivalCandidates,product);
+  let relatedProducts=selectRelatedDiscoveryProducts(relatedCandidates,[],product,newArrivalPreview);
+  if(res.locals.featureRelatedProductsEnabled&&(relatedProducts.length<8||relatedProducts.filter(item=>Number(item.available_stock)>0).length<4)){
+    const [availableCandidates,generalCandidates]=await Promise.all([
+      listProducts({onlyActive:true,inStockOnly:true,limit:16,offset:0,sort:'featured'}),
+      listProducts({onlyActive:true,limit:16,offset:0,sort:'featured'})
+    ]);
+    relatedProducts=selectRelatedDiscoveryProducts(relatedCandidates,[...availableCandidates,...generalCandidates],product,newArrivalPreview);
   }
   const base=siteBase(req);
   const productUrl=res.locals.seoCanonicalUrl||`${base}/product/${encodeURIComponent(product.slug)}`;
@@ -1488,7 +1492,6 @@ app.get('/product/:slug',async(req,res)=>{
     res.locals.breadcrumbJsonLdSafe=serializeJsonLdSafely({'@context':'https://schema.org','@type':'BreadcrumbList',itemListElement:crumbs});
   }
   const [reviews,reviewStats,canReview]=reviewData;
-  const newArrivalPreview=arrivalCandidates.filter(item=>Number(item.id)!==Number(product.id)&&Number(item.available_stock)>0).slice(0,6);
   render(res,'product',{product,managerProduct,isManager,variants,images,shippingDisplay,selectedVariantId,relatedProducts,newArrivalPreview,reviews,reviewStats,canReview,reviewNotice:cleanText(req.query.review,24),alertNotice:cleanText(req.query.alert,24),description:String(product.short_description||product.description||'').slice(0,290),productJsonLdSafe,cartError:safeCartError(req.query.cartError),added:req.query.added==='1'});
 });
 

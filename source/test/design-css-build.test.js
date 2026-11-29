@@ -15,7 +15,7 @@ const legacyFiles = [
 
 test('runtime compiles five readable design sources to two assets around the dynamic shop theme', () => {
   const publicCss = fs.readdirSync(publicCssDir).filter(name => name.endsWith('.css')).sort();
-  assert.deepEqual(publicCss, ['app.css','design-foundation.min.css','design-polish.min.css','design-tokens.css','editorial-2027.css','research-polish-2027.css','retail-2027.css']);
+  assert.deepEqual(publicCss, ['app.css','design-foundation.min.css','design-polish.min.css','design-tokens.css','editorial-2027.css','home-spotlight.css','product-discovery.css','research-polish-2027.css','retail-2027.css']);
   const header = read('views/partials/header.ejs');
   const preview = read('PREVIEW.html');
   for(const name of ['design-foundation.min.css','design-polish.min.css']){

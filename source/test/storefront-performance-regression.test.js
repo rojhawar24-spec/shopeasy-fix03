@@ -29,7 +29,9 @@ test('homepage and product data fetches overlap without caching private data',()
  const productRoute=s.slice(s.indexOf("app.get('/product/:slug'"),s.indexOf("app.get('/wishlist'"));
  const parallelBlock=productRoute.slice(productRoute.indexOf('await Promise.all(['),productRoute.indexOf('const deliveryCountries='));
  assert.match(parallelBlock,/listProducts\(\{onlyActive:true,newOnly:true,inStockOnly:true,sort:'newest',limit:7,offset:0\}\)\.catch\(\(\)=>\[\]\)/);
- assert.match(productRoute,/arrivalCandidates\.filter\(item=>Number\(item\.id\)!==Number\(product\.id\)&&Number\(item\.available_stock\)>0\)\.slice\(0,6\)/);
+ assert.match(productRoute,/selectNewDiscoveryProducts\(arrivalCandidates,product\)/);
+ assert.match(productRoute,/selectRelatedDiscoveryProducts\(relatedCandidates,\[\],product,newArrivalPreview\)/);
+ assert.match(productRoute,/const \[availableCandidates,generalCandidates\]=await Promise\.all/);
  assert.match(s,/const \[reviews,reviewStats,canReview\]=reviewData/);
  assert.match(s,/private, no-store, max-age=0/);
 });

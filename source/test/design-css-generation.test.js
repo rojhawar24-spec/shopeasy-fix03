@@ -11,7 +11,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const hash = bytes => crypto.createHash('sha256').update(bytes).digest('hex');
 function fixture(t) {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'shopeasy-design-css-'));
-  for (const relative of ['scripts/build-design-css.mjs', 'views/partials/header.ejs', 'PREVIEW.html', 'PREVIEW-MANAGER.html', ...['app.css', 'design-tokens.css', 'retail-2027.css', 'editorial-2027.css', 'research-polish-2027.css'].map(name => 'public/css/' + name)]) {
+  for (const relative of ['scripts/build-design-css.mjs', 'views/partials/header.ejs', 'PREVIEW.html', 'PREVIEW-MANAGER.html', ...['app.css', 'design-tokens.css', 'retail-2027.css', 'editorial-2027.css', 'research-polish-2027.css', 'home-spotlight.css', 'product-discovery.css'].map(name => 'public/css/' + name)]) {
     const destination = path.join(directory, relative); fs.mkdirSync(path.dirname(destination), { recursive: true });
     fs.copyFileSync(path.join(root, relative), destination);
   }

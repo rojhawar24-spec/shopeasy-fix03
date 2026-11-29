@@ -1,27 +1,50 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import {fileURLToPath} from 'node:url';
 import ejs from 'ejs';
+import {selectNewDiscoveryProducts,selectRelatedDiscoveryProducts} from '../src/product-discovery.js';
 const source=fs.readFileSync(new URL('../views/product.ejs',import.meta.url),'utf8');
-const fragment=source.slice(source.indexOf('<% const visibleArrivals='),source.indexOf('<% if(featureRelatedProductsEnabled'));
-const render=(count,locale='en',motion=true)=>ejs.render(fragment,{newArrivalPreview:Array.from({length:count},(_,i)=>({slug:'item-'+i,name:i===0?'Long <script> product & name':'Item '+i,image_url:'/assets/preview-lamp.svg',price_cents:1295})),locale,appearance:{motion},customerText:x=>x,safeImageUrl:x=>x,formatPrice:()=> '€12.95',currency:'EUR',app:{locals:{effectivePrice:p=>p.price_cents}}});
-test('product arrivals never emit an empty rail or cloned links, and cap at six',()=>{
-  assert.equal(render(0).trim(),'');
-  for(const count of [1,2,3,6,8]){
-    const html=render(count);
-    assert.equal((html.match(/class="arrival-studio-card"/g)||[]).length,Math.min(count,6));
-    assert.equal(new Set([...html.matchAll(/class="arrival-studio-card"[^>]+href="([^"]+)"/g)].map(m=>m[1])).size,Math.min(count,6));
-    assert.doesNotMatch(html,/data-arrival-copy|arrival-loop|tabindex="-1"|<script>/);
-    assert.match(html,/Long &lt;script&gt; product &amp; name/);
-    assert.equal(html.includes('data-arrival-rail-controls hidden'),count>1);
-  }
+const fragment=source.slice(source.indexOf('<% if(featureRelatedProductsEnabled&&Array.isArray(relatedProducts)'),source.indexOf('<% if(appearance.stickyPurchase'));
+const make=(id,stock=1)=>({id,slug:'item-'+id,name:id===1?'Long <script> product & name':'Item '+id,image_url:'/assets/product-placeholder.svg',price_cents:1295,available_stock:stock,active:1,category_name:'Collection'});
+const render=(related,arrivals,locale='en',enabled=true)=>ejs.render(fragment,{featureRelatedProductsEnabled:enabled,relatedProducts:related,newArrivalPreview:arrivals,locale,appearance:{motion:true,quickView:true,compare:true},isLoggedIn:false,featureWishlistEnabled:false,wishlistIds:new Set(),customerText:x=>x,pageText:x=>x,safeImageUrl:x=>x,formatPrice:()=> '€12.95',currency:'EUR',app:{locals:{effectivePrice:p=>p.price_cents,discountPercent:()=>0}}},{filename:fileURLToPath(new URL('../views/product.ejs',import.meta.url))});
+test('recommendation selection is unique, stock-aware and excludes the viewed product and new arrivals',()=>{
+  const current=make(99),newItems=selectNewDiscoveryProducts([make(99),make(1),make(1),make(2,0),make(3)],current);
+  assert.deepEqual(newItems.map(p=>p.id),[1,3]);
+  const result=selectRelatedDiscoveryProducts([make(99),make(1),make(4,0),make(5),make(5)],[make(6),make(7,0),make(3)],current,newItems);
+  assert.deepEqual(result.map(p=>p.id),[5,6,4,7]);
+  assert.equal(selectRelatedDiscoveryProducts(Array.from({length:20},(_,i)=>make(i+10)),[],current,[]).length,8);
+  assert.equal(selectNewDiscoveryProducts(Array.from({length:20},(_,i)=>make(i+10)),current).length,6);
+  assert.deepEqual(selectRelatedDiscoveryProducts([],[],current,[]),[]);
 });
-test('product arrival rail preserves seller text direction and respects manager motion setting',()=>{
+test('actual EJS renders unique standard product cards, no cloned links or rail hooks, all six locales',()=>{
   for(const locale of ['en','nl','fr','ar','ckb','kmr']){
-    const html=render(6,locale,false);
-    assert.match(html,new RegExp('class="arrival-studio-card" dir="'+(['ar','ckb','kmr'].includes(locale)?'rtl':'ltr')+'"'));
-    assert.doesNotMatch(html,/data-arrival-rail-pause/);
-    assert.match(html,/aria-controls="arrival-product-viewport"/);
+    const html=render([make(1),make(2,0),make(3)],[make(4),make(5)],locale);
+    assert.equal((html.match(/<article class="product-card product-card-signature/g)||[]).length,5);
+    assert.equal((html.match(/data-product-discovery="related"/g)||[]).length,1);
+    assert.equal((html.match(/data-product-discovery="arrivals"/g)||[]).length,1);
+    assert.doesNotMatch(html,/data-product-arrival-rail|data-arrival-repeat|arrival-studio-viewport|related-products-grid|<script>/);
+    assert.match(html,/Long &lt;script&gt; product &amp; name/);
     assert.match(html,/href="\/shop\?sort=newest"/);
+    assert.match(html,/Sold out/);
+    assert.match(html,/data-quick-view/);
+    assert.match(html,/data-compare-add/);
   }
+  assert.equal(render([],[]).trim(),'');
+  assert.doesNotMatch(render([make(1)],[make(2)],'en',false),/data-product-discovery="related"/);
+  assert.match(render([make(1)],[make(2)],'en',false),/data-product-discovery="arrivals"/);
+});
+test('product-specific styles provide vertical rows and no horizontal scrolling',()=>{
+  const css=fs.readFileSync(new URL('../public/css/product-discovery.css',import.meta.url),'utf8');
+  assert.match(css,/display:grid;grid-template-columns:repeat\(4,minmax\(0,1fr\)\)/);
+  assert.match(css,/grid-template-columns:repeat\(3,minmax\(0,1fr\)\)/);
+  assert.match(css,/grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
+  assert.match(css,/grid-template-columns:minmax\(0,1fr\)/);
+  assert.match(css,/overflow:visible;scroll-snap-type:none/);
+  assert.doesNotMatch(css,/overflow-x:auto|scrollbar-width:none/);
+  assert.match(css,/:focus-visible/);
+  assert.match(css,/html\[dir="rtl"\]/);
+  const js=fs.readFileSync(new URL('../public/js/retail-2027.js',import.meta.url),'utf8');
+  assert.doesNotMatch(js,/data-product-arrival-rail|data-arrival-repeat/);
+  assert.match(js,/HOME ARRIVALS END/);
 });
