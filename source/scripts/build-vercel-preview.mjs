@@ -35,7 +35,7 @@ const checks=[
   ['--check','src/shared-rate-limiter.js'],
   ['--check','public/js/home-spotlight.js'],
   ['--check','public/js/product-news.js'],
-  ['--test','test/home-spotlight.test.js','test/home-spotlight-interaction.test.js','test/product-arrival-rail.test.js','test/product-news-interaction.test.js','test/related-products-feature-toggle.test.js'],
+  ['--test','test/home-spotlight.test.js','test/home-spotlight-interaction.test.js','test/product-arrival-rail.test.js','test/product-news-interaction.test.js','test/recently-viewed-retirement.test.js','test/related-products-feature-toggle.test.js'],
   ['--test','postgres/bridge.test.mjs','postgres/settings-batcher.test.mjs','test/preview-performance-assets.test.js','test/product-photo-preview-regression.test.js','test/storefront-performance-regression.test.js','test/fast-search-regression.test.js','test/shop-catalog-copy.test.js','test/product-gallery-interaction.test.js','test/home-arrival-interaction.test.js','test/cart-studio-interaction.test.js','test/product-arrival-policy.test.js','test/login-csrf-recovery.test.js','test/shared-rate-limiter.test.js','test/security-stage2-boundaries.test.js','test/security.test.js','test/admin-route-authorization-contract.test.js','test/fix02-navigation-mfa.test.js','test/mfa.test.js','test/manager-session-cookie-rotation.test.js','test/stored-xss-hardening.test.js','test/r19-image-security-and-quality.test.js','test/multer-security-regression.test.js','test/release-lockfile-security-baseline.test.js','test/security-login-failure-logging.test.js']
 ];
 for(const args of checks){

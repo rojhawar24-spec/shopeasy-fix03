@@ -206,29 +206,8 @@
     render();
   }
 
-  // A session-only customer convenience; individual items are not sent externally.
-  const recentWrapper=q('[data-recently-viewed]');
-  if(recentWrapper){
-    const key='shopeasy-recent-2027';
-    let recent=Array.isArray(safeSession.read(key))?safeSession.read(key).filter(item=>safeProductHref(item?.url)).slice(0,6):[];
-    const product=q('[data-recent-product]');
-    if(product){
-      const url=safeProductHref(product.dataset.recentUrl);
-      if(url){
-        recent=[{url,name:String(product.dataset.recentName||'').slice(0,150),price:String(product.dataset.recentPrice||'').slice(0,80),image:safeImageHref(product.dataset.recentImage)},...recent.filter(item=>item.url!==url)].slice(0,6);
-        safeSession.write(key,recent);
-      }
-    }
-    const region=q('[data-recent-items]');region.replaceChildren();
-    const currentUrl=product?.dataset.recentUrl||'';
-    for(const item of recent.filter(item=>item.url!==currentUrl)){
-      const link=document.createElement('a');link.href=item.url;
-      const image=document.createElement('img');image.src=safeImageHref(item.image);image.alt='';image.width=200;image.height=150;image.loading='lazy';
-      link.append(image,sellerText('strong',item.name),sellerText('span',item.price));region.append(link);
-    }
-    recentWrapper.hidden=region.children.length===0;
-  }
-
+  // Retire only the former browsing-history key; never modify cart or comparison data.
+  try { sessionStorage.removeItem('shopeasy-recent-2027'); } catch { /* browser storage blocked */ }
 
   // Accessible drawer: the original /cart link still works if script/fetch fails.
   const drawer=q('[data-cart-drawer]');

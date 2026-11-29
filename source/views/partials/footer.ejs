@@ -125,12 +125,10 @@
   }
 };
 const footerFrench = {
-  'Recently viewed products': 'Produits consultés récemment',
   'Close cart preview': 'Fermer l’aperçu du panier',
   'Close product preview': 'Fermer l’aperçu du produit',
   'Products selected for comparison': 'Produits sélectionnés pour la comparaison',
   'Close comparison': 'Fermer la comparaison',
-  'EXPLORE AGAIN': 'À DÉCOUVRIR À NOUVEAU',
   'Email address': 'Adresse e-mail',
   'Shop': 'Boutique',
   'All products': 'Tous les produits',
@@ -177,12 +175,6 @@ const footerFrench = {
   'Payment options shown at checkout.': 'Moyens de paiement indiqués à la commande.'
 }; const footerText = value => footerLocales[locale]?.[value] || (locale === 'fr' && footerFrench[value]) || (typeof customerText === 'function' ? customerText(value) : value); %>
 <% if(typeof managerWorkspaceShell!=='undefined' && managerWorkspaceShell){ %></div><!-- /.admin-workspace-content --><% } %>
-<% if(!isAdminRoute && appearance.recentlyViewed){ %>
-<section class="container recently-viewed" data-recently-viewed hidden aria-label="<%= footerText('Recently viewed products') %>">
- <div class="section-heading"><div><span class="eyebrow"><%= footerText('EXPLORE AGAIN') %></span><h2><%= footerText('Recently viewed') %></h2></div></div>
- <div class="recent-items" data-recent-items></div>
-</section>
-<% } %>
 </main>
 <% if(isAdminRoute){ %><div class="manager-quiet-footer" role="contentinfo"><span>ShopEasy Manager</span><span>Use <a href="/admin/products">Products</a> to manage the catalogue or <a href="/">View shop</a> to check the public design.</span></div><% } else { %><footer class="site-footer"><div class="container footer-grid">
   <div class="footer-brand"><strong translate="no" data-no-translate><%= storeName %></strong><p><%= checkoutCardEnabled
@@ -277,7 +269,7 @@ const footerFrench = {
 <% if(/^\/admin\/products\/(?:new|save|[0-9]+\/edit)$/.test(String(path||''))){ %><script src="/js/product-image-preview.js?v=2027-r28<%= typeof assetRevision === 'string' ? assetRevision : '' %>" defer></script><% } %>
 <% if(String(path||'').startsWith('/product/')){ %><script src="/js/product-photo-zoom.js?v=2027-r28.fix03<%= typeof assetRevision === 'string' ? assetRevision : '' %>" defer></script><% } %>
 <script src="/js/app.js?v=2027-r28.fix03<%= typeof assetRevision === 'string' ? assetRevision : '' %>" defer></script>
-<script src="/js/retail-2027.js?v=2027-p3.fix03<%= typeof assetRevision === 'string' ? assetRevision : '' %>" defer></script>
+<script src="/js/retail-2027.js?v=2027-p4.fix03<%= typeof assetRevision === 'string' ? assetRevision : '' %>" defer></script>
 <% if(path==='/'){ %><script src="/js/home-spotlight.js?v=2<%= typeof assetRevision === 'string' ? assetRevision : '' %>" defer></script><% } %>
 <% if(String(path||'').startsWith('/product/')){ %><script src="/js/product-news.js?v=3<%= typeof assetRevision === 'string' ? assetRevision : '' %>" defer></script><% } %>
 <% if(path==='/login' || path==='/register'){ %><script src="/js/home-login.js?v=2027-r28<%= typeof assetRevision === 'string' ? assetRevision : '' %>" defer></script><% } %>

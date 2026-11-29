@@ -30,10 +30,10 @@ test('all optional storefront controls are conditionally rendered by server sett
  const footer=text('views/partials/footer.ejs'), product=text('views/partials/product-card.ejs');
  const server=text('src/server.js'),manager=text('views/admin/appearance.ejs');
  for(const flag of Object.keys(APPEARANCE_SWITCHES))assert.ok(manager.includes("'"+flag+"'")||manager.includes('appearance.'+flag),flag);
- for(const fragment of ['appearance.quickView','appearance.compare','appearance.recentlyViewed'])assert.ok(footer.includes(fragment)||product.includes(fragment),fragment);
+ for(const fragment of ['appearance.quickView','appearance.compare'])assert.ok(footer.includes(fragment)||product.includes(fragment),fragment);
  for(const fragment of ['requireManager,upload.single(\'shopLogo\'),verifyCsrf','normalizeAppearance','appearanceCss(res.locals.appearance)','setSettings(Object.entries(values))'])assert.ok(server.includes(fragment),fragment);
- assert.ok(footer.includes('/js/retail-2027.js?v=2027-p2'));
- for(const element of ['data-quick-dialog','data-compare-tray','data-compare-dialog','data-recently-viewed'])assert.ok(footer.includes(element),element);
+ assert.match(footer,/\/js\/retail-2027\.js\?v=2027-p\d/);
+ for(const element of ['data-quick-dialog','data-compare-tray','data-compare-dialog'])assert.ok(footer.includes(element),element);
 });
 test('new FAQ/contact endpoints, SEO, unchanged payment routes and legal explicit checkout copy',()=>{
  const server=text('src/server.js');

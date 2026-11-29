@@ -5,7 +5,6 @@ export const APPEARANCE_SWITCHES = Object.freeze({
   motion: true,
   quickView: true,
   compare: true,
-  recentlyViewed: false,
   stickyPurchase: true,
   freeShipping: false,
   newsletter: false,
