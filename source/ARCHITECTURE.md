@@ -11,7 +11,7 @@ This describes the shipped source structure and intended runtime. It is a mainte
 | Database | `@libsql/client` 0.18.0; SQLite-compatible SQL; local persistent file by default, optional remote libSQL/Turso URL |
 | Request controls | Helmet 8.3.0, cookie-parser, express-rate-limit 8.7.5, application CSRF/session/role checks |
 | Media / MFA | Multer 2.5.0 with application image validation; qrcode-generator; application TOTP/recovery-code implementation |
-| Optional services | Resend email, Mollie hosted cards, configured AI HTTP endpoint, Recommand Peppol transport |
+| Optional services | Resend email, Mollie hosted cards, Recommand Peppol transport |
 | Developer checks | Node test runner, TypeScript 6.0.3 scoped JS checks, Python 3.13 / Playwright 1.62.0 buyer browser QA |
 
 Version details come from [package.json](package.json), [package-lock.json](package-lock.json) and [requirements-qa.txt](requirements-qa.txt). `promise-limit` resolves to the private first-party `@shopeasy/task-limit` implementation in [vendor/promise-limit](vendor/promise-limit/PROVENANCE.md), preserving the factory/limiter surface used by the locked libSQL client. The external package was replaced without replacing the libSQL API.
@@ -30,7 +30,7 @@ flowchart LR
     DB --> SQLite[(Persistent local SQLite)]
     DB -. optional configured connection .-> Remote[(Remote libSQL / Turso)]
     App --> Media[Persistent uploads]
-    App -. optional server requests .-> Providers[Resend / Mollie / AI / Recommand]
+    App -. optional server requests .-> Providers[Resend / Mollie / Recommand]
     Browser -. hosted card entry .-> Mollie[Mollie checkout]
 ```
 
@@ -52,7 +52,7 @@ Remote database support is retained in the adapter; local SQLite observations do
 | [src/local-navigation.js](src/local-navigation.js) | Shared safe local navigation parsing for routes and the Back-link partial. |
 | [src/product-variants.js](src/product-variants.js), [src/product-images.js](src/product-images.js) | Variant selection/legacy input and gallery normalization. Transactional storage lives in `db.js`. |
 | [src/customer-engagement.js](src/customer-engagement.js), [src/gift-cards.js](src/gift-cards.js), [src/bundle-promotions.js](src/bundle-promotions.js) | Newsletter/stock alerts/reviews, gift-card primitives and bundle discount rules. |
-| [src/services](src/services/ai.js) | AI search, email, payments, bank transfer, checkout intent, Peppol transport and security-event helpers. |
+| `src/services/` (for example, [checkout access](src/services/checkout-access.js) and [bank transfer](src/services/bank-transfer.js)) | Email, payments, bank transfer, checkout intent, Peppol transport and security-event helpers. |
 | [views](views/home.ejs), [public](public/js/app.js) | EJS page/partial templates, JavaScript, CSS, images and upload mount. Interface translation is distinct from seller-authored content. |
 | [generated/cloudflare-views.js](generated/cloudflare-views.js) | Generated template source map for the retained Workers build path; rebuild after changing views. |
 | [scripts](scripts/verify-and-package.mjs), [test](scripts/run-tests.mjs), [qa](qa/README.md) | Release/deployment/backup utilities, Node regressions and self-contained browser fixture runner. |

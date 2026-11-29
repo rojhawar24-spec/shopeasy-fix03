@@ -163,9 +163,9 @@ If the provider result remains uncertain, leave the event unresolved and investi
 
 **E-invoicing** provides the configured Recommand/Peppol submission path and tracking; recipient acceptance and legal/tax correctness must be verified for the actual market. A generated record/PDF is not proof of structured-invoice delivery or full accounting compliance.
 
-## Optional AI
+## Catalogue search
 
-**Settings → Optional AI** controls the feature when a private server-side endpoint/key/model are configured. The key is never shown in the browser. AI expands bounded search phrases and can answer shopping questions using up to 12 public catalogue entries. Search results still come from active real products; AI cannot set authoritative price/stock, and model instructions do not guarantee answer accuracy. Disable the setting/environment flag to turn it off; follow [AI integration](AI-INTEGRATION.md) when changing/removing the module. Review external data/costs and provider configuration; pattern redaction is not a guarantee that every identifier is removed.
+The shopping assistant has been removed. There is no Manager switch or AI provider to configure. Ordinary search and autocomplete use the active stored product catalogue; Manager settings control autocomplete and related-product visibility separately. Legacy assistant URLs are handled as documented in [API reference](API-REFERENCE.md#retired-ai-search-assistant).
 
 ## Privacy, audits and recovery
 

@@ -70,3 +70,12 @@ test('retired homepage form and browser handler are absent while original homepa
  assert.match(app,/data-price-input/);
  assert.match(read('views/partials/footer.ejs'),/\/js\/app\.js\?v=2027-r29\.fix03/);
 });
+
+test('current operator documentation reflects retired assistant and contains no broken links to its removed implementation',()=>{
+ for(const file of ['ARCHITECTURE.md','MANAGER-GUIDE.md','README.md','FEATURES-AND-LIMITATIONS.md','API-REFERENCE.md']){
+   assert.doesNotMatch(read(file),/\]\((?:AI-INTEGRATION\.md|src\/services\/ai\.js)(?:#[^)]*)?\)|configured AI HTTP endpoint|Settings → Optional AI|Renders the assistant when requested/,file);
+ }
+ assert.match(read('API-REFERENCE.md'),/Retired page; redirects with HTTP 303 to/);
+ assert.match(read('API-REFERENCE.md'),/Retired endpoint; returns HTTP 410/);
+ assert.match(read('MANAGER-GUIDE.md'),/The shopping assistant has been removed/);
+});

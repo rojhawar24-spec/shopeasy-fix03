@@ -144,7 +144,7 @@ These two routes are intentionally restricted to `NODE_ENV=development`, local f
 
 | Method | Path | Access | Purpose / response |
 |---|---|---|---|
-| `GET` | `/ai-assistant` | Public, no-store | Renders the assistant when requested in store settings; otherwise redirects to `/shop`. Actual provider availability is checked separately. |
+| `GET` | `/ai-assistant` | Public, no-store | Retired page; redirects with HTTP 303 to `/shop`. |
 | `POST` | `/api/ai/search-assistant` | Public session + CSRF | Retired endpoint; returns HTTP 410 without calling an AI provider. |
 
 ## Manager routes
