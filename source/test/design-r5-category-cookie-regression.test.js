@@ -38,3 +38,10 @@ test('mobile cookie consent is compact, keeps reject and accept equally availabl
   assert.match(css, /inset-inline-end:\s*max\(var\(--space-8\),\s*var\(--safe-area-inline-end\)\)/);
   assert.match(css, /inset-block-end:\s*calc\(var\(--mobile-bottom-nav-height\)/);
 });
+
+
+test('Badini cookie choices have server-rendered explanatory text and policy', () => {
+  assert.match(footer, /else if\(locale==='kmr'\)\{ %>[^<]+<% \} %><\/p>/);
+  assert.match(footer, /data-cookie-reject[^\n]*locale==='kmr'/);
+  assert.match(footer, /data-cookie-accept[^\n]*locale==='kmr'/);
+});
