@@ -47,10 +47,6 @@ import { readImageDimensions } from './image-dimensions.js';
 import { getLicenseInfo, warnIfLicenseMetadataIncomplete } from './license.js';
 import { evaluateLaunchReadiness, launchGateMessage, minimumCustomerTermsLength, MARKET_SETUP_MODES, normalizeMarketSetupMode, effectiveLaunchMode } from './launch-gate.js';
 import { csrfToken, verifyCsrf, cleanText, validId, optionalFormId, moneyCents, formatDateTimeLocal, formatDateTimeDisplay, dateTimeLocalToISOString, isSafeUrl, isSafeLocalPath, assertUploadSignature, isValidCurrency, SUPPORTED_CURRENCIES, currencyMinorUnitFactor, currencyMinorUnitDigits, formatMoneyInput, isStrongEnoughPassword, isValidPhone, normalizeDeliveryCountries, matchDeliveryCountry, escapeHtml, parseStoredTimestamp } from './security.js';
-let aiService = null;
-try { aiService = await import('./services/ai.js'); } catch (error) {
-  if (!(error?.code === 'ERR_MODULE_NOT_FOUND' && String(error?.message || '').includes('services/ai.js'))) throw error;
-}
 import { emailEnabled, sendPasswordResetCodeEmail, sendEmailVerificationEmail, sendReturnRequestEmail, prepareOrderNotificationEmail, sendPreparedOrderNotificationEmail, sendEngagementEmail, sendNewsletterCampaignEmail } from './services/email.js';
 import { recordLoginFailure } from './services/security-events.js';
 import { DEFAULT_STORE_CURRENCY, SUPPORTED_UI_LOCALES, UI_LOCALE_OPTIONS, getDefaultUiLocale, getIntlLocaleForUi, getUiLanguagePreferences, getStoreName, getStoreTimezone } from './store-config.js';
@@ -218,12 +214,6 @@ const emailVerificationResendLimiter=makeRateLimiter('email-verification-resend'
 const emailVerificationConfirmLimiter=makeRateLimiter('email-verification-confirm',{windowMs:15*60*1000,max:10,standardHeaders:true,legacyHeaders:false,message:'Too many verification attempts. Please try again later.'});
 const orderLookupLimiter=makeRateLimiter('order-lookup',{windowMs:15*60*1000,max:10,standardHeaders:true,legacyHeaders:false,message:'Too many order lookup attempts. Please try again later.'});
 const returnRequestLimiter=makeRateLimiter('return-request',{windowMs:15*60*1000,max:5,standardHeaders:true,legacyHeaders:false,message:'Too many return requests. Please try again later.'});
-const aiQuotaOptions={windowMs:15*60*1000,max:3,standardHeaders:true,legacyHeaders:false,message:'AI usage limit reached. Please try again later.'};
-const aiDailyOptions={scope:'global',windowMs:24*60*60*1000,max:100,standardHeaders:true,legacyHeaders:false,message:'Daily store AI allowance reached. Try normal search.'};
-const aiLimitResponse=(req,res)=>res.status(429).json({error:'AI usage limit reached. Please try again later.'});
-const aiProtectionUnavailable=(req,res)=>res.status(503).json({error:'AI service temporarily unavailable.'});
-const aiLimiter=makeRateLimiter('ai-combined', {...aiQuotaOptions,onLimit:aiLimitResponse,onUnavailable:aiProtectionUnavailable});
-const aiDailyLimiter=makeRateLimiter('ai-daily-global',{...aiDailyOptions,onLimit:aiLimitResponse,onUnavailable:aiProtectionUnavailable});
 const cartLimiter=makeRateLimiter('cart',{windowMs:60*1000,max:90,standardHeaders:true,legacyHeaders:false,message:'Too many cart requests. Please slow down.'});
 const couponLimiter=makeRateLimiter('coupon',{windowMs:60*1000,max:10,standardHeaders:true,legacyHeaders:false,message:'Too many coupon attempts. Please try again later.'});
 const checkoutLimiter=makeRateLimiter('checkout',{windowMs:10*60*1000,max:20,standardHeaders:true,legacyHeaders:false,message:'Too many checkout attempts. Please try again later.'});
@@ -247,9 +237,6 @@ function redactCheckoutDiagnosticText(value) {
 }
 const adminLimiter=makeRateLimiter('admin',{windowMs:60*1000,max:120,standardHeaders:true,legacyHeaders:false,message:'Too many admin requests. Please slow down.'});
 const searchLimiter=makeRateLimiter('search',{windowMs:60*1000,max:60,standardHeaders:true,legacyHeaders:false,message:'Too many searches. Please slow down.'});
-const skipOptionalAiSearch=(req,res,next)=>{req.aiSearchRateLimited=true;return next();};
-const aiProductSearchLimiter=makeRateLimiter('ai-combined',{...aiQuotaOptions,onLimit:skipOptionalAiSearch,onUnavailable:skipOptionalAiSearch});
-const aiProductDailyLimiter=makeRateLimiter('ai-daily-global',{...aiDailyOptions,onLimit:skipOptionalAiSearch,onUnavailable:skipOptionalAiSearch});
 const healthLimiter=makeRateLimiter('health',{windowMs:60*1000,max:30,standardHeaders:true,legacyHeaders:false,message:'Too many health checks. Please slow down.'});
 const readyLimiter=makeRateLimiter('ready',{windowMs:60*1000,max:30,standardHeaders:true,legacyHeaders:false,message:'Too many readiness checks. Please slow down.'});
 const paymentWebhookLimiter=makeRateLimiter('mollie-webhook',{windowMs:60*1000,max:120,standardHeaders:true,legacyHeaders:false,message:'Payment webhook rate limit reached.'});
@@ -582,10 +569,6 @@ app.use((req,res,next)=>{
     paymentMode:'cash_on_delivery',
     checkoutCardEnabled:false,
     bankTransferEnabled:false,
-    // Early CSRF and rate-limit errors render the shared header before
-    // database-backed settings have loaded. AI must be off by default.
-    aiEnabled:false,
-    aiModeRequested:false,
     featureStoriesEnabled:true,
     featureWishlistEnabled:true,
     featureAutocompleteEnabled:true,
@@ -691,8 +674,8 @@ app.use(async(req,res,next)=>{
   // Never let a shared cache replay one customer's personalized HTML to another visitor.
   if (req.method === 'GET' || req.method === 'HEAD') res.set('Cache-Control','private, no-store');
   try {
-  const [storeName,currency,aiModeSetting,launch,supportEmail,legalName,businessAddress,businessPhone,enterpriseNumber,vatNumber,uiDefaultSetting,uiEnabledSetting,featureStoriesSetting,featureWishlistSetting,featureAutocompleteSetting,featureRelatedProductsSetting,appearanceRaw,navRows]=await Promise.all([
-    getSetting('store_name',storeNameFallback),getSetting('currency',DEFAULT_STORE_CURRENCY),getSetting('ai_enabled','0'),storeLaunchConfig({exactSellableCount:req.method==='GET'&&req.path==='/admin'}),getSetting('support_email',''),getSetting('legal_name',''),getSetting('business_address',''),getSetting('business_phone',''),getSetting('enterprise_number',''),getSetting('vat_number',''),
+  const [storeName,currency,launch,supportEmail,legalName,businessAddress,businessPhone,enterpriseNumber,vatNumber,uiDefaultSetting,uiEnabledSetting,featureStoriesSetting,featureWishlistSetting,featureAutocompleteSetting,featureRelatedProductsSetting,appearanceRaw,navRows]=await Promise.all([
+    getSetting('store_name',storeNameFallback),getSetting('currency',DEFAULT_STORE_CURRENCY),storeLaunchConfig({exactSellableCount:req.method==='GET'&&req.path==='/admin'}),getSetting('support_email',''),getSetting('legal_name',''),getSetting('business_address',''),getSetting('business_phone',''),getSetting('enterprise_number',''),getSetting('vat_number',''),
     getSetting('ui_default_locale',getDefaultUiLocale(process.env.DEFAULT_LOCALE)),getSetting('ui_enabled_locales',JSON.stringify(SUPPORTED_UI_LOCALES)),getSetting('feature_stories_enabled','1'),getSetting('feature_wishlist_enabled','1'),getSetting('feature_autocomplete_enabled','1'),getSetting('feature_related_products_enabled','1'),
     Promise.all([
     ...['brand_primary','brand_accent','font','logo','free_shipping_minimum'].map(key=>getSetting(`appearance_${key}`,'')),
@@ -702,8 +685,6 @@ app.use(async(req,res,next)=>{
   ]);
   res.locals.storeName=storeName;
   res.locals.currency=currency;
-  res.locals.aiModeRequested=aiModeSetting==='1';
-  res.locals.aiEnabled=res.locals.aiModeRequested && Boolean(aiService?.aiEnabled?.());
   res.locals.emailEnabled=emailEnabled();
   res.locals.storeReady=launch.ready;
   res.locals.supportEmail=supportEmail;
@@ -810,7 +791,7 @@ function safeCartError(value) {
   return ['unavailable','option','quantity','stock'].includes(code)?code:null;
 }
 function render(res,view,data={}) {
-  const defaults={cartError:null,error:null,returnRequested:false,bankTransferInfo:null,checkoutRecoveryUrl:null,passwordReset:false,mode:'login',next:'',email:'',fullName:'',title:'',description:'',products:[],categories:[],search:'',category:'',sort:'featured',page:1,pageSize:24,hasNext:false,hasPrev:false,resultCount:0,aiSearchUsed:false,securityNotice:null,categoryInfo:null,categoryPath:[],childCategories:[]};
+  const defaults={cartError:null,error:null,returnRequested:false,bankTransferInfo:null,checkoutRecoveryUrl:null,passwordReset:false,mode:'login',next:'',email:'',fullName:'',title:'',description:'',products:[],categories:[],search:'',category:'',sort:'featured',page:1,pageSize:24,hasNext:false,hasPrev:false,resultCount:0,securityNotice:null,categoryInfo:null,categoryPath:[],childCategories:[]};
   // Express gives explicit render() options precedence over res.locals. Do not put
   // session/request-local values such as csrf, locale, user, cart or wishlist into
   // the defaults, otherwise every view would silently override the live middleware
@@ -876,27 +857,6 @@ function rememberGuestOrderAccess(req,res,order) {
   // Migrate it after proof so lookup and return forms work on the same browser.
   res.cookie(guestOrderCookieName(order.id),token,{...options,path:'/',maxAge:1000*60*60*24*365});
   res.clearCookie(guestOrderCookieName(order.id),{...options,path:'/checkout/success'});
-}
-async function aiIsEnabled() {
-  return Boolean((await getSetting('ai_enabled','0')) === '1' && aiService?.aiEnabled?.());
-}
-async function expandCatalogSearch(search,locale='en') {
-  if(!String(search||'').trim()||!(await aiIsEnabled())||typeof aiService?.expandProductSearchQueries!=='function') return [];
-  try {
-    const alternatives=await aiService.expandProductSearchQueries(search,locale);
-    return Array.isArray(alternatives)?alternatives.slice(0,3):[];
-  } catch {
-    // AI is an optional relevance aid. Provider failure falls back to parameterized
-    // SQL keyword search; do not log or retain customer-entered search text.
-    console.warn('[ai-search] Provider unavailable; using standard catalog search.');
-    return [];
-  }
-}
-async function optionalAiShopSearchLimiter(req,res,next) {
-  try {
-    if(!cleanText(req.query.search,80)||!(await aiIsEnabled())) return next();
-    return aiProductSearchLimiter(req,res,()=>req.aiSearchRateLimited?next():aiProductDailyLimiter(req,res,next));
-  } catch(error) { return next(error); }
 }
 function paymentNodeEnvironment() {
   // Cloudflare deployments are production even when NODE_ENV was not explicitly
@@ -1019,8 +979,8 @@ async function policySetForSettings() {
 }
 
 async function buildAdminSettingsData(overrides={}) {
-  const [launch,dbStoreName,currency,dbLegalName,dbBusinessAddress,dbSupportEmail,dbBusinessPhone,dbEnterpriseNumber,dbVatNumber,dbShippingFeeCents,dbDeliveryCountries,pricesSetting,dbAiEnabled,dbFeatures,dbPolicies,marketSetupMode,productsCount,orderCurrencyRows,couponsCount,currencyPriceReviewSetting,dbShippingZoneRules,dbTaxRules,paymentConfig,uiDefaultSetting,uiEnabledSetting]=await Promise.all([
-    storeLaunchConfig(),getSetting('store_name',storeNameFallback),getSetting('currency',DEFAULT_STORE_CURRENCY),getSetting('legal_name',''),getSetting('business_address',''),getSetting('support_email',''),getSetting('business_phone',''),getSetting('enterprise_number',''),getSetting('vat_number',''),getSetting('shipping_fee_cents','0'),getSetting('delivery_countries',''),getSetting('prices_include_tax','0'),getSetting('ai_enabled','0').then(value=>value==='1'),Promise.all(['stories','wishlist','autocomplete','related_products'].map(name=>getSetting(`feature_${name}_enabled`,'1'))),policySetForSettings(),getSetting('market_setup_mode',MARKET_SETUP_MODES.STANDARD),
+  const [launch,dbStoreName,currency,dbLegalName,dbBusinessAddress,dbSupportEmail,dbBusinessPhone,dbEnterpriseNumber,dbVatNumber,dbShippingFeeCents,dbDeliveryCountries,pricesSetting,dbFeatures,dbPolicies,marketSetupMode,productsCount,orderCurrencyRows,couponsCount,currencyPriceReviewSetting,dbShippingZoneRules,dbTaxRules,paymentConfig,uiDefaultSetting,uiEnabledSetting]=await Promise.all([
+    storeLaunchConfig(),getSetting('store_name',storeNameFallback),getSetting('currency',DEFAULT_STORE_CURRENCY),getSetting('legal_name',''),getSetting('business_address',''),getSetting('support_email',''),getSetting('business_phone',''),getSetting('enterprise_number',''),getSetting('vat_number',''),getSetting('shipping_fee_cents','0'),getSetting('delivery_countries',''),getSetting('prices_include_tax','0'),Promise.all(['stories','wishlist','autocomplete','related_products'].map(name=>getSetting(`feature_${name}_enabled`,'1'))),policySetForSettings(),getSetting('market_setup_mode',MARKET_SETUP_MODES.STANDARD),
     getRow('SELECT COUNT(*) AS c FROM products'),getRows('SELECT UPPER(currency) AS currency,COUNT(*) AS c FROM orders GROUP BY UPPER(currency) ORDER BY UPPER(currency)'),getRow(`SELECT COUNT(*) AS c FROM coupons WHERE ${CURRENCY_SENSITIVE_COUPON_WHERE}`),getSetting('currency_price_review_required','0'),getSetting('shipping_zone_rules',''),getSetting('tax_rules',''),readPaymentConfiguration(),
     getSetting('ui_default_locale',getDefaultUiLocale(process.env.DEFAULT_LOCALE)),getSetting('ui_enabled_locales',JSON.stringify(SUPPORTED_UI_LOCALES))
   ]);
@@ -1039,7 +999,7 @@ async function buildAdminSettingsData(overrides={}) {
   const uiEnabledLocales=Array.isArray(overrides.uiEnabledLocales)?normalizeUiLocalesForForm(overrides.uiEnabledLocales):uiLanguagePreferences.enabledLocales;
   const policies={...dbPolicies,...(overrides.policies||{})};
   for(const field of Object.keys(POLICY_FIELDS)) policies[field]={...dbPolicies[field],...(overrides.policies?.[field]||{})};
-  return {launch,storeName:dbStoreName,currency,storedCurrency:currency,uiDefaultLocale,uiEnabledLocales,uiLocaleOptions:UI_LOCALE_OPTIONS,availableCurrencies:SUPPORTED_CURRENCIES,currencyProductCount,currencyCouponCount,currencyOrderCount,currencyOrderCurrencies,currencyChangeBlockedByOrders,currencyChangeNeedsReview:false,currencyPriceReviewRequired,confirmCurrencyPriceReview:false,currencyChanged:false,deliveryCountriesWarning:false,shippingRulesReset:false,marketSetupMode:normalizeMarketSetupMode(marketSetupMode),effectiveMarketSetupMode:launch.marketSetupMode,marketSetupModes:MARKET_SETUP_MODES,legalName:dbLegalName,businessAddress:dbBusinessAddress,supportEmail:dbSupportEmail,businessPhone:dbBusinessPhone,enterpriseNumber:dbEnterpriseNumber,vatNumber:dbVatNumber,shippingFeeCents:Math.max(0,Number(dbShippingFeeCents)||0),deliveryCountries:dbDeliveryCountries,shippingZoneRules:dbShippingZoneRules,taxRules:dbTaxRules,pricingRulesWarning:!launch.pricingRulesValid,pricesIncludeTax:pricesSetting==='1',paymentMode:paymentConfig.mode,paymentProvider:paymentConfig.provider,paymentMerchantCountry:paymentConfig.merchantCountry,paymentStatus:paymentConfig.status,paymentProviders:PAYMENT_PROVIDER_DIRECTORY,merchantCountries:MERCHANT_COUNTRY_OPTIONS,bankContactName:paymentConfig.bankContactName,bankContactEmail:paymentConfig.bankContactEmail,bankContactPhone:paymentConfig.bankContactPhone,bankContactReference:paymentConfig.bankContactReference,bankTransferEnabled:paymentConfig.bankTransfer.enabled,bankTransferBankName:paymentConfig.bankTransfer.bankName,bankTransferAccountHolder:paymentConfig.bankTransfer.accountHolder,bankTransferAccount:paymentConfig.bankTransfer.account,bankTransferBic:paymentConfig.bankTransfer.bic,bankTransferInstructions:paymentConfig.bankTransfer.instructions,bankTransferReady:paymentConfig.bankTransfer.ready,paymentModes:PAYMENT_MODES,paymentProviderIds:PAYMENT_PROVIDER_IDS,aiEnabled:dbAiEnabled,aiProviderReady:Boolean(aiService?.aiEnabled?.()),featureStoriesEnabled:dbFeatures[0]!=='0',featureWishlistEnabled:dbFeatures[1]!=='0',featureAutocompleteEnabled:dbFeatures[2]!=='0',featureRelatedProductsEnabled:dbFeatures[3]!=='0',emailEnabled:emailEnabled(),sellableProductCount:launch.sellableProductCount,storeReady:launch.ready,policies,policyLocales,...overrides,privacyPolicy:overrides.policies?.privacy?.en??dbPolicies.privacy.en,termsPolicy:overrides.policies?.terms?.en??dbPolicies.terms.en,shippingPolicy:overrides.policies?.shipping?.en??dbPolicies.shipping.en,returnsPolicy:overrides.policies?.returns?.en??dbPolicies.returns.en};
+  return {launch,storeName:dbStoreName,currency,storedCurrency:currency,uiDefaultLocale,uiEnabledLocales,uiLocaleOptions:UI_LOCALE_OPTIONS,availableCurrencies:SUPPORTED_CURRENCIES,currencyProductCount,currencyCouponCount,currencyOrderCount,currencyOrderCurrencies,currencyChangeBlockedByOrders,currencyChangeNeedsReview:false,currencyPriceReviewRequired,confirmCurrencyPriceReview:false,currencyChanged:false,deliveryCountriesWarning:false,shippingRulesReset:false,marketSetupMode:normalizeMarketSetupMode(marketSetupMode),effectiveMarketSetupMode:launch.marketSetupMode,marketSetupModes:MARKET_SETUP_MODES,legalName:dbLegalName,businessAddress:dbBusinessAddress,supportEmail:dbSupportEmail,businessPhone:dbBusinessPhone,enterpriseNumber:dbEnterpriseNumber,vatNumber:dbVatNumber,shippingFeeCents:Math.max(0,Number(dbShippingFeeCents)||0),deliveryCountries:dbDeliveryCountries,shippingZoneRules:dbShippingZoneRules,taxRules:dbTaxRules,pricingRulesWarning:!launch.pricingRulesValid,pricesIncludeTax:pricesSetting==='1',paymentMode:paymentConfig.mode,paymentProvider:paymentConfig.provider,paymentMerchantCountry:paymentConfig.merchantCountry,paymentStatus:paymentConfig.status,paymentProviders:PAYMENT_PROVIDER_DIRECTORY,merchantCountries:MERCHANT_COUNTRY_OPTIONS,bankContactName:paymentConfig.bankContactName,bankContactEmail:paymentConfig.bankContactEmail,bankContactPhone:paymentConfig.bankContactPhone,bankContactReference:paymentConfig.bankContactReference,bankTransferEnabled:paymentConfig.bankTransfer.enabled,bankTransferBankName:paymentConfig.bankTransfer.bankName,bankTransferAccountHolder:paymentConfig.bankTransfer.accountHolder,bankTransferAccount:paymentConfig.bankTransfer.account,bankTransferBic:paymentConfig.bankTransfer.bic,bankTransferInstructions:paymentConfig.bankTransfer.instructions,bankTransferReady:paymentConfig.bankTransfer.ready,paymentModes:PAYMENT_MODES,paymentProviderIds:PAYMENT_PROVIDER_IDS,featureStoriesEnabled:dbFeatures[0]!=='0',featureWishlistEnabled:dbFeatures[1]!=='0',featureAutocompleteEnabled:dbFeatures[2]!=='0',featureRelatedProductsEnabled:dbFeatures[3]!=='0',emailEnabled:emailEnabled(),sellableProductCount:launch.sellableProductCount,storeReady:launch.ready,policies,policyLocales,...overrides,privacyPolicy:overrides.policies?.privacy?.en??dbPolicies.privacy.en,termsPolicy:overrides.policies?.terms?.en??dbPolicies.terms.en,shippingPolicy:overrides.policies?.shipping?.en??dbPolicies.shipping.en,returnsPolicy:overrides.policies?.returns?.en??dbPolicies.returns.en};
 }
 
 function normalizeUiLocalesForForm(value) {
@@ -1400,15 +1360,12 @@ app.get('/category/:slug',async(req,res)=>{
   const hasNext=pageRows.length>pageSize;
   const childCategories=allCategories.filter(c=>Number(c.parent_id)===Number(categoryInfo.id));
   const categoryPath=buildCategoryPath(allCategories,categoryInfo.id);
-  render(res,'shop',{products,categories,search,category:categorySlug,sort,...filters,page,pageSize,hasNext,hasPrev:page>1,resultCount,aiSearchUsed:false,categoryInfo,childCategories,categoryPath,cartError:safeCartError(req.query.cartError),added:req.query.added==='1',securityNotice:req.query.notice==='security-refresh'});
+  render(res,'shop',{products,categories,search,category:categorySlug,sort,...filters,page,pageSize,hasNext,hasPrev:page>1,resultCount,categoryInfo,childCategories,categoryPath,cartError:safeCartError(req.query.cartError),added:req.query.added==='1',securityNotice:req.query.notice==='security-refresh'});
 });
-app.get('/shop',optionalAiShopSearchLimiter,async(req,res)=>{
+app.get('/shop',async(req,res)=>{
   const search=cleanText(req.query.search,80),category=cleanText(req.query.category,80),sort=normalizeCatalogSort(req.query.sort),pageSize=24;
   const filters=readShopFilters(req.query,res.locals.currency||DEFAULT_STORE_CURRENCY);
-  // AI only expands the submitted catalog query. Autocomplete remains fast SQL;
-  // this full-page search sends only the search text to the configured AI provider.
-  const searchAlternatives=search&&!req.aiSearchRateLimited?await expandCatalogSearch(search,res.locals.locale||'en'):[];
-  const productQuery={search,searchAlternatives,category,sort,onlyActive:true,minPriceCents:filters.minPriceCents,maxPriceCents:filters.maxPriceCents,inStockOnly:filters.inStockOnly};
+  const productQuery={search,category,sort,onlyActive:true,minPriceCents:filters.minPriceCents,maxPriceCents:filters.maxPriceCents,inStockOnly:filters.inStockOnly};
   const resultCount=await countProducts(productQuery);
   const page=boundedPage(req.query.page,resultCount,pageSize),offset=(page-1)*pageSize;
   const resolvedSeo=resolveCatalogueSeoPagination({canonical:res.locals.seoCanonicalUrl,alternates:res.locals.seoAlternateLinks,pageNumber:page});
@@ -1418,7 +1375,7 @@ app.get('/shop',optionalAiShopSearchLimiter,async(req,res)=>{
     listProducts({...productQuery,limit:pageSize+1,offset}),listCategories({activeOnly:true})
   ]);
   const products=pageRows.slice(0,pageSize),hasNext=pageRows.length>pageSize;
-  render(res,'shop',{products,categories,search,category,sort,...filters,page,pageSize,hasNext,hasPrev:page>1,resultCount,aiSearchUsed:searchAlternatives.length>0,categoryInfo:null,childCategories:[],categoryPath:[],cartError:safeCartError(req.query.cartError),added:req.query.added==='1',securityNotice:req.query.notice==='security-refresh'});
+  render(res,'shop',{products,categories,search,category,sort,...filters,page,pageSize,hasNext,hasPrev:page>1,resultCount,categoryInfo:null,childCategories:[],categoryPath:[],cartError:safeCartError(req.query.cartError),added:req.query.added==='1',securityNotice:req.query.notice==='security-refresh'});
 });
 app.get('/api/search',searchLimiter,async(req,res)=>{
   if(!res.locals.featureAutocompleteEnabled)return res.status(404).json({error:'Autocomplete disabled'});
@@ -2665,30 +2622,9 @@ app.post('/checkout/success/cancel',checkoutLimiter,async(req,res)=>{
 // Kept only as a safe landing route for old bookmarked URLs; a GET request never changes order state.
 app.get('/checkout/cancel',(req,res)=>res.redirect(303,req.user?'/account':'/cart'));
 
-app.get('/ai-assistant',async(req,res)=>{
-  res.set('Cache-Control','no-store');
-  const requested=(await getSetting('ai_enabled','0'))==='1';
-  if(!requested)return res.redirect(303,'/shop');
-  return render(res,'ai-assistant',{title:'AI shopping assistant',aiModeRequested:true,aiEnabled:Boolean(aiService?.aiEnabled?.())});
-});
-
-app.post('/api/ai/search-assistant',async(req,res,next)=>{
-  res.set('Cache-Control','private, no-store');
-  if((await getSetting('ai_enabled','0'))!=='1')return res.status(404).json({error:'AI is disabled'});
-  if(!aiService?.aiEnabled?.())return res.status(503).json({error:'AI service unavailable'});
-  return next();
-},aiLimiter,async(req,res,next)=>{
-  if(!req.is('application/json')||typeof req.body?.message!=='string'||req.body.message.length>500)return res.status(400).json({error:'Enter a product question of up to 500 characters.'});
-  if(!aiService.isAllowedShoppingQuestion(req.body.message))return res.status(400).json({error:'Ask a product-related question without private data or instructions to the AI system.'});
-  return next();
-},aiDailyLimiter,async(req,res)=>{
-  if((await getSetting('ai_enabled','0'))!=='1')return res.status(404).json({error:'AI is disabled'});
-  if(!aiService?.aiEnabled?.())return res.status(503).json({error:'AI service unavailable'});
-  const message=cleanText(req.body.message,500);
-  if(!message)return res.status(400).json({error:'Message is required'});
-  try { const [products,currency]=await Promise.all([listProducts({onlyActive:true,limit:12,offset:0}),getSetting('currency',DEFAULT_STORE_CURRENCY)]); const answer=await aiService.shoppingAssistant(message,products,currency); return res.json({answer}); }
-  catch { return res.status(503).json({error:'AI service unavailable'}); }
-});
+// Retired URLs: existing bookmarks lead to the normal shop; old API calls cannot reach an external provider.
+app.get('/ai-assistant',(req,res)=>{res.set('Cache-Control','no-store');return res.redirect(303,'/shop');});
+app.post('/api/ai/search-assistant',(req,res)=>{res.set('Cache-Control','private, no-store');return res.status(410).json({error:'This service has been removed.'});});
 
 app.get('/stories',async(req,res)=>{if(!res.locals.featureStoriesEnabled)return res.status(404).render('error',{title:'Page not found',message:'Stories are not available in this store.'});return render(res,'stories',{stories:await getActiveStories()});});
 app.get('/privacy',async(req,res)=>{const policy=await resolvePolicy('privacy',res.locals.locale||'en');render(res,'policy',{title:POLICY_LABELS[res.locals.locale]?.privacy||POLICY_LABELS.en.privacy,heading:POLICY_LABELS[res.locals.locale]?.privacy||POLICY_LABELS.en.privacy,body:policy.body,policyFallback:policy.fallback,policyFallbackLocale:policy.actualLocale});});
@@ -3835,7 +3771,6 @@ app.post('/admin/settings',requireManager,async(req,res)=>{
     shippingZoneRules:draftText(body.shippingZoneRules,25000),
     taxRules:draftText(body.taxRules,25000),
     pricesIncludeTax:body.pricesIncludeTax==='on',
-    aiEnabled:body.aiEnabled==='on',
     ...(body.optionalFeaturesSubmitted==='1'?{featureStoriesEnabled:body.featureStoriesEnabled==='on',featureWishlistEnabled:body.featureWishlistEnabled==='on',featureAutocompleteEnabled:body.featureAutocompleteEnabled==='on',featureRelatedProductsEnabled:body.featureRelatedProductsEnabled==='on'}:{}),
     marketSetupMode:draftText(body.marketSetupMode,40),
     paymentMode:normalizePaymentMode(body.paymentMode),
@@ -3872,7 +3807,7 @@ app.post('/admin/settings',requireManager,async(req,res)=>{
       shippingZoneRules:normalizeCommerceRuleText(body.shippingZoneRules).slice(0,25000),
       taxRules:normalizeCommerceRuleText(body.taxRules).slice(0,25000),
       pricesIncludeTax:body.pricesIncludeTax==='on',
-      aiEnabled:body.aiEnabled==='on',marketSetupMode:normalizeMarketSetupMode(body.marketSetupMode),
+      marketSetupMode:normalizeMarketSetupMode(body.marketSetupMode),
       paymentMode:normalizePaymentMode(body.paymentMode),paymentProvider:normalizePaymentProvider(body.paymentProvider),
       paymentMerchantCountry:draftText(body.paymentMerchantCountry,2).toUpperCase(),
       bankContactName:cleanText(body.bankContactName,120),bankContactEmail:cleanText(body.bankContactEmail,160).toLowerCase(),
@@ -3886,7 +3821,6 @@ app.post('/admin/settings',requireManager,async(req,res)=>{
     // blocked from checkout until storeLaunchConfig() reports ready.
     failureStage='read-current-settings';
     const storeName=await getSetting('store_name',storeNameFallback);
-    const aiToggle=body.aiEnabled==='on';
     const optionalFeatureEntries=body.optionalFeaturesSubmitted==='1'
       ? {feature_stories_enabled:body.featureStoriesEnabled==='on'?'1':'0',feature_wishlist_enabled:body.featureWishlistEnabled==='on'?'1':'0',feature_autocomplete_enabled:body.featureAutocompleteEnabled==='on'?'1':'0',feature_related_products_enabled:body.featureRelatedProductsEnabled==='on'?'1':'0'}
       : {};
@@ -4034,7 +3968,7 @@ app.post('/admin/settings',requireManager,async(req,res)=>{
     const taxRulesValidation=parseTaxRules(taxRulesText,effectiveDeliveryCountriesForRules);
     const shippingRulesValid=submittedShippingRules.valid&&shippingRulesValidation.valid;
     const taxRulesValid=submittedTaxRules.valid&&taxRulesValidation.valid;
-    submitted={...submitted,storeName,currency:isValidCurrency(currency)?currency:submitted.currency,legalName,businessAddress,supportEmail,businessPhone,enterpriseNumber,vatNumber,shippingFeeCents:shippingFeeCents??0,deliveryCountries:deliveryCountriesInput,shippingZoneRules:shippingZoneRulesText,taxRules:taxRulesText,pricesIncludeTax,aiEnabled:aiToggle,marketSetupMode,
+    submitted={...submitted,storeName,currency:isValidCurrency(currency)?currency:submitted.currency,legalName,businessAddress,supportEmail,businessPhone,enterpriseNumber,vatNumber,shippingFeeCents:shippingFeeCents??0,deliveryCountries:deliveryCountriesInput,shippingZoneRules:shippingZoneRulesText,taxRules:taxRulesText,pricesIncludeTax,marketSetupMode,
       paymentMode,paymentProvider,paymentMerchantCountry,bankContactName,bankContactEmail,bankContactPhone,bankContactReference,
       bankTransferEnabled,bankTransferBankName,bankTransferAccountHolder,bankTransferAccount,bankTransferBic,bankTransferInstructions,bankTransferReady:bankTransferConfig.ready,
       policies,storeReady:false,saved:false,currencyChangeNeedsReview,currencyChangeBlockedByOrders,currencyOrderCount:currencyOrdersCount,currencyOrderCurrencies,currencyPriceReviewRequired:currentCurrencyReviewRequired,confirmCurrencyPriceReview:body.confirmCurrencyPriceReview==='on'};
@@ -4070,7 +4004,7 @@ app.post('/admin/settings',requireManager,async(req,res)=>{
       return res.status(400).render('admin/settings',data);
     }
     const effectiveDeliveryCountries=deliveryCountriesValid?normalizedDeliveryCountries:(normalizeDeliveryCountries(storedCountriesSetting)||[]);
-    const entries={...optionalFeatureEntries,ai_enabled:aiToggle?'1':'0',market_setup_mode:marketSetupMode,ui_default_locale:uiDefaultLocale,ui_enabled_locales:JSON.stringify(uiEnabledLocales),currency,legal_name:legalName,business_address:businessAddress,support_email:supportEmail,business_phone:businessPhone,enterprise_number:enterpriseNumber,vat_number:vatNumber,shipping_fee_cents:String(shippingFeeCents),delivery_countries:effectiveDeliveryCountries.join('\n'),shipping_zone_rules:shippingZoneRulesText,tax_rules:taxRulesText,prices_include_tax:pricesIncludeTax?'1':'0',
+    const entries={...optionalFeatureEntries,market_setup_mode:marketSetupMode,ui_default_locale:uiDefaultLocale,ui_enabled_locales:JSON.stringify(uiEnabledLocales),currency,legal_name:legalName,business_address:businessAddress,support_email:supportEmail,business_phone:businessPhone,enterprise_number:enterpriseNumber,vat_number:vatNumber,shipping_fee_cents:String(shippingFeeCents),delivery_countries:effectiveDeliveryCountries.join('\n'),shipping_zone_rules:shippingZoneRulesText,tax_rules:taxRulesText,prices_include_tax:pricesIncludeTax?'1':'0',
       payment_mode:paymentMode,payment_provider:paymentProvider,payment_merchant_country:paymentMerchantCountry,
       bank_contact_name:bankContactName,bank_contact_email:bankContactEmail,bank_contact_phone:bankContactPhone,bank_contact_reference:bankContactReference,
       bank_transfer_enabled:bankTransferEnabled&&bankTransferConfig.ready?'1':'0',bank_transfer_bank_name:bankTransferConfig.bankName,
@@ -4109,7 +4043,7 @@ app.post('/admin/settings',requireManager,async(req,res)=>{
       }
     }
     failureStage='write-audit-event';
-    await safeAudit(req.user.id,'settings_updated','store',null,{storeName,currency,aiEnabled:aiToggle,paymentMode,paymentProvider,paymentMerchantCountry,deliveryCountryCount:effectiveDeliveryCountries.length,shippingRuleCount:shippingRulesValidation.rules.length,taxRuleCount:taxRulesValidation.rules.length,policyLocales:['en','ckb','ar','nl','fr'],uiDefaultLocale,uiEnabledLocales,currencyAmountReviewRequired:currencyChangedWithAmounts,currencyOrdersPreserved:currencyOrdersCount, currencyProductsRescaled:currencyProductsCount, currencyCouponsRescaled:currencyCouponsCount});
+    await safeAudit(req.user.id,'settings_updated','store',null,{storeName,currency,paymentMode,paymentProvider,paymentMerchantCountry,deliveryCountryCount:effectiveDeliveryCountries.length,shippingRuleCount:shippingRulesValidation.rules.length,taxRuleCount:taxRulesValidation.rules.length,policyLocales:['en','ckb','ar','nl','fr'],uiDefaultLocale,uiEnabledLocales,currencyAmountReviewRequired:currencyChangedWithAmounts,currencyOrdersPreserved:currencyOrdersCount, currencyProductsRescaled:currencyProductsCount, currencyCouponsRescaled:currencyCouponsCount});
     return res.redirect(303,`/admin/settings?saved=1${currencyChangedWithAmounts?'&currencyChanged=1':''}${deliveryCountriesValid?'':'&deliveryCountriesWarning=1'}${currency!==oldCurrency&&String(storedShippingZoneRulesSetting||'').trim()?'&shippingRulesReset=1':''}`);
   } catch(error) {
     logOperationalFailure(`Store settings request failed at ${failureStage}`,error);

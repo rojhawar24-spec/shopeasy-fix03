@@ -808,7 +808,7 @@ const escapeLike = value => String(value ?? '').replace(/!/g,'!!').replace(/%/g,
 if (isPostgresStaging) {
   const defaults = new Map([
     ['store_name',getStoreName(process.env.STORE_NAME)],
-    ['ai_enabled','0'],['market_setup_mode','standard'],
+    ['market_setup_mode','standard'],
     ['payment_mode','cash_on_delivery'],['payment_provider','none'],
     ['payment_merchant_country',''],['bank_contact_name',''],
     ['bank_contact_email',''],['bank_contact_phone',''],['bank_contact_reference','']
@@ -836,7 +836,6 @@ if (!await getRow('SELECT 1 FROM settings WHERE key=?',['currency'])) {
   const configured=String(process.env.STORE_CURRENCY||DEFAULT_STORE_CURRENCY).toUpperCase();
   await upsertSetting('currency',hasBusinessData?'EUR':(isValidCurrency(configured)?configured:'EUR'));
 }
-if (!await getRow('SELECT 1 FROM settings WHERE key=?',['ai_enabled'])) await upsertSetting('ai_enabled', '0');
 if (!await getRow('SELECT 1 FROM settings WHERE key=?',['market_setup_mode'])) await upsertSetting('market_setup_mode', 'standard');
 // Payment defaults are inserted once. Never force COD on each startup: doing so would
 // silently overwrite a Manager's explicitly saved checkout preference. The runtime

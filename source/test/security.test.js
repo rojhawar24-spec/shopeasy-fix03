@@ -1,13 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { moneyCents, isSafeUrl, isSafeLocalPath, assertUploadSignature, isStrongEnoughPassword, isValidCurrency, currencyMinorUnitDigits, currencyMinorUnitFactor, formatMoneyInput, dateTimeLocalToISOString, formatDateTimeLocal } from '../src/security.js';
-let aiModule = null;
-try { aiModule = await import('../src/services/ai.js'); }
-catch (error) {
-  if (!(error?.code === 'ERR_MODULE_NOT_FOUND' && String(error?.message || '').includes('src/services/ai.js'))) throw error;
-}
-
-
 test('moneyCents handles euro-style input safely', () => {
   assert.equal(moneyCents('12.50'), 1250);
   assert.equal(moneyCents('12,50'), 1250);
@@ -58,24 +51,6 @@ test('upload signatures match their declared MIME type', () => {
 test('password and checkout country policy helpers are explicit', () => {
   assert.equal(isStrongEnoughPassword('short'), false);
   assert.equal(isStrongEnoughPassword('A-secure-password-1234'), true);
-});
-
-test('AI feature stays optional and disabled without provider configuration', () => {
-  if (!aiModule) { assert.equal(aiModule, null); return; }
-  const previous={node:process.env.NODE_ENV,enabled:process.env.AI_ENABLED,base:process.env.AI_BASE_URL,key:process.env.AI_API_KEY,model:process.env.AI_MODEL};
-  delete process.env.AI_ENABLED; delete process.env.AI_BASE_URL; delete process.env.AI_API_KEY; delete process.env.AI_MODEL;
-  assert.equal(aiModule?.aiEnabled?.() ?? false,false);
-  process.env.AI_ENABLED='true';
-  assert.equal(aiModule?.aiEnabled?.() ?? false,false);
-  process.env.AI_BASE_URL='https://ai.example.com'; process.env.AI_API_KEY='test'; process.env.AI_MODEL='model';
-  assert.equal(aiModule?.aiEnabled?.() ?? false,true);
-  process.env.NODE_ENV='production'; process.env.AI_BASE_URL='http://ai.example.com';
-  assert.equal(aiModule?.aiEnabled?.() ?? false,false);
-  if(previous.enabled===undefined) delete process.env.AI_ENABLED; else process.env.AI_ENABLED=previous.enabled;
-  if(previous.base===undefined) delete process.env.AI_BASE_URL; else process.env.AI_BASE_URL=previous.base;
-  if(previous.key===undefined) delete process.env.AI_API_KEY; else process.env.AI_API_KEY=previous.key;
-  if(previous.model===undefined) delete process.env.AI_MODEL; else process.env.AI_MODEL=previous.model;
-  if(previous.node===undefined) delete process.env.NODE_ENV; else process.env.NODE_ENV=previous.node;
 });
 
 test('currency validation rejects malformed or unsupported display currencies', () => {

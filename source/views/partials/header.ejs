@@ -37,7 +37,7 @@
   // All pages use app.css. This allow-list only scopes storefront-specific mobile-search markup.
   const routePath = String(path || '/').split('?')[0].replace(/\/$/, '') || '/';
   const isStorefrontPage = routePath === '/' ||
-    ['/shop','/wishlist','/cart','/checkout','/checkout/success','/order-lookup','/success','/privacy','/terms','/cookies','/shipping-returns','/imprint','/withdrawal-form','/faq','/contact','/policy','/stories','/ai-assistant','/error','/login','/forgot-password'].includes(routePath) ||
+    ['/shop','/wishlist','/cart','/checkout','/checkout/success','/order-lookup','/success','/privacy','/terms','/cookies','/shipping-returns','/imprint','/withdrawal-form','/faq','/contact','/policy','/stories','/error','/login','/forgot-password'].includes(routePath) ||
     ['/category/','/product/','/order/','/account/order/'].some(prefix => routePath.startsWith(prefix));
 %>
 <!doctype html>
@@ -85,18 +85,18 @@
       <form class="search" action="/shop" method="get" role="search">
         <span class="search-icon" aria-hidden="true"><%- include('ui-icon',{iconName:'search'}) %></span>
         <input data-search-input name="search" autocomplete="off" aria-label="<%= customerText('Search products') %>" placeholder="<%= customerText('What are you looking for?') %>" value="<%= typeof search !== 'undefined' ? search : '' %>">
-        <button type="submit" aria-label="<%= customerText('Search') %>"><%- include('ui-icon',{iconName:'arrow'}) %></button><% if(typeof aiModeRequested !== 'undefined' && aiModeRequested){ %><a class="shop-ai-mode" href="/ai-assistant" aria-label="<%= customerText('AI shopping assistant') %>"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2c1.6 6.4 3.6 8.4 10 10-6.4 1.6-8.4 3.6-10 10-1.6-6.4-3.6-8.4-10-10 6.4-1.6 8.4-3.6 10-10Z"/></svg><span><%= customerText('AI mode') %></span></a><% } %>
+        <button type="submit" aria-label="<%= customerText('Search') %>"><%- include('ui-icon',{iconName:'arrow'}) %></button>
       </form>
-      <div class="search-results" data-search-results hidden></div><% if(typeof aiEnabled !== 'undefined' && aiEnabled){ %><small class="search-ai-disclosure"><%= customerText('AI-assisted results on full search; only your search phrase is sent to the configured AI service.') %></small><% } %>
+      <div class="search-results" data-search-results hidden></div>
     </div>
     <% } else if (!isAdminRoute) { %>
     <div class="search-box" <%= featureAutocompleteEnabled?'data-search-box':'' %>>
       <form class="search" action="/shop" method="get" role="search">
         <span class="search-icon" aria-hidden="true"><%- include('ui-icon',{iconName:'search'}) %></span>
         <input data-search-input name="search" autocomplete="off" aria-label="<%= customerText('Search products') %>" placeholder="<%= customerText('What are you looking for?') %>" value="<%= typeof search !== 'undefined' ? search : '' %>">
-        <button type="submit" aria-label="<%= customerText('Search') %>"><%- include('ui-icon',{iconName:'arrow'}) %></button><% if(typeof aiModeRequested !== 'undefined' && aiModeRequested){ %><a class="shop-ai-mode" href="/ai-assistant" aria-label="<%= customerText('AI shopping assistant') %>"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2c1.6 6.4 3.6 8.4 10 10-6.4 1.6-8.4 3.6-10 10-1.6-6.4-3.6-8.4-10-10 6.4-1.6 8.4-3.6 10-10Z"/></svg><span><%= customerText('AI mode') %></span></a><% } %>
+        <button type="submit" aria-label="<%= customerText('Search') %>"><%- include('ui-icon',{iconName:'arrow'}) %></button>
       </form>
-      <div class="search-results" data-search-results hidden></div><% if(typeof aiEnabled !== 'undefined' && aiEnabled){ %><small class="search-ai-disclosure"><%= customerText('AI-assisted results on full search; only your search phrase is sent to the configured AI service.') %></small><% } %>
+      <div class="search-results" data-search-results hidden></div>
     </div>
     <% } %>
     <% if (isAdminRoute) { %>
@@ -138,19 +138,19 @@
       <label class="sr-only" for="mobile-storefront-search-input"><%= customerText('Search products') %></label>
       <span class="search-icon" aria-hidden="true"><%- include('ui-icon',{iconName:'search'}) %></span>
       <input id="mobile-storefront-search-input" data-search-input name="search" autocomplete="off" aria-label="<%= customerText('Search products') %>" placeholder="<%= customerText('What are you looking for?') %>" value="<%= typeof search !== 'undefined' ? search : '' %>">
-      <button type="submit" aria-label="<%= customerText('Search') %>"><%- include('ui-icon',{iconName:'arrow'}) %></button><% if(typeof aiModeRequested !== 'undefined' && aiModeRequested){ %><a class="shop-ai-mode" href="/ai-assistant" aria-label="<%= customerText('AI shopping assistant') %>"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2c1.6 6.4 3.6 8.4 10 10-6.4 1.6-8.4 3.6-10 10-1.6-6.4-3.6-8.4-10-10 6.4-1.6 8.4-3.6 10-10Z"/></svg><span><%= customerText('AI mode') %></span></a><% } %>
+      <button type="submit" aria-label="<%= customerText('Search') %>"><%- include('ui-icon',{iconName:'arrow'}) %></button>
       <button type="button" data-search-close aria-label="<%= customerText('Close search') %>"><span aria-hidden="true">×</span></button>
     </form>
-    <div class="search-results" data-search-results hidden></div><% if(typeof aiEnabled !== 'undefined' && aiEnabled){ %><small class="search-ai-disclosure"><%= customerText('AI-assisted results on full search; only your search phrase is sent to the configured AI service.') %></small><% } %>
+    <div class="search-results" data-search-results hidden></div>
   </div>
   <% } else if (!isAdminRoute) { %>
   <div class="container mobile-search" <%= featureAutocompleteEnabled?'data-search-box':'' %>>
     <form class="search" action="/shop" method="get" role="search">
       <span class="search-icon" aria-hidden="true"><%- include('ui-icon',{iconName:'search'}) %></span>
       <input data-search-input name="search" autocomplete="off" aria-label="<%= customerText('Search products') %>" placeholder="<%= customerText('What are you looking for?') %>" value="<%= typeof search !== 'undefined' ? search : '' %>">
-      <button type="submit" aria-label="<%= customerText('Search') %>"><%- include('ui-icon',{iconName:'arrow'}) %></button><% if(typeof aiModeRequested !== 'undefined' && aiModeRequested){ %><a class="shop-ai-mode" href="/ai-assistant" aria-label="<%= customerText('AI shopping assistant') %>"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2c1.6 6.4 3.6 8.4 10 10-6.4 1.6-8.4 3.6-10 10-1.6-6.4-3.6-8.4-10-10 6.4-1.6 8.4-3.6 10-10Z"/></svg><span><%= customerText('AI mode') %></span></a><% } %>
+      <button type="submit" aria-label="<%= customerText('Search') %>"><%- include('ui-icon',{iconName:'arrow'}) %></button>
     </form>
-    <div class="search-results" data-search-results hidden></div><% if(typeof aiEnabled !== 'undefined' && aiEnabled){ %><small class="search-ai-disclosure"><%= customerText('AI-assisted results on full search; only your search phrase is sent to the configured AI service.') %></small><% } %>
+    <div class="search-results" data-search-results hidden></div>
   </div>
   <% } %>
 </header>

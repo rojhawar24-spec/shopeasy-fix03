@@ -12,9 +12,7 @@ const keys = [
   'Remove sorting', 'Sort:', 'Remove minimum price', 'Min:', 'Remove maximum price',
   'Max:', 'Clear all', 'No products found.', 'Try fewer words, another category or a different sort order.',
   'Reset shop', 'Filter products', 'Category not found', 'This category is not available.',
-  'When submitted, AI may expand your query with synonyms. Only search terms are sent to the configured AI service; results always come from your active catalog.',
   'Check the minimum and maximum prices. Use the correct decimal precision for the store currency, and make sure the maximum is not below the minimum. No price filter was applied.',
-  'AI expanded your search. Results show real active products from this store only.',
   'Your security check expired. No change was submitted. Please use the fresh form on this page.'
 ];
 
