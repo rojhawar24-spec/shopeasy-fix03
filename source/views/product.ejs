@@ -110,13 +110,15 @@ const arrivalDir=['ckb','kmr','ar'].includes(locale)?'rtl':'ltr';
     </div>
   </div>
   <div class="product-news-viewport" id="product-news-viewport" data-news-viewport dir="ltr">
-    <div class="product-news-track">
+    <div class="product-news-track" data-news-track>
+    <div class="product-news-group" data-news-group>
       <% visibleArrivals.forEach(p=>{ %>
         <a class="product-news-card" data-news-card dir="<%= arrivalDir %>" href="/product/<%= encodeURIComponent(p.slug) %>" aria-label="<%= p.name %>">
           <div class="product-news-media"><img src="<%= safeImageUrl(p.image_url) %>" data-fallback-src="/assets/product-placeholder.svg" alt="" width="160" height="160" loading="lazy" decoding="async"></div>
           <div class="product-news-info"><div class="product-news-copy"><% if(p.category_name){ %><span class="product-news-category" data-no-translate><%= p.category_name %></span><% } %><h3 data-no-translate dir="auto"><%= p.name %></h3><strong dir="auto"><%= formatPrice(app.locals.effectivePrice(p),currency) %></strong></div><span class="product-news-arrow" aria-hidden="true">↗</span></div>
         </a>
       <% }) %>
+    </div>
     </div>
   </div>
 </section>

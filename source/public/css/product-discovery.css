@@ -92,16 +92,12 @@ html[dir="rtl"] .product-discovery-all>span[aria-hidden],html[dir="rtl"] .produc
   body[data-motion="on"].is-storefront-app .product-discovery-grid .product-card-signature:hover .product-image img{transform:scale(1.035)}
 }
 
-/* New arrivals only: compact finite native rail; one real link per product. */
+/* New arrivals only: full-width compact native marquee; one accessible original group. */
 body.is-storefront-app .product-discovery-section.product-news-section{
-  box-sizing:border-box;max-inline-size:min(100%,1120px);
-  margin-block:clamp(20px,3vw,36px);margin-inline:auto;
-  padding:clamp(12px,1.8vw,22px);border:1px solid var(--line);border-radius:18px;background:var(--paper);
+  box-sizing:border-box;max-inline-size:var(--editorial-wide,100%);
+  margin-block:0 clamp(24px,3vw,40px);margin-inline:auto;
+  padding:clamp(10px,1.3vw,18px);border:1px solid var(--line);border-radius:18px;background:var(--paper);
 }
-body.is-storefront-app .product-news-section[data-news-count="1"]{max-inline-size:min(100%,490px)}
-body.is-storefront-app .product-news-section[data-news-count="2"]{max-inline-size:min(100%,490px)}
-body.is-storefront-app .product-news-section[data-news-count="3"]{max-inline-size:min(100%,700px)}
-body.is-storefront-app .product-news-section[data-news-count="4"]{max-inline-size:min(100%,920px)}
 body.is-storefront-app .product-news-section .product-news-heading{align-items:center;margin-block-end:12px;gap:8px 14px}
 body.is-storefront-app .product-news-heading .eyebrow{font-size:.64rem;letter-spacing:.075em}
 body.is-storefront-app .product-news-heading h2{margin-block:3px 0;font-size:clamp(1.05rem,2vw,1.4rem);line-height:1.2}
@@ -116,13 +112,20 @@ body.is-storefront-app .product-news-heading h2{margin-block:3px 0;font-size:cla
 .product-news-viewport{width:100%;min-width:0;max-width:100%;overflow-x:auto;overflow-y:hidden;scroll-behavior:auto;overscroll-behavior-inline:contain;padding:2px 0 3px}
 .product-news-section[data-news-ready] .product-news-viewport{scrollbar-width:none;-ms-overflow-style:none}
 .product-news-section[data-news-ready] .product-news-viewport::-webkit-scrollbar{display:none}
-.product-news-track{display:flex;align-items:stretch;gap:10px;min-width:0}
+.product-news-track{display:flex;align-items:stretch;gap:12px;inline-size:100%;min-inline-size:0}
+.product-news-section{--news-count:1;--news-min-card:260px}
+.product-news-section[data-news-count="2"]{--news-count:2}
+.product-news-section[data-news-count="3"]{--news-count:3}
+.product-news-section[data-news-count="4"]{--news-count:4}
+.product-news-section[data-news-count="5"]{--news-count:5}
+.product-news-section[data-news-count="6"]{--news-count:6}
+.product-news-group{display:grid;grid-template-columns:repeat(var(--news-count),minmax(0,1fr));align-items:stretch;gap:12px;flex:none;inline-size:max(100%,calc(var(--news-count) * var(--news-min-card)));min-inline-size:0;box-sizing:border-box}
+.product-news-section[data-news-count="1"] .product-news-group{inline-size:100%;grid-template-columns:minmax(0,340px)}
 .product-news-card{
-  box-sizing:border-box;flex:0 0 min(252px,85%);display:flex;align-items:center;gap:10px;min-width:0;min-height:98px;
+  box-sizing:border-box;display:flex;align-items:center;gap:10px;min-width:0;min-height:98px;
   padding:8px;text-decoration:none;color:var(--text);border:1px solid var(--line);
   border-radius:12px;background:var(--paper);overflow:hidden;
 }
-.product-news-section[data-news-count="1"] .product-news-card{flex-basis:min(100%,340px)}
 .product-news-media{
   flex:0 0 76px;display:grid;place-items:center;inline-size:76px;block-size:76px;overflow:hidden;
   border-radius:8px;background:var(--surface-soft,var(--paper));
@@ -141,7 +144,8 @@ body.is-storefront-app .product-news-heading h2{margin-block:3px 0;font-size:cla
 .product-news-card:hover .product-news-arrow{background:var(--surface-soft,var(--paper))}
 @media(max-width:560px){
   body.is-storefront-app .product-discovery-section.product-news-section{padding:10px;border-radius:14px}
-  .product-news-card{flex-basis:min(238px,85%);gap:8px;min-height:88px;padding:7px}
+  .product-news-section{--news-min-card:248px}
+  .product-news-card{gap:8px;min-height:88px;padding:7px}
   .product-news-media{flex-basis:64px;inline-size:64px;block-size:64px}
   .product-news-arrow{width:24px;height:24px}
   .product-news-actions{gap:4px}

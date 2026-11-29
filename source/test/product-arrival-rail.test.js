@@ -64,6 +64,10 @@ test('stock alert and review sections are removed from the public product view, 
   assert.match(css,/min-height:98px/);
   assert.match(css,/inline-size:76px;block-size:76px/);
   assert.match(css,/inline-size:64px;block-size:64px/);
-  assert.match(css,/data-news-count="3"\]\{max-inline-size:min\(100%,700px\)/);
-  assert.match(css,/flex:0 0 min\(252px,85%\)/);
+  assert.match(css,/max-inline-size:var\(--editorial-wide,100%\)/);
+  assert.doesNotMatch(css,/data-news-count="\d+"\]\{max-inline-size/);
+  assert.match(css,/inline-size:max\(100%,calc\(var\(--news-count\) \* var\(--news-min-card\)\)\)/);
+  assert.match(source,/data-news-track/);
+  assert.match(source,/data-news-group/);
+  assert.doesNotMatch(source,/data-news-visual-copy/);
 });
