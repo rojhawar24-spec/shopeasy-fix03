@@ -17,12 +17,16 @@ test('recommendation selection is unique, stock-aware and excludes the viewed pr
   assert.equal(selectNewDiscoveryProducts(Array.from({length:20},(_,i)=>make(i+10)),current).length,6);
   assert.deepEqual(selectRelatedDiscoveryProducts([],[],current,[]),[]);
 });
-test('actual EJS renders unique standard product cards, no cloned links or rail hooks, all six locales',()=>{
+test('actual EJS renders related cards and a distinct unique new-arrivals rail in all six locales',()=>{
   for(const locale of ['en','nl','fr','ar','ckb','kmr']){
     const html=render([make(1),make(2,0),make(3)],[make(4),make(5)],locale);
-    assert.equal((html.match(/<article class="product-card product-card-signature/g)||[]).length,5);
+    assert.equal((html.match(/<article class="product-card product-card-signature/g)||[]).length,3);
+    assert.equal((html.match(/class="product-news-card"/g)||[]).length,2);
+    assert.equal((html.match(/data-news-card/g)||[]).length,2);
+    assert.match(html,/data-news-toggle/);
+    assert.match(html,new RegExp('class="product-news-card" data-news-card dir="'+(['ar','ckb','kmr'].includes(locale)?'rtl':'ltr')+'"'));
     assert.equal((html.match(/data-product-discovery="related"/g)||[]).length,1);
-    assert.equal((html.match(/data-product-discovery="arrivals"/g)||[]).length,1);
+    assert.equal((html.match(/data-product-news data-motion=/g)||[]).length,1);
     assert.doesNotMatch(html,/data-product-arrival-rail|data-arrival-repeat|arrival-studio-viewport|related-products-grid|<script>/);
     assert.match(html,/Long &lt;script&gt; product &amp; name/);
     assert.match(html,/href="\/shop\?sort=newest"/);
@@ -32,16 +36,19 @@ test('actual EJS renders unique standard product cards, no cloned links or rail 
   }
   assert.equal(render([],[]).trim(),'');
   assert.doesNotMatch(render([make(1)],[make(2)],'en',false),/data-product-discovery="related"/);
-  assert.match(render([make(1)],[make(2)],'en',false),/data-product-discovery="arrivals"/);
+  assert.match(render([make(1)],[make(2)],'en',false),/data-product-news data-motion=/);
 });
-test('product-specific styles provide vertical rows and no horizontal scrolling',()=>{
+test('related products remain vertical; only new arrivals can scroll horizontally',()=>{
   const css=fs.readFileSync(new URL('../public/css/product-discovery.css',import.meta.url),'utf8');
   assert.match(css,/display:grid;grid-template-columns:repeat\(4,minmax\(0,1fr\)\)/);
   assert.match(css,/grid-template-columns:repeat\(3,minmax\(0,1fr\)\)/);
   assert.match(css,/grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
   assert.match(css,/grid-template-columns:minmax\(0,1fr\)/);
   assert.match(css,/overflow:visible;scroll-snap-type:none/);
-  assert.doesNotMatch(css,/overflow-x:auto|scrollbar-width:none/);
+  const related=css.slice(0,css.indexOf('/* New arrivals only:'));
+  assert.doesNotMatch(related,/overflow-x:auto|scrollbar-width:none/);
+  assert.match(css,/\.product-news-viewport\{[^}]*overflow-x:auto/);
+  assert.match(css,/\[data-news-ready\] \.product-news-viewport\{scrollbar-width:none/);
   assert.match(css,/:focus-visible/);
   assert.match(css,/html\[dir="rtl"\]/);
   const js=fs.readFileSync(new URL('../public/js/retail-2027.js',import.meta.url),'utf8');

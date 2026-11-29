@@ -103,10 +103,41 @@
   <div class="product-grid shop-grid product-grid-signature product-discovery-grid" data-product-discovery="related"><% relatedProducts.forEach(p=>{ %><%- include('partials/product-card',{p:p}) %><% }) %></div>
 </section>
 <% } %>
-<% const visibleArrivals=(typeof newArrivalPreview!=='undefined'&&Array.isArray(newArrivalPreview)?newArrivalPreview:[]).filter(p=>p&&p.slug&&p.name).slice(0,6); if(visibleArrivals.length){ %>
-<section class="container section product-discovery-section" aria-labelledby="arrival-studio-title">
-  <div class="section-head product-discovery-heading"><div><span class="eyebrow"><%= customerText('NEW') %></span><h2 id="arrival-studio-title"><%= customerText('New in the shop') %></h2></div><a class="btn btn-light btn-small product-discovery-all" href="/shop?sort=newest"><%= customerText('View all') %><span aria-hidden="true">→</span></a></div>
-  <div class="product-grid shop-grid product-grid-signature product-discovery-grid" data-product-discovery="arrivals"><% visibleArrivals.forEach(p=>{ %><%- include('partials/product-card',{p:p}) %><% }) %></div>
+<% const visibleArrivals=(typeof newArrivalPreview!=='undefined'&&Array.isArray(newArrivalPreview)?newArrivalPreview:[]).filter(p=>p&&p.slug&&p.name).slice(0,6); if(visibleArrivals.length){
+const arrivalLabels=({
+en:{prev:'Previous products',next:'Next products',pause:'Pause automatic movement',play:'Resume automatic movement',new:'NEW',title:'New in the shop',all:'View all'},
+nl:{prev:'Vorige producten',next:'Volgende producten',pause:'Automatische beweging pauzeren',play:'Automatische beweging hervatten',new:'NIEUW',title:'Nieuw in de winkel',all:'Alles bekijken'},
+fr:{prev:'Produits précédents',next:'Produits suivants',pause:'Mettre le défilement en pause',play:'Reprendre le défilement',new:'NOUVEAU',title:'Nouveautés',all:'Tout voir'},
+ar:{prev:'المنتجات السابقة',next:'المنتجات التالية',pause:'إيقاف الحركة التلقائية',play:'استئناف الحركة التلقائية',new:'جديد',title:'وصل حديثًا',all:'عرض الكل'},
+ckb:{prev:'بەرهەمەکانی پێشوو',next:'بەرهەمەکانی دواتر',pause:'وەستاندنی جووڵەی خۆکار',play:'دەستپێکردنەوەی جووڵەی خۆکار',new:'نوێ',title:'نوێ لە فرۆشگا',all:'هەمووی ببینە'},
+kmr:{prev:'بەرهەمێن بوری',next:'بەرهەمێن پاشتر',pause:'جووڵەیا خودکار راوەستینە',play:'جووڵەیا خودکار دەستپێبکە',new:'نوو',title:'نوو د فرۆشگەهێ دا',all:'هەمییان ببینە'}
+})[locale]||{prev:'Previous products',next:'Next products',pause:'Pause automatic movement',play:'Resume automatic movement',new:'NEW',title:'New in the shop',all:'View all'};
+const arrivalDir=['ckb','kmr','ar'].includes(locale)?'rtl':'ltr';
+%>
+<section class="container section product-discovery-section product-news-section" data-product-news data-motion="<%= appearance.motion?'on':'off' %>" data-news-count="<%= visibleArrivals.length %>" data-pause-label="<%= arrivalLabels.pause %>" data-play-label="<%= arrivalLabels.play %>" aria-labelledby="arrival-studio-title">
+  <div class="section-head product-discovery-heading product-news-heading">
+    <div><span class="eyebrow"><%= arrivalLabels.new %></span><h2 id="arrival-studio-title"><%= arrivalLabels.title %></h2></div>
+    <div class="product-news-actions">
+      <% if(visibleArrivals.length>1){ %>
+      <div class="product-news-controls" data-news-controls hidden>
+        <button type="button" class="product-news-button" data-news-prev aria-controls="product-news-viewport" aria-label="<%= arrivalLabels.prev %>" title="<%= arrivalLabels.prev %>"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></button>
+        <% if(appearance.motion){ %><button type="button" class="product-news-button" data-news-toggle aria-controls="product-news-viewport" aria-label="<%= arrivalLabels.pause %>" title="<%= arrivalLabels.pause %>"><svg data-news-pause-icon viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="7" y="5" width="3" height="14" rx="1"/><rect x="14" y="5" width="3" height="14" rx="1"/></svg><svg data-news-play-icon viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" hidden><path d="m8 5 12 7-12 7z"/></svg></button><% } %>
+        <button type="button" class="product-news-button" data-news-next aria-controls="product-news-viewport" aria-label="<%= arrivalLabels.next %>" title="<%= arrivalLabels.next %>"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
+      </div>
+      <% } %>
+      <a class="btn btn-light btn-small product-discovery-all" href="/shop?sort=newest"><%= arrivalLabels.all %><span aria-hidden="true">→</span></a>
+    </div>
+  </div>
+  <div class="product-news-viewport" id="product-news-viewport" data-news-viewport dir="ltr">
+    <div class="product-news-track">
+      <% visibleArrivals.forEach(p=>{ %>
+        <a class="product-news-card" data-news-card dir="<%= arrivalDir %>" href="/product/<%= encodeURIComponent(p.slug) %>" aria-label="<%= p.name %>">
+          <div class="product-news-media"><img src="<%= safeImageUrl(p.image_url) %>" data-fallback-src="/assets/product-placeholder.svg" alt="" width="600" height="450" loading="lazy" decoding="async"><span class="product-news-label"><%= arrivalLabels.new %></span></div>
+          <div class="product-news-info"><div class="product-news-copy"><% if(p.category_name){ %><span class="product-news-category" data-no-translate><%= p.category_name %></span><% } %><h3 data-no-translate dir="auto"><%= p.name %></h3><strong dir="auto"><%= formatPrice(app.locals.effectivePrice(p),currency) %></strong></div><span class="product-news-arrow" aria-hidden="true">↗</span></div>
+        </a>
+      <% }) %>
+    </div>
+  </div>
 </section>
 <% } %>
 <% if(appearance.stickyPurchase && Number(product.available_stock||0)>0){ %><div class="product-mobile-purchase"><button type="button" data-purchase-focus><%= customerText(locale==='nl'?'Kies opties en voeg toe':locale==='ckb'?'هەڵبژێرە و زیاد بکە':locale==='ar'?'اختر وأضف للسلة':'Choose options & add to bag') %> · <%= formatPrice(app.locals.effectivePrice(product),currency) %></button></div><% } %>

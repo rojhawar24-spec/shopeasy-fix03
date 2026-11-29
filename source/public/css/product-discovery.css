@@ -91,3 +91,35 @@ html[dir="rtl"] .product-discovery-all>span[aria-hidden],html[dir="rtl"] .produc
   body[data-motion="on"].is-storefront-app .product-discovery-grid .product-image img{transition:transform .25s ease}
   body[data-motion="on"].is-storefront-app .product-discovery-grid .product-card-signature:hover .product-image img{transform:scale(1.035)}
 }
+
+/* New arrivals only: finite native rail, with a peek at the next unique product. */
+body.is-storefront-app .product-news-section .product-news-heading{align-items:center}
+.product-news-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.product-news-controls{display:flex;gap:4px;align-items:center;direction:ltr}
+.product-news-controls[hidden],.product-news-button svg[hidden]{display:none}
+.product-news-button{display:grid;place-items:center;flex:none;width:44px;height:44px;padding:0;border:1px solid var(--line);border-radius:50%;background:var(--paper);color:var(--text);cursor:pointer}
+.product-news-button svg{width:20px;height:20px}
+.product-news-button:hover{background:var(--surface-soft,var(--paper));border-color:var(--line-strong,var(--line))}
+.product-news-button:focus-visible,.product-news-card:focus-visible{outline:2px solid var(--focus,var(--text));outline-offset:-3px}
+.product-news-viewport{width:100%;min-width:0;max-width:100%;overflow-x:auto;overflow-y:hidden;scroll-behavior:auto;overscroll-behavior-inline:contain;padding:2px 0 5px}
+.product-news-section[data-news-ready] .product-news-viewport{scrollbar-width:none;-ms-overflow-style:none}
+.product-news-section[data-news-ready] .product-news-viewport::-webkit-scrollbar{display:none}
+.product-news-track{display:flex;align-items:stretch;gap:clamp(12px,1.4vw,20px);min-width:0}
+.product-news-card{flex:0 0 29%;display:flex;flex-direction:column;min-width:0;text-decoration:none;color:var(--text);border:1px solid var(--line);border-radius:18px;background:var(--paper);overflow:hidden}
+.product-news-section[data-news-count="1"] .product-news-card{flex-basis:min(100%,360px)}
+.product-news-section[data-news-count="2"] .product-news-card{flex-basis:58%}
+.product-news-section[data-news-count="3"] .product-news-card{flex-basis:39%}
+.product-news-media{position:relative;display:grid;place-items:center;aspect-ratio:16/10;overflow:hidden;background:var(--surface-soft,var(--paper));max-height:230px}
+.product-news-media img{width:100%;height:100%;min-width:0;min-height:0;object-fit:contain;display:block;padding:5px;box-sizing:border-box}
+.product-news-label{position:absolute;inset-block-start:12px;inset-inline-start:12px;background:var(--paper);border:1px solid var(--line);color:var(--text);font-size:.64rem;font-weight:800;letter-spacing:.06em;border-radius:999px;padding:5px 9px}
+.product-news-info{display:flex;align-items:center;justify-content:space-between;gap:10px;flex:1;padding:13px 15px;min-width:0}
+.product-news-copy{flex:1;min-width:0;overflow-wrap:anywhere}
+.product-news-category{font-size:.68rem;color:var(--muted);font-weight:650;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.product-news-copy h3{margin:4px 0 7px;font-size:clamp(.95rem,1.4vw,1.13rem);line-height:1.35;color:var(--text);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.product-news-copy strong{font-size:clamp(1rem,1.6vw,1.25rem);font-weight:750;color:var(--text)}
+.product-news-arrow{display:grid;place-items:center;border:1px solid var(--line);border-radius:50%;width:36px;height:36px;flex:none;color:var(--text);font-size:1.1rem}
+.product-news-card:hover{border-color:var(--line-strong,var(--line))}
+.product-news-card:hover .product-news-arrow{background:var(--surface-soft,var(--paper))}
+@media(max-width:900px){.product-news-section .product-news-card{flex-basis:47%}.product-news-section[data-news-count="2"] .product-news-card{flex-basis:58%}}
+@media(max-width:560px){.product-news-section .product-news-card,.product-news-section[data-news-count="2"] .product-news-card,.product-news-section[data-news-count="3"] .product-news-card{flex-basis:78%}.product-news-section[data-news-count="1"] .product-news-card{flex-basis:100%}.product-news-media{aspect-ratio:4/3;max-height:200px}.product-news-info{padding:10px 12px}.product-news-actions{gap:8px}}
+@media(prefers-reduced-motion:no-preference){body[data-motion="on"] .product-news-media img{transition:transform .28s ease}body[data-motion="on"] .product-news-card:hover .product-news-media img{transform:scale(1.035)}}
