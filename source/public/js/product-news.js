@@ -49,7 +49,9 @@ function sync(){
   controls.hidden=!available;
   if(toggle){
     toggle.hidden=reduced.matches||period<=0;
-    const running=active&&(override||(!hovered&&!focused));
+    // The control represents the persistent autoplay choice, not a transient
+    // hover, focus, visibility or animation-frame state.
+    const running=active&&!reduced.matches;
     const label=running?root.dataset.pauseLabel:root.dataset.playLabel;
     toggle.setAttribute('aria-label',label);
     toggle.title=label;
@@ -95,14 +97,27 @@ function move(step){
 prev.addEventListener('click',()=>move(-1));
 next.addEventListener('click',()=>move(1));
 toggle?.addEventListener('click',()=>{
-  if(active&&(override||(!hovered&&!focused))){active=false;override=false;}
-  else{active=true;override=true;}
+  if(!motion||reduced.matches||period<=0)return;
+  // Cancel an outstanding animation frame and any native smooth navigation
+  // before making the explicit choice. Every click flips the choice once.
+  stop();
+  viewport.scrollTo({left:viewport.scrollLeft,behavior:'auto'});
+  active=!active;
+  override=active;
   schedule();
 });
-root.addEventListener('pointerenter',event=>{if(event.pointerType==='touch')return;hovered=true;override=false;schedule();});
-root.addEventListener('pointerleave',()=>{hovered=false;override=false;schedule();});
-root.addEventListener('focusin',event=>{if(event.target===toggle)return;focused=true;override=false;schedule();});
-root.addEventListener('focusout',event=>{if(!root.contains(event.relatedTarget)){focused=false;override=false;schedule();}});
+// Only hovering actual moving products suspends the rail temporarily.
+// The stationary controls never change the action before a click.
+viewport.addEventListener('pointerenter',event=>{if(event.pointerType==='touch')return;hovered=true;override=false;schedule();});
+viewport.addEventListener('pointerleave',()=>{hovered=false;schedule();});
+root.addEventListener('focusin',event=>{
+  focused=viewport.contains(event.target);
+  if(focused)override=false;
+  schedule();
+});
+root.addEventListener('focusout',event=>{
+  if(!viewport.contains(event.relatedTarget)){focused=false;schedule();}
+});
 viewport.addEventListener('pointerdown',event=>{if(event.pointerType==='touch'||event.pointerType==='pen')suspendForManual();},{passive:true});
 viewport.addEventListener('wheel',event=>{if(Math.abs(event.deltaX)>Math.abs(event.deltaY)||event.shiftKey)suspendForManual();},{passive:true});
 document.addEventListener('visibilitychange',schedule);

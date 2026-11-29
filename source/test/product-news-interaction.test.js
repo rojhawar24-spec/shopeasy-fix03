@@ -27,6 +27,7 @@ function fixture({count=3,reduced=false,motion=true,width=700,groupWidth=1050}={
    return Object.assign(new Element(),{querySelectorAll:()=>copies,getBoundingClientRect:()=>({left:period()-viewport.scrollLeft}),remove(){copy=null;}});
  }});
  const track=Object.assign(new Element(),{appendChild(node){copy=node;},querySelectorAll:()=>[...cards,...(copy?copy.querySelectorAll():[])]});
+ viewport.contains=e=>e===viewport||cards.includes(e)||Boolean(copy&&copy.querySelectorAll().includes(e));
  const nodes={viewport,track,group,controls:new Element(),prev:new Element(),next:new Element(),toggle:motion?new Element():null,'pause-icon':new Element(),'play-icon':new Element()};
  root.querySelector=s=>nodes[s.slice('[data-news-'.length,-1)]||null;
  root.contains=e=>e===root||cards.includes(e)||Object.values(nodes).filter(Boolean).includes(e);
@@ -61,8 +62,9 @@ test('real script moves only left indefinitely across multiple identical seams, 
 });
 test('hover, keyboard focus, page visibility and offscreen pause then resume',()=>{
  const f=fixture();f.show(true);f.advance(1000);const pos=f.viewport.scrollLeft;
- f.root.fire('pointerenter',{pointerType:'mouse'});f.advance(5000);assert.equal(f.viewport.scrollLeft,pos);
- f.root.fire('pointerleave');f.advance(1000);assert.ok(f.viewport.scrollLeft>pos);
+ f.viewport.fire('pointerenter',{pointerType:'mouse'});f.advance(5000);assert.equal(f.viewport.scrollLeft,pos);
+ assert.equal(f.nodes.toggle.attrs.get('aria-label'),'Pause');
+ f.viewport.fire('pointerleave');f.advance(1000);assert.ok(f.viewport.scrollLeft>pos);
  f.root.fire('focusin',{target:f.cards[0]});const focus=f.viewport.scrollLeft;f.advance(3000);assert.equal(f.viewport.scrollLeft,focus);
  f.root.fire('focusout');f.advance(1000);assert.ok(f.viewport.scrollLeft>focus);
  f.doc.hidden=true;f.doc.fire('visibilitychange');const hidden=f.viewport.scrollLeft;f.advance(2000);assert.equal(f.viewport.scrollLeft,hidden);
@@ -89,4 +91,55 @@ test('resizing and reduced-motion changes never create additional copies or anim
  f.preference.matches=true;f.preference.fire('change');assert.equal(f.copy(),null);assert.equal(f.frames.size,0);
  f.preference.matches=false;f.preference.fire('change');assert.ok(f.copy());assert.equal(f.frames.size,0);
  f.nodes.toggle.fire('click');f.advance(1000);assert.equal(f.frames.size,1);
+});
+
+test('hover on stationary controls cannot flip the pause action before clicking',()=>{
+ const f=fixture();f.show(true);f.advance(1000);
+ assert.equal(f.nodes.toggle.attrs.get('aria-label'),'Pause');
+ const start=f.viewport.scrollLeft;
+ f.root.fire('pointerenter',{pointerType:'mouse',target:f.nodes.toggle});
+ f.root.fire('focusin',{target:f.nodes.toggle});
+ f.advance(1000);assert.ok(f.viewport.scrollLeft>start);
+ f.nodes.toggle.fire('click');const paused=f.viewport.scrollLeft;
+ assert.equal(f.nodes.toggle.attrs.get('aria-label'),'Play');
+ assert.equal(f.root.dataset.newsPlayback,'paused');
+ f.advance(5000);assert.equal(f.viewport.scrollLeft,paused);
+ f.nodes.toggle.fire('click');
+ assert.equal(f.nodes.toggle.attrs.get('aria-label'),'Pause');
+ assert.equal(f.root.dataset.newsPlayback,'playing');
+ f.advance(1000);assert.ok(f.viewport.scrollLeft>paused);
+});
+test('temporary hover and keyboard focus do not override the explicit pause choice',()=>{
+ const f=fixture();f.show(true);f.advance(1000);
+ f.viewport.fire('pointerenter',{pointerType:'mouse'});
+ f.root.fire('focusin',{target:f.cards[0]});
+ assert.equal(f.nodes.toggle.attrs.get('aria-label'),'Pause');
+ f.nodes.toggle.fire('click');const paused=f.viewport.scrollLeft;
+ assert.equal(f.nodes.toggle.attrs.get('aria-label'),'Play');
+ f.viewport.fire('pointerleave');
+ f.root.fire('focusout',{relatedTarget:f.nodes.toggle});
+ f.root.fire('focusin',{target:f.nodes.toggle});
+ f.show(false);f.show(true);f.resize();
+ f.advance(5000);assert.equal(f.viewport.scrollLeft,paused);
+ assert.equal(f.frames.size,0);
+ f.nodes.toggle.fire('click');f.advance(1000);
+ assert.ok(f.viewport.scrollLeft>paused);
+ assert.equal(f.nodes.toggle.attrs.get('aria-label'),'Pause');
+});
+test('rapid repeated clicks preserve the original direction, position and a single frame loop',()=>{
+ const f=fixture();f.show(true);f.advance(2000);const pos=f.viewport.scrollLeft;
+ for(let i=0;i<20;i++)f.nodes.toggle.fire('click');
+ assert.equal(f.frames.size,1);
+ assert.ok(Math.abs(f.viewport.scrollLeft-pos)<.00001);
+ f.advance(1000);assert.ok(f.viewport.scrollLeft>pos);
+ f.nodes.toggle.fire('click');
+ assert.equal(f.frames.size,0);assert.equal(f.nodes.toggle.attrs.get('aria-label'),'Play');
+});
+test('explicit resume from a temporarily hovered rail starts immediately and the next click stops',()=>{
+ const f=fixture();f.show(true);f.advance(1000);f.viewport.fire('pointerenter',{pointerType:'mouse'});
+ f.nodes.toggle.fire('click');assert.equal(f.nodes.toggle.attrs.get('aria-label'),'Play');
+ f.nodes.toggle.fire('click');const resumed=f.viewport.scrollLeft;
+ f.advance(1000);assert.ok(f.viewport.scrollLeft>resumed);
+ f.nodes.toggle.fire('click');const paused=f.viewport.scrollLeft;
+ f.advance(5000);assert.equal(f.viewport.scrollLeft,paused);
 });
