@@ -2123,7 +2123,7 @@ export async function deleteGdprCustomerData(identity,{actorUserId,mode='delete'
 }
 export async function listOrders({limit=100,offset=0,search='',status=''}={}) {
   const conditions=[]; const params={};
-  if(search){conditions.push("(CAST(o.id AS TEXT)=@search OR o.email LIKE @likeSearch ESCAPE '!' OR o.payment_reference LIKE @likeSearch ESCAPE '!')");params.search=search;params.likeSearch=`%${escapeLike(search)}%`;}
+  if(search){conditions.push("(CAST(o.id AS TEXT)=@search OR o.shipping_name LIKE @likeSearch ESCAPE '!' OR o.email LIKE @likeSearch ESCAPE '!' OR o.payment_reference LIKE @likeSearch ESCAPE '!')");params.search=search;params.likeSearch=`%${escapeLike(search)}%`;}
   if(status && ['pending','paid','processing','shipped','completed','cancelled'].includes(status)){conditions.push('o.status=@status');params.status=status;}
   const where=conditions.length?`WHERE ${conditions.join(' AND ')}`:'';
   params.limit=Math.min(Math.max(Number(limit)||100,1),200); params.offset=Math.max(Number(offset)||0,0);
@@ -2131,7 +2131,7 @@ export async function listOrders({limit=100,offset=0,search='',status=''}={}) {
 }
 export async function countOrders({search='',status=''}={}) {
   const conditions=[]; const params={};
-  if(search){conditions.push("(CAST(o.id AS TEXT)=@search OR o.email LIKE @likeSearch ESCAPE '!' OR o.payment_reference LIKE @likeSearch ESCAPE '!')");params.search=search;params.likeSearch=`%${escapeLike(search)}%`;}
+  if(search){conditions.push("(CAST(o.id AS TEXT)=@search OR o.shipping_name LIKE @likeSearch ESCAPE '!' OR o.email LIKE @likeSearch ESCAPE '!' OR o.payment_reference LIKE @likeSearch ESCAPE '!')");params.search=search;params.likeSearch=`%${escapeLike(search)}%`;}
   if(status && ['pending','paid','processing','shipped','completed','cancelled'].includes(status)){conditions.push('o.status=@status');params.status=status;}
   const where=conditions.length?`WHERE ${conditions.join(' AND ')}`:'';
   return Number((await getRow(`SELECT COUNT(*) AS c FROM orders o ${where}`,params)).c||0);
@@ -3032,7 +3032,10 @@ export async function setOrderStatus(id,status,actorUserId=null) {
   if(current==='shipped'&&status==='completed'&&order.payment_provider==='bank_transfer') return completePaidBankTransferOrder(id,actorUserId);
   if(current==='shipped'&&status==='completed'&&order.payment_provider==='gift_card') return completePaidGiftCardOrder(id,actorUserId);
   if(current==='shipped'&&status==='completed') return false;
-  const changed = (await run("UPDATE orders SET status=?,last_status_actor_type='manager',last_status_actor_user_id=?,updated_at=datetime('now') WHERE id=? AND status=?",[status,Number.isInteger(Number(actorUserId))&&Number(actorUserId)>0?Number(actorUserId):null,id,current]));
+  // A cancellation request can arrive after the Manager opened the page.
+  // Evaluate the condition in the same statement as the shipment mutation.
+  const shipmentGuard=status==='shipped'?" AND NOT (cancellation_requested_at IS NOT NULL AND COALESCE(cancellation_request_decision,'')='pending')":"";
+  const changed = (await run("UPDATE orders SET status=?,last_status_actor_type='manager',last_status_actor_user_id=?,updated_at=datetime('now') WHERE id=? AND status=?"+shipmentGuard,[status,Number.isInteger(Number(actorUserId))&&Number(actorUserId)>0?Number(actorUserId):null,id,current]));
   return changed.changes === 1;
 }
 

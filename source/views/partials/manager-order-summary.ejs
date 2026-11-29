@@ -1,0 +1,21 @@
+<%
+const testOrder=typeof isTestOrder==='function'&&isTestOrder(order);
+const cancellation=Boolean(order.cancellation_requested_at&&order.cancellation_request_decision==='pending');
+const cash=order.payment_provider==='cash_on_delivery';
+const receipt=order.status==='completed'&&order.payment_reference==='cash_received:'+order.id;
+const provider=order.payment_provider==='mollie'?'Mollie':order.payment_provider==='bank_transfer'?'Bank transfer':order.payment_provider==='gift_card'?'Gift card':cash?'Cash on delivery':'Other payment method';
+const payment=testOrder?'Test only — no payment':cash?(order.status==='cancelled'?'Cancelled — no cash collection':receipt?'Cash recorded as received':order.status==='completed'?'Cash receipt needs review':'Cash not yet recorded'):order.status==='pending'?'Awaiting payment verification':order.status==='cancelled'?'Cancelled — review payment records':'Review payment record below';
+const next=testOrder?(order.status==='pending'||order.status==='processing'?'Cancel the test order to release its reservation.':'Test order — no delivery or cash collection.'):cancellation?'Review the cancellation request before shipping.':order.status==='pending'?(cash?'Verify delivery details and accept or decline the order.':'Verify payment before proceeding.'):order.status==='paid'?'Start preparing the items.':order.status==='processing'?'Prepare items and mark shipped only when dispatched.':order.status==='shipped'?(cash?'Verify delivery and actual cash receipt.':'Verify delivery before completing the order.'):order.status==='completed'?'Order is completed. Review the payment and any returns below.':order.status==='cancelled'?'Order is cancelled. Review the history below.':'Review the order before making changes.';
+%>
+<section class="container manager-order-overview" aria-label="Order overview">
+  <div class="manager-order-facts">
+    <article class="panel manager-order-fact"><span class="field-note">Order total</span><strong dir="auto"><%= formatPrice(order.total_cents,order.currency) %></strong><small>Original order currency: <%= order.currency %></small></article>
+    <article class="panel manager-order-fact"><span class="field-note">Payment method</span><strong><%= provider %></strong><small><%= payment %></small></article>
+    <article class="panel manager-order-fact"><span class="field-note">Delivery status</span><strong><%= order.status %></strong><small><%= order.items.reduce((sum,item)=>sum+Number(item.quantity||0),0) %> items in order</small></article>
+  </div>
+  <div class="panel manager-order-next"><div><h2>Next action</h2><p><%= next %></p></div><a class="btn btn-light" href="#manager-order-fulfilment">Review fulfilment ↓</a></div>
+  <% if(returns.length){ %><div class="panel manager-order-next"><div><h2>Return requests</h2><p><%= returns.length %> request(s) recorded for this order.</p></div><a href="/admin/returns" class="btn btn-light">Manage returns</a></div><% } %>
+  <details class="panel manager-order-history"><summary>Order status history (<%= orderHistory.length %>)</summary>
+    <% if(!orderHistory.length){ %><p class="field-note">No status changes have been recorded.</p><% } else { %><ol><% for(const event of orderHistory.slice().reverse()){ %><li><div><strong><%= event.from_status?event.from_status+' → ':'' %><%= event.to_status %></strong><small><%= event.actor_type %><% if(event.actor_email){ %> · <span data-no-translate><%= event.actor_email %></span><% } %></small></div><time datetime="<%= event.created_at %>"><%= formatDateTimeDisplay(event.created_at,storeTimeZone) %></time></li><% } %></ol><% } %>
+  </details>
+</section>

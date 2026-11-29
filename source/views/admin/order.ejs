@@ -21,7 +21,8 @@
   <section class="container"><div class="alert" role="alert"><%= statusError %></div></section>
 <% } %>
 
-<section class="container order-layout">
+<%- include('../partials/manager-order-summary',{order,orderHistory:typeof orderHistory!=='undefined'?orderHistory:[],returns:typeof returns!=='undefined'?returns:[]}) %>
+<section class="container order-layout manager-order-layout">
   <div class="panel">
     <div class="panel-head"><div><span class="eyebrow">PURCHASE</span><h2>Items</h2></div></div>
     <% order.items.forEach(item => { %>
@@ -80,7 +81,7 @@
     <% } %>
 
     <div class="rule"></div>
-    <h2>Fulfilment</h2>
+    <h2 id="manager-order-fulfilment">Fulfilment</h2>
     <% if (financialsRefreshed) { %>
       <div class="alert" role="status"><strong>Mollie financial status refreshed.</strong><p>The server fetched the current payment directly from Mollie and verified it against this order. Order fulfilment status was not changed.</p></div>
     <% } %>
@@ -194,7 +195,7 @@
         <input type="hidden" name="id" value="<%= order.id %>">
         <% const nextStatus = order.status === 'paid' ? 'processing' : order.status === 'processing' ? 'shipped' : 'completed'; %>
         <label class="sr-only" for="order-next-status"><%= customerText('Order status') %></label><select id="order-next-status" name="status"><option value="<%= nextStatus %>">Move to <%= nextStatus %></option></select>
-        <button type="submit" class="btn btn-dark">Update order status</button>
+        <button type="submit" class="btn btn-dark"><%= nextStatus==='processing'?'Start preparing order':nextStatus==='shipped'?'Mark as shipped':'Mark as delivered' %></button>
       </form>
     <% } %>
 

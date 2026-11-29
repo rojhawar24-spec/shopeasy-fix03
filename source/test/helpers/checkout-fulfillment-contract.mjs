@@ -48,7 +48,16 @@ export async function verifyCheckoutFulfillmentContract(store,run){
   let p=await store.getProductById(productId);assert.equal(Number(p.stock),3);assert.equal(Number(p.reserved_stock),0);
   const ordinary=await store.createOrderAtomic({...base,clientToken:'fulfillment-ci-token-ordinary-001',customerNote:'Normal order'});
   assert.equal(isTestOrder(await store.getOrder(ordinary.orderId)),false);
-  for(const status of ['processing','shipped','completed'])assert.equal(await store.setOrderStatus(ordinary.orderId,status,managerId),true,status);
+  assert.equal(await store.setOrderStatus(ordinary.orderId,'processing',managerId),true);
+  assert.equal(await store.requestOrderCancellation(ordinary.orderId,'Fixture cancellation request'),true);
+  assert.equal(await store.setOrderStatus(ordinary.orderId,'shipped',managerId),false,'a pending cancellation must block shipment even on a stale Manager page');
+  assert.equal((await store.getOrder(ordinary.orderId)).status,'processing');
+  assert.equal(await store.decideOrderCancellationRequest(ordinary.orderId,'rejected',managerId),true);
+  assert.equal(await store.setOrderStatus(ordinary.orderId,'shipped',managerId),true);
+  assert.equal(await store.setOrderStatus(ordinary.orderId,'completed',managerId),true);
+  assert.equal(await store.setOrderStatus(ordinary.orderId,'completed',managerId),false,'repeated completion cannot deduct stock twice');
+  assert.ok((await store.listOrders({search:'Fixture buyer'})).some(order=>Number(order.id)===Number(ordinary.orderId)));
+  assert.equal(await store.countOrders({search:'Fixture buyer'}),(await store.listOrders({search:'Fixture buyer'})).length);
   p=await store.getProductById(productId);assert.equal(Number(p.stock),2);assert.equal(Number(p.reserved_stock),0);
   assert.equal((await store.getOrder(ordinary.orderId)).status,'completed');
   const final=await store.getDashboardStats();

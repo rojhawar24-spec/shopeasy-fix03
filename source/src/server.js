@@ -3263,7 +3263,7 @@ app.post('/admin/stories/delete',requireManager,async(req,res)=>{
 });
 
 app.get('/admin/orders',requireManager,async(req,res)=>{
-  const search=cleanText(req.query.search,80),status=cleanText(req.query.status,30),pageSize=50;
+  const rawSearch=cleanText(req.query.search,80),search=/^#[0-9]+$/.test(rawSearch)?rawSearch.slice(1):rawSearch,requestedStatus=cleanText(req.query.status,30),status=['pending','paid','processing','shipped','completed','cancelled'].includes(requestedStatus)?requestedStatus:'',pageSize=50;
   const total=await countOrders({search,status});
   const page=boundedPage(req.query.page,total,pageSize),offset=(page-1)*pageSize;
   const orders=await listOrders({search,status,limit:pageSize,offset});
@@ -3392,7 +3392,8 @@ app.post('/admin/orders/status',requireManager,verifyCsrf,async(req,res)=>{
     return res.redirect(303,`/admin/orders/${id}${rejected?'':'?statusError=cancel-request'}`);
   }
   if(!['processing','shipped','completed','cancelled'].includes(status)) return res.redirect(303,'/admin/orders');
-  const changed=await setOrderStatus(id,status,req.user.id);
+  let changed=false;
+  try {changed=await setOrderStatus(id,status,req.user.id);} catch(error){logOperationalFailure('Manager order status update',error);return res.redirect(303,`/admin/orders/${id}?statusError=order`);}
   if(changed){await safeAudit(req.user.id,'order_status_changed','order',id,{status});await maybeSendOrderNotification(id,'status');}
   if(!changed) return res.redirect(303,`/admin/orders/${id}?statusError=order`);
   return res.redirect(303,`/admin/orders/${id}`);

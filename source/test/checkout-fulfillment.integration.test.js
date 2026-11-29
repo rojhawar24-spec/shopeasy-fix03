@@ -31,3 +31,23 @@ test('test orders never enter the order notification delivery ledger',()=>{
   assert.ok(begin>=0&&claim>begin);
   assert.match(server.slice(begin,claim),/if\(!order\|\|isTestOrder\(order\)\)return \{sent:false,skipped:true\}/);
 });
+
+test('actual cash order detail blocks test fulfillment and exposes only legal actions',()=>{
+  const template=readFileSync(new URL('../views/admin/order-cash.ejs',import.meta.url),'utf8');
+  const begin=template.indexOf('<h2 id="manager-order-fulfilment">');
+  const end=template.indexOf('<p class="muted">Terms accepted:',begin);
+  assert.ok(begin>=0&&end>begin);
+  const render=(status,note,extra={})=>ejs.render(template.slice(begin,end),{order:{id:3,status,payment_provider:'cash_on_delivery',customer_note:note,currency:'EUR',total_cents:1200,...extra},csrf:'fixture',locale:'en',isTestOrder,formatPrice:()=> '€12.00',formatDateTimeDisplay:()=> 'date'});
+  for(const status of ['pending','processing','shipped','completed','cancelled']){
+    const html=render(status,testOrderNote('Fixture'));
+    assert.match(html,/TEST ORDER/);
+    assert.doesNotMatch(html,/name="status" value="(?:processing|shipped|completed)"/);
+    assert.equal(html.includes('name="status" value="cancelled"'),['pending','processing'].includes(status));
+  }
+  assert.match(render('pending','Ordinary'),/name="status" value="processing"/);
+  assert.match(render('shipped','Ordinary'),/data-confirm="Confirm delivery and actual receipt/);
+  assert.match(render('processing','Ordinary',{cancellation_requested_at:'2026-01-01',cancellation_request_decision:'pending'}),/Approve cancellation/);
+  assert.doesNotMatch(render('processing','Ordinary',{cancellation_requested_at:'2026-01-01',cancellation_request_decision:'pending'}),/name="status" value="shipped"/);
+  assert.match(render('completed','Ordinary'),/receipt reference is missing or invalid/);
+  assert.match(render('completed','Ordinary',{payment_reference:'cash_received:3'}),/cash recorded as received/);
+});
