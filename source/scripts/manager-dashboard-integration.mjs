@@ -905,9 +905,14 @@ async function main() {
   assert.equal(cashManagerPage.status,200);
   assert.match(await cashManagerPage.text(),/Accept order/);
   for(const status of ['processing','shipped','completed']){
+    if(status==='completed'){
+      const missing=await fetch(`${base}/admin/orders/status`,{method:'POST',headers:{cookie:managerCookie,'content-type':'application/x-www-form-urlencoded'},body:new URLSearchParams({_csrf:cashCsrf,id:String(cashOrderId),status}),redirect:'manual'});
+      assert.equal(missing.status,303);assert.match(missing.headers.get('location'),/statusError=cash-confirmation/);
+      assert.equal((await data.getOrder(cashOrderId)).status,'shipped');
+    }
     const updated=await fetch(`${base}/admin/orders/status`,{
       method:'POST',headers:{cookie:managerCookie,'content-type':'application/x-www-form-urlencoded'},
-      body:new URLSearchParams({_csrf:cashCsrf,id:String(cashOrderId),status}),redirect:'manual'
+      body:new URLSearchParams({_csrf:cashCsrf,id:String(cashOrderId),status,...(status==='completed'?{confirmCashReceived:'yes'}:{})}),redirect:'manual'
     });
     assert.equal(updated.status,303);
   }

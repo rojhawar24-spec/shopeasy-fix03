@@ -73,7 +73,7 @@
   <% if(isAdminRoute){ %><link rel="stylesheet" href="/css/manager-workspace-easy.css?v=1<%= typeof assetRevision === 'string' ? assetRevision : '' %>"><% } %>
   <% if(String(path||'').startsWith('/admin/products')){ %><link rel="stylesheet" href="/css/manager-products-easy.css?v=1<%= typeof assetRevision === 'string' ? assetRevision : '' %>"><% } %>
   <% if(String(path||'').startsWith('/admin/categories')){ %><link rel="stylesheet" href="/css/manager-categories-easy.css?v=1<%= typeof assetRevision === 'string' ? assetRevision : '' %>"><% } %>
-  <% if(/^\/admin\/orders(?:\/|$)/.test(String(path||''))){ %><link rel="stylesheet" href="/css/manager-orders-easy.css?v=1<%= typeof assetRevision === 'string' ? assetRevision : '' %>"><% } %>
+  <% if(/^\/admin\/(?:orders|returns)(?:\/|$)/.test(String(path||''))){ %><link rel="stylesheet" href="/css/manager-orders-easy.css?v=1<%= typeof assetRevision === 'string' ? assetRevision : '' %>"><link rel="stylesheet" href="/css/manager-after-sales.css?v=1<%= typeof assetRevision === 'string' ? assetRevision : '' %>"><% } %>
   <% if(path==='/'||path==='/admin/branding'||path==='/admin/branding/spotlight'){ %><link rel="stylesheet" href="/css/home-spotlight.css?v=4<%= typeof assetRevision === 'string' ? assetRevision : '' %>"><% } %>
   <% if(String(path||'').startsWith('/product/')){ %><link rel="stylesheet" href="/css/product-discovery.css?v=4<%= typeof assetRevision === 'string' ? assetRevision : '' %>"><% } %>
   <% if(/^\/admin\/products\/(?:new|save|[0-9]+\/edit)$/.test(String(path||''))){ %><link rel="stylesheet" href="/css/product-photo-queue.css?v=1<%= typeof assetRevision === 'string' ? assetRevision : '' %>"><% } %>

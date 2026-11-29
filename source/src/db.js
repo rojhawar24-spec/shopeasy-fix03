@@ -2516,6 +2516,8 @@ export async function processOrderReturn({returnId,action,managerUserId,note='',
   try {
     const row=await getRow(`SELECT r.*,o.total_cents,o.discount_cents,o.bundle_discount_cents,o.currency,o.status AS order_status,oi.product_id,oi.variant_id,oi.total_cents AS item_total_cents,oi.quantity AS purchased_quantity FROM order_returns r JOIN orders o ON o.id=r.order_id JOIN order_items oi ON oi.id=r.order_item_id WHERE r.id=?`,[returnId],tx);
     if(!row){await tx.rollback();return {changed:false,reason:'not-found'};}
+    if(row.order_status!=='completed'){await tx.rollback();return {changed:false,reason:'order-not-completed'};}
+    if(action==='reject'&&cleanedNote.length<3){await tx.rollback();return {changed:false,reason:'rejection-note-required'};}
     let changed=false;
     if(action==='approve'&&row.status==='requested'){
       changed=(await run("UPDATE order_returns SET status='approved',manager_note=?,processed_by_user_id=?,updated_at=datetime('now') WHERE id=? AND status='requested'",[cleanedNote,managerUserId,returnId],tx)).changes===1;

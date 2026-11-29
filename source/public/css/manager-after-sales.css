@@ -1,0 +1,14 @@
+/* Scoped cash collection and after-sales forms. */
+body.is-admin-app .manager-cash-collection,body.is-admin-app .manager-refund-limit{display:grid;gap:8px;min-width:0;padding:16px;border:1px solid var(--line);border-radius:11px;background:var(--surface-soft);color:var(--text);margin-block:12px}
+body.is-admin-app .manager-cash-collection>strong,body.is-admin-app .manager-refund-limit>strong{font-size:clamp(1.45rem,3vw,2rem);font-weight:750;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;line-height:1.2}
+body.is-admin-app .manager-cash-collection p,body.is-admin-app .manager-refund-limit small{margin:0;line-height:1.5}
+body.is-admin-app .manager-payment-confirmation{display:flex;align-items:flex-start;gap:10px;padding:12px;border:1px solid var(--line);border-radius:8px;line-height:1.5;background:var(--surface-soft);color:var(--text);margin-block:10px}
+body.is-admin-app .manager-payment-confirmation input{flex:0 0 auto;inline-size:20px;block-size:20px;margin-block-start:2px}
+body.is-admin-app .manager-returns-workspace{display:grid;gap:14px;min-width:0}
+body.is-admin-app .manager-return-card{min-width:0;margin-block:0;scroll-margin-block-start:calc(var(--header-desktop,90px) + 14px);overflow-wrap:anywhere}
+body.is-admin-app .manager-return-card:target{outline:2px solid var(--brand-primary);outline-offset:3px}
+body.is-admin-app .manager-return-next{display:grid;gap:6px;border-inline-start:3px solid var(--brand-primary);padding:10px 12px;background:var(--surface-soft);border-radius:7px;margin-block:12px}
+body.is-admin-app .manager-return-next p{margin:0;line-height:1.5}
+body.is-admin-app .manager-return-card :is(button,input,select,textarea):focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+body.is-admin-app .manager-return-card .btn{min-height:44px;white-space:normal}
+@media(max-width:700px){body.is-admin-app .manager-return-card .form-two{grid-template-columns:1fr}body.is-admin-app .manager-return-card .btn{width:100%}body.is-admin-app .manager-payment-confirmation{flex-wrap:wrap}}

@@ -3269,7 +3269,7 @@ app.get('/admin/orders',requireManager,async(req,res)=>{
   const orders=await listOrders({search,status,limit:pageSize,offset});
   render(res,'admin/orders',{orders,search,status,page,pageSize,total,hasNext:offset+orders.length<total,hasPrev:page>1});
 });
-app.get('/admin/orders/:id',requireManager,async(req,res)=>{const orderId=validId(req.params.id)?Number(req.params.id):null;const order=orderId?await getOrder(orderId):null;if(!order)return res.status(404).render('error',{title:'Order not found',message:'Order does not exist.'});const statusError=req.query.statusError==='order'?'The order status was not changed. It may already have changed, or its payment/reserved inventory state is invalid. Refresh and verify before retrying.':req.query.statusError==='cancel-request'?'The cancellation request could not be rejected. Refresh the order and check whether the request is still pending.':req.query.statusError==='legacy'?'This older order could not be confirmed as cash on delivery. Check its payment details and reserved stock before trying again.':req.query.statusError==='mollie-reconcile'?'Payment reconciliation failed. Confirm the exact payment ID in Mollie Dashboard and verify that its order number, amount, currency and test/live mode match before retrying. No order was marked paid based on the browser form.':req.query.statusError==='mollie-financials'?'Mollie financial status could not be refreshed. No order status was changed. Verify the payment reference and provider response, then retry.':req.query.statusError==='bank-transfer'?'Bank transfer was not confirmed. Verify the actual bank statement, exact order total and unique transaction reference. No order status was changed.':null;const reconciled=['paid','pending','authorized','canceled','expired','failed'].includes(String(req.query.reconciled||''))?String(req.query.reconciled):null;const [orderHistory,returns,emailDeliveries]=await Promise.all([listOrderStatusHistory(order.id),listOrderReturns(order.id),getOrderEmailDeliveries(order.id)]);const emailResult=['sent','retry-unavailable','reconciled','error'].includes(req.query.email)?req.query.email:'';const financialsRefreshed=req.query.financials==='checked';render(res,order.payment_provider==='cash_on_delivery'?'admin/order-cash':'admin/order',{order,bankTransferInfo:parseBankTransferSnapshot(order.payment_instructions_snapshot),orderHistory,returns,emailDeliveries,emailResult,statusError,reconciled,financialsRefreshed});});
+app.get('/admin/orders/:id',requireManager,async(req,res)=>{const orderId=validId(req.params.id)?Number(req.params.id):null;const order=orderId?await getOrder(orderId):null;if(!order)return res.status(404).render('error',{title:'Order not found',message:'Order does not exist.'});const statusError=req.query.statusError==='cash-confirmation'?'Confirm actual delivery and receipt of the full cash amount before completing the order. No cash receipt has been recorded.':req.query.statusError==='order'?'The order status was not changed. It may already have changed, or its payment/reserved inventory state is invalid. Refresh and verify before retrying.':req.query.statusError==='cancel-request'?'The cancellation request could not be rejected. Refresh the order and check whether the request is still pending.':req.query.statusError==='legacy'?'This older order could not be confirmed as cash on delivery. Check its payment details and reserved stock before trying again.':req.query.statusError==='mollie-reconcile'?'Payment reconciliation failed. Confirm the exact payment ID in Mollie Dashboard and verify that its order number, amount, currency and test/live mode match before retrying. No order was marked paid based on the browser form.':req.query.statusError==='mollie-financials'?'Mollie financial status could not be refreshed. No order status was changed. Verify the payment reference and provider response, then retry.':req.query.statusError==='bank-transfer'?'Bank transfer was not confirmed. Verify the actual bank statement, exact order total and unique transaction reference. No order status was changed.':null;const reconciled=['paid','pending','authorized','canceled','expired','failed'].includes(String(req.query.reconciled||''))?String(req.query.reconciled):null;const [orderHistory,returns,emailDeliveries]=await Promise.all([listOrderStatusHistory(order.id),listOrderReturns(order.id),getOrderEmailDeliveries(order.id)]);const emailResult=['sent','retry-unavailable','reconciled','error'].includes(req.query.email)?req.query.email:'';const financialsRefreshed=req.query.financials==='checked';render(res,order.payment_provider==='cash_on_delivery'?'admin/order-cash':'admin/order',{order,bankTransferInfo:parseBankTransferSnapshot(order.payment_instructions_snapshot),orderHistory,returns,emailDeliveries,emailResult,statusError,reconciled,financialsRefreshed});});
 app.post('/admin/orders/:id/email/retry',requireManager,verifyCsrf,async(req,res)=>{
   const id=validId(req.params.id)?Number(req.params.id):null;
   if(!id)return res.redirect(303,'/admin/orders');
@@ -3392,6 +3392,12 @@ app.post('/admin/orders/status',requireManager,verifyCsrf,async(req,res)=>{
     return res.redirect(303,`/admin/orders/${id}${rejected?'':'?statusError=cancel-request'}`);
   }
   if(!['processing','shipped','completed','cancelled'].includes(status)) return res.redirect(303,'/admin/orders');
+  if(status==='completed'){
+    const order=await getOrder(id);
+    if(order?.payment_provider==='cash_on_delivery'&&req.body.confirmCashReceived!=='yes'){
+      return res.redirect(303,`/admin/orders/${id}?statusError=cash-confirmation`);
+    }
+  }
   let changed=false;
   try {changed=await setOrderStatus(id,status,req.user.id);} catch(error){logOperationalFailure('Manager order status update',error);return res.redirect(303,`/admin/orders/${id}?statusError=order`);}
   if(changed){await safeAudit(req.user.id,'order_status_changed','order',id,{status});await maybeSendOrderNotification(id,'status');}
@@ -3405,25 +3411,46 @@ app.get('/admin/returns',requireManager,async(req,res)=>{
   const pageSize=50,total=await countOrderReturnRequests({status:validStatus});
   const page=boundedPage(req.query.page,total,pageSize),pages=Math.max(1,Math.ceil(total/pageSize));
   const returnRequests=await listOrderReturnRequests({status:validStatus,limit:pageSize,offset:(page-1)*pageSize});
-  render(res,'admin/returns',{returns:returnRequests,returnRequests,status:validStatus,page,pageSize,total,pages,resultMessage:req.query.result==='updated'?'Return request updated.':req.query.result==='error'?'The requested change was not allowed. Refresh and check the current request state.':null});
+  const reasons={
+    confirmation:'Confirm the actual action before recording it. No change was saved.',
+    amount:'Enter a valid positive refund amount in the original order currency.',
+    reference:'Enter the actual transaction or shipment reference.',
+    note:'Enter a reason for rejection (at least three characters).',
+    maximum:'The refund exceeds the remaining eligible amount. Review the current refund records; do not send another payment.',
+    inventory:'The requested inventory change could not be completed. Verify the product and stock before retrying.'
+  };
+  const errorMessage=typeof req.query.reason==='string'&&Object.hasOwn(reasons,req.query.reason)?reasons[req.query.reason]:'The requested change was not allowed. Refresh and check the current request state.';
+  render(res,'admin/returns',{returns:returnRequests,returnRequests,status:validStatus,page,pageSize,total,pages,resultMessage:req.query.result==='updated'?'Return request updated.':req.query.result==='error'?errorMessage:null});
 });
 app.post('/admin/returns/:id/action',requireManager,verifyCsrf,async(req,res)=>{
   const returnId=validId(req.params.id)?Number(req.params.id):null;
   if(!returnId)return res.redirect(303,'/admin/returns?result=error');
+  const fail=(reason='')=>res.redirect(303,'/admin/returns?result=error'+(reason?'&reason='+reason:'')+'#return-'+returnId);
+  for(const key of ['action','managerNote','refundReference','exchangeReference','refundMethod','refundAmount','restockReturnedItem','refundConfirmed','inspectionConfirmed','exchangeDispatched','exchangeDelivered']){
+    if(req.body[key]!==undefined&&typeof req.body[key]!=='string')return fail();
+  }
   const action=cleanText(req.body.action,30),note=cleanText(req.body.managerNote,500),reference=cleanText(req.body.refundReference||req.body.exchangeReference,100),method=cleanText(req.body.refundMethod,30);
+  const confirmations={receive:'inspectionConfirmed',record_refund:'refundConfirmed',dispatch_exchange:'exchangeDispatched',complete_exchange:'exchangeDelivered'};
+  if(Object.hasOwn(confirmations,action)&&req.body[confirmations[action]]!=='yes')return fail('confirmation');
+  if(action==='reject'&&note.length<3)return fail('note');
   const before=await getOrderReturn(returnId);
   if(!before)return res.redirect(303,'/admin/returns?result=error');
   // Orders retain their original currency; changing the store's current currency
   // must never reinterpret a refund amount for an older order.
   const currency=String(before.currency||DEFAULT_STORE_CURRENCY).toUpperCase();
   const refundAmountCents=action==='record_refund'?moneyCents(req.body.refundAmount,currency):0;
-  if(action==='record_refund'&&(!Number.isSafeInteger(refundAmountCents)||refundAmountCents<=0))return res.redirect(303,'/admin/returns?result=error');
-  if(action==='dispatch_exchange'&&reference.length<3)return res.redirect(303,'/admin/returns?result=error');
-  const result=await processOrderReturn({returnId,action,managerUserId:req.user.id,note,refundAmountCents,refundMethod:method,refundReference:reference,restock:req.body.restockReturnedItem==='on'});
-  if(!result.changed)return res.redirect(303,'/admin/returns?result=error');
+  if(action==='record_refund'&&(!Number.isSafeInteger(refundAmountCents)||refundAmountCents<=0))return fail('amount');
+  if((action==='dispatch_exchange'||(action==='record_refund'&&method==='bank_transfer'))&&reference.length<3)return fail('reference');
+  let result;
+  try {result=await processOrderReturn({returnId,action,managerUserId:req.user.id,note,refundAmountCents,refundMethod:method,refundReference:reference,restock:req.body.restockReturnedItem==='on'});}
+  catch(error){logOperationalFailure('Manager return action',error);return fail();}
+  if(!result.changed){
+    const reason=String(result.reason||'');
+    return fail(reason.startsWith('refund-over-')?'maximum':['inventory-invalid','inventory-missing','product-missing','insufficient-stock'].includes(reason)?'inventory':'');
+  }
   if(['approve','reject'].includes(action)) await sendReturnRequestEmail({email:before.customer_email,orderId:before.order_id,requestId:returnId,status:action==='approve'?'approved':'rejected',storeName:await getSetting('store_name',storeNameFallback),locale:emailLocaleFor(res.locals.locale)}).catch(error=>logOperationalFailure('Return decision email',error));
   await safeAudit(req.user.id,`order_return_${action.replace(/[^a-z_]/g,'')}`,'order_return',returnId,{orderId:before.order_id,status:result.status,refundAmountCents:action==='record_refund'?refundAmountCents:undefined,restocked:action==='receive'&&req.body.restockReturnedItem==='on'});
-  return res.redirect(303,'/admin/returns?result=updated');
+  return res.redirect(303,'/admin/returns?result=updated#return-'+returnId);
 });
 
 app.get('/admin/coupons',requireManager,async(req,res)=>{const editId=validId(req.query.edit)?Number(req.query.edit):null;const [coupons,editCoupon]=await Promise.all([listCoupons(),editId?getCouponById(editId):null]);render(res,'admin/coupons',{coupons,editCoupon,error:null});});

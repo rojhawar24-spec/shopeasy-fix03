@@ -37,7 +37,7 @@ test('actual cash order detail blocks test fulfillment and exposes only legal ac
   const begin=template.indexOf('<h2 id="manager-order-fulfilment">');
   const end=template.indexOf('<p class="muted">Terms accepted:',begin);
   assert.ok(begin>=0&&end>begin);
-  const render=(status,note,extra={})=>ejs.render(template.slice(begin,end),{order:{id:3,status,payment_provider:'cash_on_delivery',customer_note:note,currency:'EUR',total_cents:1200,...extra},csrf:'fixture',locale:'en',isTestOrder,formatPrice:()=> '€12.00',formatDateTimeDisplay:()=> 'date'});
+  const render=(status,note,extra={})=>ejs.render(template.slice(begin,end),{order:{id:3,status,payment_provider:'cash_on_delivery',customer_note:note,currency:'EUR',total_cents:1200,...extra},csrf:'fixture',locale:'en',isTestOrder,formatPrice:()=> '€12.00',formatDateTimeDisplay:()=> 'date',storeTimeZone:'Europe/Brussels'});
   for(const status of ['pending','processing','shipped','completed','cancelled']){
     const html=render(status,testOrderNote('Fixture'));
     assert.match(html,/TEST ORDER/);
