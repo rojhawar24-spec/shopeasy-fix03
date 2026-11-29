@@ -38,3 +38,26 @@ test('homepage and product data fetches overlap without caching private data',()
 test('constant transaction setup retains local search path and UTC',()=>{
  assert.ok(read('postgres/adapter.mjs').includes("SET LOCAL search_path = pg_catalog, shopeasy, extensions; SET LOCAL TIME ZONE 'UTC'"));
 });
+
+
+test('only the homepage collection uses the existing wrapping catalogue grid instead of a horizontal rail',()=>{
+ const home=read('views/home.ejs');
+ const start=home.indexOf('<section id="featured" class="container section">');
+ const end=home.indexOf('</section>',start);
+ assert.ok(start>=0&&end>start,'collection section exists');
+ const collection=home.slice(start,end);
+ assert.match(collection,/class="product-grid product-grid-signature"/);
+ assert.doesNotMatch(collection,/home-product-rail/);
+ assert.match(collection,/products\.forEach\(p=>\{/);
+ assert.match(collection,/include\('partials\/product-card',\{p:p\}\)/);
+ assert.match(collection,/href="\/shop"/);
+ const foundation=read('public/css/design-foundation.min.css');
+ const polish=read('public/css/design-polish.min.css');
+ assert.match(foundation,/\.product-grid,\.shop-grid\{display:grid/);
+ assert.match(polish,/#featured \.product-grid-signature\{grid-template-columns:repeat\(4,minmax\(0,1fr\)\)/);
+ assert.match(polish,/:is\(#featured,\.shop-editorial\) \.product-grid-signature\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
+ assert.match(polish,/:is\(#featured,\.shop-editorial\) \.product-grid-signature\{grid-template-columns:minmax\(0,1fr\)\}/);
+ assert.match(home,/data-home-category-rail/);
+ assert.match(home,/id="new-arrivals"/);
+ assert.match(read('public/js/category-scroll.js'),/querySelectorAll\('\.shop-category-rail>\.chips,\.home-product-rail'\)/);
+});
