@@ -1,17 +1,43 @@
-<%- include('../partials/header',{title:'Bundle promotions'}) %>
-<%- include('../partials/admin-nav') %>
-<section class="container page-head admin-head"><div><span class="eyebrow">STORE PROMOTIONS</span><h1>Bundle offers</h1><p>Give a percentage reduction on the lower-priced item when a customer buys one of each selected product. Product totals, taxes and payment amount are recalculated on the server before placing an order.</p></div></section>
-<section class="container form-page"><div class="panel">
-<% if(error){ %><div role="alert" class="alert"><%= error %></div><% } %>
-<% if(saved){ %><div role="status" class="success-alert">Bundle settings saved.</div><% } %>
-<form method="post" action="/admin/bundles" class="form-stack">
-<input type="hidden" name="_csrf" value="<%= csrf %>">
-<label class="checkbox-inline"><input type="checkbox" name="enabled" <%= enabled?'checked':'' %>> Enable automatic bundle discounts</label>
-<p class="field-note">Use exactly two different active product IDs. Leave all three rule fields blank to remove the bundle. Discounts never stack with another bundle for the same item.</p>
-<div class="form-grid"><label>First product ID<input type="number" min="1" name="productIdA" value="<%= rules?.[0]?.productIds?.[0]??'' %>"></label>
-<label>Second product ID<input type="number" min="1" name="productIdB" value="<%= rules?.[0]?.productIds?.[1]??'' %>"></label>
-<label>Discount on cheaper product (%)<input type="number" min="1" max="50" name="discountPercent" value="<%= rules?.[0]?.discountPercent??'' %>"></label></div>
-<button type="submit" class="btn btn-dark">Save bundle offer</button></form>
-<p class="field-note">Promotions are separate from gift-card tender. Tax treatment and consumer-pricing disclosures require merchant review.</p>
+<%
+const choices=typeof bundleProducts!=='undefined'?bundleProducts:[];
+const draft=typeof bundleDraft!=='undefined'?bundleDraft:null;
+const current=rules?.[0];
+const a=String(draft?.a??current?.productIds?.[0]??''),b=String(draft?.b??current?.productIds?.[1]??''),percent=String(draft?.percent??current?.discountPercent??'');
+const selected=choices.filter(p=>Number(p.active)===1);
+const savedProduct=id=>choices.find(p=>String(p.id)===String(id));
+%>
+<%- include('../partials/header',{title:'Bundle promotions'}) %><%- include('../partials/admin-nav') %>
+<section class="container page-head admin-head"><div><span class="eyebrow">STORE PROMOTIONS</span><h1>Bundle offers</h1><p>Choose two products. When a customer buys one of each, the discount applies to the cheaper eligible item.</p></div><a class="btn btn-light" href="/admin/coupons">Coupon codes →</a></section>
+<section class="container form-page manager-promotion-workspace"><div class="panel form-stack">
+  <% if(error){ %><div role="alert" class="alert" tabindex="-1" data-promotion-error><%= error %></div><% } %>
+  <% if(saved){ %><div role="status" class="success-alert">Bundle settings saved.</div><% } %>
+  <div class="manager-promotion-card-head"><h2>Current offer</h2><span class="status <%= enabled&&rules?.length?'':'off' %>"><%= enabled&&rules?.length?'Enabled':'Disabled' %></span></div>
+  <% if(rules?.length>1){ %>
+    <div class="alert" role="note">Multiple existing offers are preserved. This editor supports one offer; it cannot safely overwrite these rules.</div>
+    <% for(const rule of rules){ %><p><strong><%= rule.productIds.map(id=>savedProduct(id)?.name||('Unavailable product #'+id)).join(' + ') %></strong> · <%= rule.discountPercent %>%</p><% } %>
+  <% }else{ %>
+    <form method="post" action="/admin/bundles" class="form-stack" data-refresh-csrf data-bundle-editor>
+      <input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="bundleAction" value="save">
+      <label class="checkbox-inline manager-payment-confirmation"><input type="checkbox" name="enabled" <%= enabled?'checked':'' %>> Enable automatic bundle discounts</label>
+      <label data-bundle-search-wrap hidden>Find products<input type="search" data-bundle-search maxlength="120" placeholder="Search by product name" autocomplete="off"></label>
+      <div class="manager-bundle-grid">
+        <% for(const [side,value,title] of [['A',a,'First product'],['B',b,'Second product']]){const p=savedProduct(value); %>
+        <div class="manager-bundle-product">
+          <label><%= title %><select name="productId<%= side %>" data-bundle-product>
+            <option value="">Choose a product</option>
+            <% if(value&&!selected.some(item=>String(item.id)===value)){ %><option value="<%= value %>" selected disabled><%= p?p.name:'Unavailable product' %> (unavailable)</option><% } %>
+            <% for(const item of selected){ %><option value="<%= item.id %>" data-name="<%= item.name %>" data-price="<%= formatPrice(effectivePrice(item),currency) %>" data-image="<%= item.image_url?safeImageUrl(item.image_url,''):'' %>" <%= String(item.id)===value?'selected':'' %>><%= item.name %> · <%= formatPrice(effectivePrice(item),currency) %></option><% } %>
+          </select></label>
+          <div class="manager-bundle-preview"><img data-bundle-image src="<%= p?.image_url?safeImageUrl(p.image_url,''):'' %>" alt="" width="80" height="80" <%= p?.image_url?'':'hidden' %>><div><strong data-bundle-name data-no-translate><%= p?.name||'Choose a product' %></strong><small data-bundle-price><%= p?formatPrice(effectivePrice(p),currency):'' %></small></div></div>
+        </div><% } %>
+      </div>
+      <label>Discount on the cheaper item (%)<input type="number" inputmode="numeric" min="1" max="50" step="1" name="discountPercent" value="<%= percent %>" data-bundle-percent></label>
+      <div class="manager-return-next" role="status"><strong>How the offer works</strong><p data-bundle-explanation>For one unit of each selected product, the chosen percentage is deducted from the lower-priced eligible item. Actual variant prices and final checkout totals are calculated by the server.</p></div>
+      <p class="field-note">This editor supports one non-stacking offer. Choose two different published products and 1–50%. The same unit cannot be discounted by multiple bundles.</p>
+      <button type="submit" class="btn btn-dark">Save bundle offer</button>
+    </form>
+    <% if(current){ %><details class="manager-coupon-more"><summary>Remove bundle</summary><form method="post" action="/admin/bundles" class="form-stack" data-refresh-csrf data-confirm="Remove this bundle offer and disable its discount?"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="bundleAction" value="remove"><label class="checkbox-inline"><input type="checkbox" name="confirmRemove" value="yes" required> I want to remove this offer.</label><button type="submit" class="btn btn-danger">Remove bundle</button></form></details><% } %>
+  <% } %>
+  <p class="field-note">Product totals, taxes and payment amounts are recalculated at checkout. Gift-card payments are separate from discounts.</p>
 </div></section>
 <%- include('../partials/footer',{managerWorkspaceShell:user?.role==='manager'}) %>

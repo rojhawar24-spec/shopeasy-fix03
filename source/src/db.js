@@ -1418,20 +1418,46 @@ export async function findOrderForLookup(orderId,email) {
   return row;
 }
 
-export async function listCustomers({limit=50, offset=0, search=''}={}) {
+function customerListFilter(search='',accountStatus=''){
   const params={};
   const conditions=["u.role='customer'"];
-  if(search){ const like=`%${escapeLike(String(search).trim().slice(0,120))}%`; conditions.push("(u.email LIKE @likeSearch ESCAPE '!')"); params.likeSearch=like; }
-  params.limit=Math.min(Math.max(Number(limit)||50,1),200); params.offset=Math.max(Number(offset)||0,0);
-  return getRows(`SELECT u.id,u.email,u.created_at,u.email_verification_required,u.email_verified_at,COUNT(o.id) AS order_count,COALESCE(SUM(CASE WHEN o.status IN ('paid','processing','shipped','completed') AND (o.payment_provider<>'cash_on_delivery' OR o.payment_reference LIKE 'cash_received:%') THEN o.total_cents ELSE 0 END),0) AS lifetime_value_cents,
-    (SELECT o2.customer_phone FROM orders o2 WHERE o2.user_id=u.id AND o2.customer_phone<>'' ORDER BY o2.created_at DESC LIMIT 1) AS phone,
-    (SELECT o3.shipping_city FROM orders o3 WHERE o3.user_id=u.id ORDER BY o3.created_at DESC LIMIT 1) AS last_city,
-    (SELECT o4.shipping_country FROM orders o4 WHERE o4.user_id=u.id ORDER BY o4.created_at DESC LIMIT 1) AS last_country
-    FROM users u LEFT JOIN orders o ON o.user_id=u.id WHERE ${conditions.join(' AND ')} GROUP BY u.id ORDER BY u.created_at DESC LIMIT @limit OFFSET @offset`,params);
+  if(search){
+    params.likeSearch=`%${escapeLike(String(search).trim().toLowerCase().slice(0,120))}%`;
+    conditions.push("(lower(u.email) LIKE @likeSearch ESCAPE '!' OR lower(u.full_name) LIKE @likeSearch ESCAPE '!')");
+  }
+  if(accountStatus==='pending')conditions.push('u.email_verification_required=1 AND u.email_verified_at IS NULL');
+  else if(accountStatus==='verified')conditions.push('(u.email_verification_required<>1 OR u.email_verified_at IS NOT NULL)');
+  return {params,where:conditions.join(' AND ')};
 }
-export async function countCustomers(search='') {
-  if(!search) return Number((await getRow("SELECT COUNT(*) AS c FROM users WHERE role='customer'")).c||0);
-  return Number((await getRow("SELECT COUNT(*) AS c FROM users WHERE role='customer' AND email LIKE ? ESCAPE '!'",[`%${escapeLike(String(search).trim().slice(0,120))}%`])).c||0);
+export async function listCustomers({limit=50,offset=0,search='',accountStatus=''}={}){
+  const {params,where}=customerListFilter(search,accountStatus);
+  params.limit=Math.min(Math.max(Number(limit)||50,1),200);
+  params.offset=Math.max(Number(offset)||0,0);
+  const rows=await getRows(`SELECT u.id,u.full_name,u.email,u.created_at,u.email_verification_required,u.email_verified_at,COUNT(o.id) AS order_count,
+    (SELECT o2.customer_phone FROM orders o2 WHERE o2.user_id=u.id AND o2.customer_phone<>'' ORDER BY o2.created_at DESC,o2.id DESC LIMIT 1) AS phone,
+    (SELECT o3.shipping_city FROM orders o3 WHERE o3.user_id=u.id ORDER BY o3.created_at DESC,o3.id DESC LIMIT 1) AS last_city,
+    (SELECT o4.shipping_country FROM orders o4 WHERE o4.user_id=u.id ORDER BY o4.created_at DESC,o4.id DESC LIMIT 1) AS last_country
+    FROM users u LEFT JOIN orders o ON o.user_id=u.id WHERE ${where} GROUP BY u.id ORDER BY u.created_at DESC,u.id DESC LIMIT @limit OFFSET @offset`,params);
+  if(!rows.length)return rows;
+  const ids=rows.map(row=>Number(row.id));
+  const totals=await getRows(`SELECT user_id,currency,SUM(total_cents) AS amount FROM orders
+    WHERE user_id IN (${ids.map(()=>'?').join(',')})
+    AND status IN ('paid','processing','shipped','completed')
+    AND (payment_provider<>'cash_on_delivery' OR payment_reference='cash_received:'||CAST(id AS TEXT))
+    AND substr(COALESCE(customer_note,''),1,?)<>?
+    GROUP BY user_id,currency ORDER BY currency`,[...ids,TEST_ORDER_PREFIX.length,TEST_ORDER_PREFIX]);
+  const byUser=new Map();
+  for(const entry of totals){
+    const id=Number(entry.user_id),amount=Number(entry.amount);
+    if(!Number.isSafeInteger(amount)||amount<0||!isValidCurrency(entry.currency))continue;
+    if(!byUser.has(id))byUser.set(id,[]);
+    byUser.get(id).push({currency:entry.currency,amount});
+  }
+  return rows.map(row=>({...row,recordedPayments:byUser.get(Number(row.id))||[]}));
+}
+export async function countCustomers(search='',accountStatus=''){
+  const {params,where}=customerListFilter(search,accountStatus);
+  return Number((await getRow(`SELECT COUNT(*) AS c FROM users u WHERE ${where}`,params))?.c||0);
 }
 export async function listLowStockInventory(limit=30) {
   const safeLimit=Math.min(Math.max(Math.floor(Number(limit)||30),1),100);

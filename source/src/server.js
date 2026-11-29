@@ -23,7 +23,7 @@ import { registrationNotice } from './registration-copy.js';
 import { buildStoreOrganizationStructuredData, serializeJsonLdSafely } from './organization-structured-data.js';
 import { buildProductDeleteRedirect } from './product-list-navigation.js';
 import { managerWorkspaceText } from './manager-workspace-copy.js';
-import db, { cleanupSessions, getSetting, setSetting, setSettings, saveStoreSettingsWithCurrency, baseEffectivePrice, effectivePrice as dbEffectivePrice, listCategories, listNavigationCategories, countSellableProducts, createCategory, updateCategory, deleteCategory, listProducts, countProducts, getProductBySlug, getProductById, getSpotlightProducts, getCartProductData, getCategoryBySlug, listProductVariants, listProductImages, getProductVariantById, getActiveStories, listStories, getStory, listCoupons, getCoupon, getCouponById, createAudit, listAuditLogs, listOrders, countOrders, getOrder, findOrderByPaymentReference, updatePendingOrderPaymentDetails, attachReconciledMolliePaymentReference, recordMolliePaymentFinancialSnapshot, markProviderOrderPaid, cancelProviderPendingOrder, listOrderStatusHistory, listOrderReturns, listOrderReturnRequests, claimOrderEmailDelivery, finishOrderEmailDelivery, createOrderReturnRequest, processOrderReturn, listLowStockInventory, listUserOrders, countUserOrders, getOrderByClientToken, createOrderAtomic, confirmBankTransferOrderPaid, cancelPendingOrder, requestOrderCancellation, decideOrderCancellationRequest, confirmLegacyPendingOrderAsCod, saveSessionCart, mutateSessionCart, saveSessionCoupon, saveSessionCheckoutQuote, clearSessionCartAfterOrder, getSessionCheckoutCredentials, rotateSessionCheckoutCredentials, createUser, deleteAdminUser, updateUserEmail, promoteBootstrapAdminToManager, setOrderStatus, saveSessionWishlist, adminCreateOrUpdateProduct, archiveProduct, restoreProduct, permanentlyDeleteProduct, restockProduct, restockProductVariant, adminCreateOrUpdateStory, deleteStory, adminCreateOrUpdateCoupon, deleteCoupon, listCustomers, countCustomers, getDashboardStats, getUserAuthByEmail, getUserMfaById, setManagerMfaSecret, createMfaLoginChallenge, getMfaLoginChallenge, activateManagerMfa, updateManagerTotpStep, replaceManagerRecoveryHashes, disableManagerMfa, consumeMfaAttempt, clearMfaAttempts, createSession, setSessionCsrf, setSessionExpiresAt, destroySession, updateUserPassword, createPasswordResetToken, resetPasswordWithCode, createEmailVerificationToken, verifyEmailToken, getCustomerForVerification, isAccountLoginBlocked, recordAccountLoginFailure, clearAccountLoginFailures, findOrderForLookup, exportGdprCustomerData, deleteGdprCustomerData, listGdprAuditLogs, deleteProductImage } from './db.js';
+import db, { cleanupSessions, getSetting, setSetting, setSettings, saveStoreSettingsWithCurrency, baseEffectivePrice, effectivePrice as dbEffectivePrice, listCategories, listNavigationCategories, countSellableProducts, createCategory, updateCategory, deleteCategory, listProducts, countProducts, getProductBySlug, getProductById, getSpotlightProducts, getCartProductData, getCategoryBySlug, listProductVariants, listProductImages, getProductVariantById, getActiveStories, listStories, getStory, listCoupons, getCoupon, getCouponById, createAudit, listAuditLogs, listOrders, countOrders, getOrder, findOrderByPaymentReference, updatePendingOrderPaymentDetails, attachReconciledMolliePaymentReference, recordMolliePaymentFinancialSnapshot, markProviderOrderPaid, cancelProviderPendingOrder, listOrderStatusHistory, listOrderReturns, getOrderReturn, listOrderReturnRequests, claimOrderEmailDelivery, finishOrderEmailDelivery, createOrderReturnRequest, processOrderReturn, listLowStockInventory, listUserOrders, countUserOrders, getOrderByClientToken, createOrderAtomic, confirmBankTransferOrderPaid, cancelPendingOrder, requestOrderCancellation, decideOrderCancellationRequest, confirmLegacyPendingOrderAsCod, saveSessionCart, mutateSessionCart, saveSessionCoupon, saveSessionCheckoutQuote, clearSessionCartAfterOrder, getSessionCheckoutCredentials, rotateSessionCheckoutCredentials, createUser, deleteAdminUser, updateUserEmail, promoteBootstrapAdminToManager, setOrderStatus, saveSessionWishlist, adminCreateOrUpdateProduct, archiveProduct, restoreProduct, permanentlyDeleteProduct, restockProduct, restockProductVariant, adminCreateOrUpdateStory, deleteStory, adminCreateOrUpdateCoupon, deleteCoupon, listCustomers, countCustomers, getDashboardStats, getUserAuthByEmail, getUserMfaById, setManagerMfaSecret, createMfaLoginChallenge, getMfaLoginChallenge, activateManagerMfa, updateManagerTotpStep, replaceManagerRecoveryHashes, disableManagerMfa, consumeMfaAttempt, clearMfaAttempts, createSession, setSessionCsrf, setSessionExpiresAt, destroySession, updateUserPassword, createPasswordResetToken, resetPasswordWithCode, createEmailVerificationToken, verifyEmailToken, getCustomerForVerification, isAccountLoginBlocked, recordAccountLoginFailure, clearAccountLoginFailures, findOrderForLookup, exportGdprCustomerData, deleteGdprCustomerData, listGdprAuditLogs, deleteProductImage } from './db.js';
 import { getRow, getRows, run, isPostgresPreview } from './database.js';
 import { validatePeppolInvoiceForm, peppolPayloadHash, requestRecommand } from './services/peppol-recommand.js';
 import { claimPeppolSubmission, finishPeppolSubmission, listPeppolSubmissions } from './db.js';
@@ -3453,28 +3453,54 @@ app.post('/admin/returns/:id/action',requireManager,verifyCsrf,async(req,res)=>{
   return res.redirect(303,'/admin/returns?result=updated#return-'+returnId);
 });
 
-app.get('/admin/coupons',requireManager,async(req,res)=>{const editId=validId(req.query.edit)?Number(req.query.edit):null;const [coupons,editCoupon]=await Promise.all([listCoupons(),editId?getCouponById(editId):null]);render(res,'admin/coupons',{coupons,editCoupon,error:null});});
-app.post('/admin/coupons/save',requireManager,async(req,res)=>{
+async function renderCouponManager(res,{editCoupon=null,couponDraft=null,error=null,notice=''}={}){
+  const now=Date.now();
+  const coupons=(await listCoupons()).map(c=>{
+    const expiry=c.expires_at?parseStoredTimestamp(c.expires_at).getTime():null;
+    return {...c,displayStatus:!Number(c.active)?'disabled':expiry!==null&&(!Number.isFinite(expiry)||expiry<=now)?'expired':'active'};
+  });
+  return render(res,'admin/coupons',{coupons,editCoupon,couponDraft,error,notice});
+}
+app.get('/admin/coupons',requireManager,async(req,res)=>{
+  let editCoupon=null;
+  if(req.query.edit!==undefined){
+    editCoupon=validId(req.query.edit)?await getCouponById(Number(req.query.edit)):null;
+    if(!editCoupon)return renderCouponManager(res.status(404),{error:'This coupon no longer exists. Choose a coupon from the list.'});
+  }
+  const notices={created:'Coupon created.',updated:'Coupon saved.',deleted:'Coupon deleted.'};
+  const notice=typeof req.query.notice==='string'&&Object.hasOwn(notices,req.query.notice)?notices[req.query.notice]:'';
+  return renderCouponManager(res,{editCoupon,notice});
+});
+app.post('/admin/coupons/save',requireManager,verifyCsrf,async(req,res)=>{
+  const field=(key,max)=>typeof req.body[key]==='string'?req.body[key].slice(0,max):'';
+  const couponDraft={id:validId(req.body.id)?Number(req.body.id):null,code:field('code',40),type:field('type',20),value:field('value',40),minSubtotal:field('minSubtotal',40),expiresAt:field('expiresAt',40),active:req.body.active==='on'};
   try {
+    for(const key of ['id','code','type','value','minSubtotal','expiresAt','active']){
+      if(req.body[key]!==undefined&&typeof req.body[key]!=='string')throw new Error('VALIDATION');
+    }
     const id=optionalFormId(req.body.id),code=cleanText(req.body.code,40).toUpperCase(),requestedType=typeof req.body.type==='string'?req.body.type:'',storeCurrency=await getSetting('currency',DEFAULT_STORE_CURRENCY);
     if(!['fixed','percent'].includes(requestedType)) throw new Error('VALIDATION');
     const type=requestedType;
     const value=type==='fixed'?moneyCents(req.body.value,storeCurrency):parseCartQuantity(req.body.value),minSubtotalCents=moneyCents(req.body.minSubtotal||'0',storeCurrency);
     const expiresRaw=String(req.body.expiresAt||'').trim(),expiresAt=expiresRaw?dateTimeLocalToISOString(expiresRaw,storeTimeZone):null;
-    if((expiresRaw&&!expiresAt)||!/^[A-Z0-9_-]{3,40}$/.test(code)||!Number.isInteger(value)||value<=0||(type==='percent'&&value>100)||minSubtotalCents===null||!Number.isInteger(minSubtotalCents)||minSubtotalCents<0)throw new Error('VALIDATION');
+    if((expiresRaw&&!expiresAt)||!/^[A-Z0-9_-]{3,40}$/.test(code)||!Number.isSafeInteger(value)||value<=0||(type==='percent'&&value>100)||minSubtotalCents===null||!Number.isSafeInteger(minSubtotalCents)||minSubtotalCents<0)throw new Error('VALIDATION');
+    const duplicate=await getRow('SELECT id FROM coupons WHERE code=?',[code]);
+    if(duplicate&&Number(duplicate.id)!==Number(id))throw new Error('DUPLICATE_CODE');
     const savedId=await adminCreateOrUpdateCoupon({id,code,type,value,minSubtotalCents,expiresAt,active:req.body.active==='on'});
-    await safeAudit(req.user.id,id?'coupon_updated':'coupon_created','coupon',savedId,{code,type});return res.redirect(303,'/admin/coupons');
-  } catch { return res.status(400).render('admin/coupons',{coupons:await listCoupons(),editCoupon:{...req.body,id:req.body.id||null},error:'Could not save coupon. Check the code, value, minimum and expiry date.'}); }
+    await safeAudit(req.user.id,id?'coupon_updated':'coupon_created','coupon',savedId,{code,type});
+    return res.redirect(303,'/admin/coupons?notice='+(id?'updated':'created'));
+  } catch(error) {
+    return renderCouponManager(res.status(400),{couponDraft,error:error.message==='DUPLICATE_CODE'?'This coupon code already exists. Edit the existing coupon or choose a different code.':'Could not save coupon. Check the code, value, minimum and expiry date.'});
+  }
 });
-app.post('/admin/coupons/delete',requireManager,async(req,res)=>{
+app.post('/admin/coupons/delete',requireManager,verifyCsrf,async(req,res)=>{
   const id=validId(req.body.id)?Number(req.body.id):null;
-  if(!id) return res.status(400).render('admin/coupons',{coupons:await listCoupons(),editCoupon:null,error:'Select a valid coupon before deleting.'});
+  if(!id)return renderCouponManager(res.status(400),{error:'Select a valid coupon before deleting.'});
   const existing=await getCouponById(id);
-  if(!existing) return res.status(404).render('admin/coupons',{coupons:await listCoupons(),editCoupon:null,error:'This coupon no longer exists. Refresh the list.'});
-  const deleted=await deleteCoupon(id);
-  if(!deleted) return res.status(404).render('admin/coupons',{coupons:await listCoupons(),editCoupon:null,error:'This coupon changed before deletion. Refresh the list and try again.'});
+  if(!existing)return renderCouponManager(res.status(404),{error:'This coupon no longer exists. Refresh the list.'});
+  if(!await deleteCoupon(id))return renderCouponManager(res.status(404),{error:'This coupon changed before deletion. Refresh the list and try again.'});
   await safeAudit(req.user.id,'coupon_deleted','coupon',id);
-  return res.redirect(303,'/admin/coupons');
+  return res.redirect(303,'/admin/coupons?notice=deleted');
 });
 
 app.get('/admin/e-invoicing',requireManager,async(req,res)=>render(res,'admin/e-invoicing',{
@@ -3519,25 +3545,47 @@ app.post('/admin/e-invoicing/toggle',requireManager,verifyCsrf,async(req,res)=>{
  return res.redirect(303,'/admin/e-invoicing');
 });
 
-app.get('/admin/bundles',requireManager,async(req,res)=>{
- const rules=normalizeBundleRules(await getSetting('bundle_rules_json','[]'));
- render(res,'admin/bundles',{rules,enabled:(await getSetting('feature_bundle_enabled','0'))==='1',error:null,saved:req.query.saved==='1'});
-});
+async function renderBundleManager(res,{rules=null,enabled=null,draft=null,error=null,saved=false}={}){
+  const persisted=rules??normalizeBundleRules(await getSetting('bundle_rules_json','[]'));
+  const currentEnabled=enabled??((await getSetting('feature_bundle_enabled','0'))==='1');
+  const products=await getRows('SELECT id,name,slug,image_url,active,price_cents,sale_price_cents,sale_start,sale_end,automatic_discount_percent FROM products ORDER BY name,id');
+  return render(res,'admin/bundles',{rules:persisted,enabled:currentEnabled,bundleProducts:products,bundleDraft:draft,error,saved});
+}
+app.get('/admin/bundles',requireManager,async(req,res)=>renderBundleManager(res,{saved:req.query.saved==='1'}));
 app.post('/admin/bundles',requireManager,verifyCsrf,async(req,res)=>{
- const raw={productIds:[parseCartProductId(req.body.productIdA),parseCartProductId(req.body.productIdB)],discountPercent:parseCartQuantity(req.body.discountPercent),active:true};
- const enabled=req.body.enabled==='on';
- const empty=[req.body.productIdA,req.body.productIdB,req.body.discountPercent].every(v=>String(v??'').trim()==='');
- const validated=empty?[]:normalizeBundleRules([raw]);
- try {
-  if(!empty&&validated.length!==1)throw new Error('BAD_RULE');
-  if(validated.length){
-   const [a,b]=await Promise.all(validated[0].productIds.map(id=>getProductById(id)));
-   if(!a||!b||!a.active||!b.active)throw new Error('PRODUCT_NOT_ACTIVE');
+  const field=(key,max=40)=>typeof req.body[key]==='string'?req.body[key].slice(0,max):'';
+  const enabled=req.body.enabled==='on';
+  const draft={a:field('productIdA'),b:field('productIdB'),percent:field('discountPercent'),enabled};
+  const existing=normalizeBundleRules(await getSetting('bundle_rules_json','[]'));
+  try {
+    for(const key of ['productIdA','productIdB','discountPercent','enabled','bundleAction','confirmRemove']){
+      if(req.body[key]!==undefined&&typeof req.body[key]!=='string')throw new Error('BAD_RULE');
+    }
+    const action=req.body.bundleAction||'save';
+    if(existing.length>1)throw new Error('MULTIPLE_RULES');
+    let validated=[];
+    if(action==='remove'){
+      if(req.body.confirmRemove!=='yes')throw new Error('CONFIRM_REMOVE');
+    }else if(action==='save'){
+      const empty=[draft.a,draft.b,draft.percent].every(v=>v.trim()==='');
+      if(empty){
+        if(existing.length||enabled)throw new Error('BAD_RULE');
+      }else{
+        const raw={productIds:[parseCartProductId(req.body.productIdA),parseCartProductId(req.body.productIdB)],discountPercent:parseCartQuantity(req.body.discountPercent),active:true};
+        validated=normalizeBundleRules([raw]);
+        if(validated.length!==1)throw new Error('BAD_RULE');
+        const [a,b]=await Promise.all(validated[0].productIds.map(id=>getProductById(id)));
+        if(!a||!b||!Number(a.active)||!Number(b.active))throw new Error('PRODUCT_NOT_ACTIVE');
+      }
+    }else throw new Error('BAD_RULE');
+    const active=action==='save'&&enabled&&validated.length===1;
+    await setSettings([['bundle_rules_json',JSON.stringify(validated)],['feature_bundle_enabled',active?'1':'0']]);
+    await safeAudit(req.user.id,'bundle_rules_updated','store',null,{count:validated.length,enabled:active});
+    return res.redirect(303,'/admin/bundles?saved=1');
+  }catch(error){
+    const messages={MULTIPLE_RULES:'Multiple existing rules are preserved. This single-offer editor cannot safely replace them.',CONFIRM_REMOVE:'Confirm removal before deleting the bundle.',PRODUCT_NOT_ACTIVE:'Choose two currently published products.',BAD_RULE:'Choose two different products and a whole-number discount from 1 to 50%. To remove an existing offer, use Remove bundle.'};
+    return renderBundleManager(res.status(400),{rules:existing,enabled,draft,error:messages[error.message]||'The bundle could not be saved. Check the saved settings before trying again.'});
   }
-  await setSettings([['bundle_rules_json',JSON.stringify(validated)],['feature_bundle_enabled',enabled?'1':'0']]);
-  await safeAudit(req.user.id,'bundle_rules_updated','store',null,{count:validated.length,enabled});
-  return res.redirect(303,'/admin/bundles?saved=1');
- }catch(error){return res.status(400).render('admin/bundles',{rules:validated,enabled,error:'Enter two different, active product IDs and a percentage from 1 to 50. Only one non-stacking bundle is supported by this manager form.',saved:false});}
 });
 
 app.get('/admin/gift-cards',requireManager,async(req,res)=>render(res,'admin/gift-cards',{cards:await listGiftCards(),createdCode:null,error:null,refunded:req.query.refunded==='1',enabled:(await getSetting('feature_gift_cards_enabled','0'))==='1'}));
@@ -3567,10 +3615,12 @@ app.post('/admin/gift-cards/refund',requireManager,verifyCsrf,async(req,res)=>{
 });
 
 app.get('/admin/customers',requireManager,async(req,res)=>{
-  const search=cleanText(req.query.search,120),pageSize=50,total=await countCustomers(search),page=boundedPage(req.query.page,total,pageSize),offset=(page-1)*pageSize;
-  const customers=await listCustomers({limit:pageSize,offset,search});
+  const search=typeof req.query.search==='string'?cleanText(req.query.search,120):'';
+  const accountStatus=['pending','verified'].includes(req.query.accountStatus)?req.query.accountStatus:'';
+  const pageSize=50,total=await countCustomers(search,accountStatus),page=boundedPage(req.query.page,total,pageSize),offset=(page-1)*pageSize;
+  const customers=await listCustomers({limit:pageSize,offset,search,accountStatus});
   const registrationResult=['approved','unavailable','confirmation-required','invalid-password'].includes(req.query.registration)?req.query.registration:'';
-  render(res,'admin/customers',{customers,search,page,total,registrationResult,hasNext:offset+Math.min(pageSize,total-offset)<total,hasPrev:page>1});
+  render(res,'admin/customers',{customers,search,accountStatus,page,total,registrationResult,hasNext:offset+Math.min(pageSize,total-offset)<total,hasPrev:page>1});
 });
 app.post('/admin/customers/:id/approve-registration',requireManager,verifyCsrf,async(req,res)=>{
   const userId=validId(req.params.id)?Number(req.params.id):null;

@@ -1,0 +1,30 @@
+/* Scoped manager customer and promotion workspace. */
+body.is-admin-app .manager-promotion-workspace [hidden]{display:none!important}
+body.is-admin-app .manager-promotion-layout{display:grid;grid-template-columns:minmax(260px,1fr) minmax(0,1.55fr);gap:18px;align-items:start}
+body.is-admin-app .manager-promotion-editor{min-width:0;scroll-margin-block-start:calc(var(--header-desktop,90px) + 14px)}
+body.is-admin-app .manager-promotion-list{display:grid;gap:12px;min-width:0}
+body.is-admin-app .manager-promotion-list-head,body.is-admin-app .manager-promotion-card-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap}
+body.is-admin-app .manager-promotion-list-head{padding:14px}
+body.is-admin-app .manager-promotion-list-head h2,body.is-admin-app .manager-promotion-card-head h2{margin:0;font-size:1.1rem}
+body.is-admin-app .manager-promotion-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,235px),1fr));gap:12px}
+body.is-admin-app .manager-coupon-card{min-width:0;padding:14px;display:grid;gap:12px}
+body.is-admin-app .manager-coupon-code{font-family:ui-monospace,monospace;font-size:.95rem;overflow-wrap:anywhere;letter-spacing:.025em}
+body.is-admin-app .manager-coupon-value{font-size:clamp(1.5rem,3vw,2rem);line-height:1.1;font-variant-numeric:tabular-nums}
+body.is-admin-app .manager-promotion-facts{margin:0;display:grid;gap:8px;padding-block:10px;border-block:1px solid var(--line)}
+body.is-admin-app .manager-promotion-facts div{display:grid;gap:4px}
+body.is-admin-app .manager-promotion-facts dt{color:var(--muted);font-size:.8rem}
+body.is-admin-app .manager-promotion-facts dd{margin:0;font-weight:600;overflow-wrap:anywhere}
+body.is-admin-app .manager-coupon-more summary{cursor:pointer;min-height:44px;padding:10px 6px;font-weight:600}
+body.is-admin-app .manager-coupon-more form{margin:0}
+body.is-admin-app .manager-bundle-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+body.is-admin-app .manager-bundle-product{display:grid;gap:10px;min-width:0;border:1px solid var(--line);border-radius:11px;padding:12px;background:var(--surface-soft)}
+body.is-admin-app .manager-bundle-product select{width:100%;max-width:100%}
+body.is-admin-app .manager-bundle-preview{display:flex;align-items:center;gap:10px;min-height:82px}
+body.is-admin-app .manager-bundle-preview img{width:76px;height:76px;object-fit:contain;flex-shrink:0;border-radius:8px;background:var(--paper)}
+body.is-admin-app .manager-bundle-preview div{min-width:0;overflow-wrap:anywhere;display:grid;gap:4px}
+body.is-admin-app .manager-recorded-payment{display:block;white-space:nowrap;line-height:1.5}
+body.is-admin-app .manager-registration-form{min-width:190px;max-width:340px}
+body.is-admin-app .manager-promotion-workspace :is(a,button,input,select,summary):focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+body.is-admin-app .manager-promotion-workspace .btn{min-height:44px;white-space:normal}
+@media(max-width:1100px){body.is-admin-app .manager-promotion-layout{grid-template-columns:1fr}}
+@media(max-width:600px){body.is-admin-app .manager-bundle-grid{grid-template-columns:1fr}}

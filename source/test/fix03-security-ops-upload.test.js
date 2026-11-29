@@ -295,3 +295,45 @@ test('Manager cash and return actions require real confirmations, reject excessi
  const page=await fetch(base+'/admin/returns',{headers:{cookie:'sid='+manager.sid}});assert.equal(page.status,200);
  const html=await page.text();assert.match(html,/manager-return-tabs/);assert.match(html,/name="refundConfirmed"/);
 });
+
+
+test('Manager can filter registered customers, manage coupons and choose actual bundle products over HTTP',async()=>{
+ const {DUMMY_PASSWORD_HASH}=await import('../src/password-hashing.js');
+ const pending=await store.createUser('pending-promo@example.invalid',DUMMY_PASSWORD_HASH,'customer','Promo Pending Fixture');
+ const verified=await store.createUser('verified-promo@example.invalid',DUMMY_PASSWORD_HASH,'customer','Promo Verified Fixture');
+ await store.default.execute({sql:'UPDATE users SET email_verification_required=1,email_verified_at=NULL WHERE id=?',args:[pending]});
+ const get=async path=>{const response=await fetch(base+path,{headers:{cookie:'sid='+manager.sid}});assert.equal(response.status,200,path);return response.text();};
+ const post=async(path,fields)=>{const response=await fetch(base+path,{method:'POST',headers:{cookie:'sid='+manager.sid,'content-type':'application/x-www-form-urlencoded'},body:new URLSearchParams({_csrf:manager.csrf,...fields}),redirect:'manual'});return {status:response.status,html:await response.text(),location:response.headers.get('location')};};
+ const pendingHtml=await get('/admin/customers?search=Promo&accountStatus=pending');
+ assert.match(pendingHtml,/pending-promo@example.invalid/);assert.doesNotMatch(pendingHtml,/verified-promo@example.invalid/);
+ const verifiedHtml=await get('/admin/customers?search=Promo&accountStatus=verified');
+ assert.match(verifiedHtml,/verified-promo@example.invalid/);assert.doesNotMatch(verifiedHtml,/pending-promo@example.invalid/);
+ assert.equal(await store.countCustomers('Promo','pending'),1);assert.equal(await store.countCustomers('Promo','verified'),1);
+ const fields={code:'PROMO-FIXTURE',type:'fixed',value:'12.50',minSubtotal:'30.00',expiresAt:'',active:'on'};
+ let result=await post('/admin/coupons/save',fields);assert.equal(result.status,303,result.html.slice(0,400));
+ const coupon=(await store.listCoupons()).find(c=>c.code==='PROMO-FIXTURE');assert.ok(coupon);assert.equal(Number(coupon.value),1250);
+ assert.equal(Number(coupon.min_subtotal_cents),3000);
+ result=await post('/admin/coupons/save',fields);assert.equal(result.status,400);assert.match(result.html,/already exists/);assert.match(result.html,/value="12.50"/);
+ result=await post('/admin/coupons/save',{...fields,id:String(coupon.id),type:'percent',value:'101'});assert.equal(result.status,400);assert.match(result.html,/value="101"/);
+ assert.equal(Number((await store.getCouponById(coupon.id)).value),1250);
+ result=await post('/admin/coupons/save',{id:String(coupon.id),code:fields.code,type:'percent',value:'15',minSubtotal:'30.00',expiresAt:'2000-01-01T10:00',active:'on'});assert.equal(result.status,303,result.html.slice(0,300));
+ assert.equal(Number((await store.getCouponById(coupon.id)).value),15);
+ assert.match(await get('/admin/coupons'),/Expired/);
+ assert.equal((await post('/admin/coupons/delete',{id:String(coupon.id)})).status,303);
+ assert.ok(!(await store.getCouponById(coupon.id)));
+ const a=await store.getProductBySlug('six-photo-fixture'),b=await store.getProductBySlug('extend-photo-fixture');
+ assert.ok(a&&b&&Number(a.active)&&Number(b.active));
+ const bundleHtml=await get('/admin/bundles');
+ assert.match(bundleHtml,/name="productIdA"/);assert.match(bundleHtml,/Six-photo fixture/);assert.match(bundleHtml,/Extend-photo fixture/);
+ const offer={bundleAction:'save',productIdA:String(a.id),productIdB:String(b.id),discountPercent:'25',enabled:'on'};
+ result=await post('/admin/bundles',offer);assert.equal(result.status,303,result.html.slice(0,300));
+ const stored=await store.getSetting('bundle_rules_json','[]');assert.deepEqual(JSON.parse(stored),[{productIds:[Number(a.id),Number(b.id)],discountPercent:25}]);
+ assert.equal(await store.getSetting('feature_bundle_enabled','0'),'1');
+ assert.equal((await post('/admin/bundles',{...offer,productIdB:String(a.id)})).status,400);
+ assert.equal((await post('/admin/bundles',{...offer,discountPercent:'51'})).status,400);
+ assert.equal((await post('/admin/bundles',{bundleAction:'remove'})).status,400);
+ assert.equal(await store.getSetting('bundle_rules_json','[]'),stored);
+ result=await post('/admin/bundles',{bundleAction:'remove',confirmRemove:'yes'});assert.equal(result.status,303,result.html.slice(0,300));
+ assert.deepEqual(JSON.parse(await store.getSetting('bundle_rules_json','[]')),[]);
+ assert.equal(await store.getSetting('feature_bundle_enabled','0'),'0');
+});
