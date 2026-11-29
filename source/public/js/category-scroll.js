@@ -1,12 +1,12 @@
 (()=>{'use strict';
 // HOME CATEGORY RAIL START
-// Native scroll with physical left/right controls; the category order follows
-// the document direction. No automatic movement or duplicate category links.
+// Only the homepage category browser is enhanced by this code.
 function setupHomeCategoryRail(rail){
   const section=rail.closest('.home-category-section');
   const controls=section?.querySelector('[data-home-category-controls]');
   const left=controls?.querySelector('[data-home-category-left]');
   const right=controls?.querySelector('[data-home-category-right]');
+  const progress=section?.querySelector('[data-home-category-progress]');
   if(!section||!controls||!left||!right)return;
   const entries=[...rail.querySelectorAll('.home-category-entry')];
   if(entries.length<2)return;
@@ -16,7 +16,7 @@ function setupHomeCategoryRail(rail){
   const clamp=(n,min,max)=>Math.min(max,Math.max(min,n));
   const isDisabled=button=>button.getAttribute('aria-disabled')==='true';
   const setDisabled=(button,value)=>button.setAttribute('aria-disabled',String(value));
-  let queued=false;
+  let queued=false,drag=null,suppressClick=false,target=null;
   function update(){
     queued=false;
     const {min,max,overflow}=bounds();
@@ -25,21 +25,29 @@ function setupHomeCategoryRail(rail){
     controls.hidden=!available;
     rail.tabIndex=available?0:-1;
     const x=clamp(rail.scrollLeft,min,max);
+    if(target!==null&&Math.abs(x-target)<=2)target=null;
     setDisabled(left,!available||x<=min+2);
     setDisabled(right,!available||x>=max-2);
+    if(progress){
+      progress.hidden=!available;
+      progress.max=100;
+      progress.value=rail.scrollWidth>0?Math.min(100,100*(Math.abs(x)+rail.clientWidth)/rail.scrollWidth):100;
+    }
     rail.setAttribute('data-category-ready','');
   }
   function schedule(){if(!queued){queued=true;window.requestAnimationFrame(update);}}
-  function scrollTo(target){
-    const {min,max}=bounds();
-    rail.scrollTo({left:clamp(target,min,max),behavior:motion.matches||document.body?.dataset.motion==='off'?'auto':'smooth'});
+  function scrollTo(value,instant=false){
+    const {min,max}=bounds(),destination=clamp(value,min,max);
+    const behavior=instant||motion.matches||document.body?.dataset.motion==='off'?'auto':'smooth';
+    target=behavior==='smooth'?destination:null;
+    rail.scrollTo({left:destination,behavior});
   }
   function move(direction){
     if(isDisabled(direction<0?left:right))return;
-    const stride=Math.abs(entries[1].getBoundingClientRect().left-entries[0].getBoundingClientRect().left);
-    if(!Number.isFinite(stride)||stride<=0)return;
-    const page=stride*Math.max(1,Math.floor((rail.clientWidth+1)/stride)-1);
-    scrollTo(rail.scrollLeft+direction*page);
+    const step=Math.abs(entries[1].getBoundingClientRect().left-entries[0].getBoundingClientRect().left);
+    if(!Number.isFinite(step)||step<=0)return;
+    const page=step*Math.max(1,Math.floor((rail.clientWidth+1)/step)-1);
+    scrollTo((target??rail.scrollLeft)+direction*page);
   }
   left.addEventListener('click',()=>move(-1));
   right.addEventListener('click',()=>move(1));
@@ -53,11 +61,52 @@ function setupHomeCategoryRail(rail){
       scrollTo(event.key==='Home'?first:last);
     }
   });
+  // Touch and trackpad keep native scrolling. Mouse drag starts only after
+  // a deliberate horizontal gesture; an ordinary click still opens its category.
+  rail.addEventListener('pointerdown',event=>{
+    suppressClick=false;target=null;
+    if(event.pointerType!=='mouse'||event.button!==0||event.isPrimary===false||bounds().overflow<=2)return;
+    drag={id:event.pointerId,x:event.clientX,y:event.clientY,start:rail.scrollLeft,moving:false};
+  });
+  rail.addEventListener('pointermove',event=>{
+    if(!drag||drag.id!==event.pointerId)return;
+    if(event.buttons===0){finishDrag(event);return;}
+    const dx=event.clientX-drag.x,dy=event.clientY-drag.y;
+    if(!drag.moving){
+      if(Math.abs(dy)>7&&Math.abs(dy)>Math.abs(dx)){drag=null;return;}
+      if(Math.abs(dx)<7||Math.abs(dx)<Math.abs(dy))return;
+      drag.moving=true;
+      rail.setAttribute('data-category-dragging','');
+      rail.setPointerCapture?.(event.pointerId);
+      scrollTo(rail.scrollLeft,true);
+    }
+    event.preventDefault();
+    scrollTo(drag.start-dx,true);
+  },{passive:false});
+  function finishDrag(event){
+    if(!drag||event.pointerId!==drag.id)return;
+    const wasMoving=drag.moving;drag=null;
+    if(!wasMoving)return;
+    suppressClick=true;
+    rail.removeAttribute('data-category-dragging');
+    if(rail.hasPointerCapture?.(event.pointerId))rail.releasePointerCapture(event.pointerId);
+    schedule();
+  }
+  for(const name of ['pointerup','pointercancel','lostpointercapture'])rail.addEventListener(name,finishDrag);
+  rail.addEventListener('pointerleave',()=>{if(drag&&!drag.moving)drag=null;});
+  rail.addEventListener('dragstart',event=>event.preventDefault());
+  rail.addEventListener('click',event=>{
+    if(!suppressClick||event.detail===0)return;
+    suppressClick=false;event.preventDefault();event.stopPropagation();
+  },true);
+  rail.addEventListener('wheel',()=>{target=null;},{passive:true});
+  rail.addEventListener('scrollend',()=>{target=null;schedule();});
   rail.addEventListener('scroll',schedule,{passive:true});
+  const resize=()=>{target=null;schedule();};
   if(typeof ResizeObserver==='function'){
-    const observer=new ResizeObserver(schedule);observer.observe(rail);
+    const observer=new ResizeObserver(resize);observer.observe(rail);
     for(const entry of entries)observer.observe(entry);
-  }else window.addEventListener('resize',schedule,{passive:true});
+  }else window.addEventListener('resize',resize,{passive:true});
   update();
 }
 for(const rail of document.querySelectorAll('[data-home-category-rail]'))setupHomeCategoryRail(rail);

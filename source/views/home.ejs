@@ -64,27 +64,31 @@ const categoryLabels=({
   kmr:{title:'ب گۆر پۆلان بکڕە',all:'هەمییان ببینە',left:'پۆلان بەرەڤ چەپێ',right:'پۆلان بەرەڤ راستێ'},
   ar:{title:'تسوّق حسب الفئة',all:'عرض الكل',left:'تمرير الفئات لليسار',right:'تمرير الفئات لليمين'}
 })[locale]||{title:'Shop by category',all:'View all',left:'Scroll categories left',right:'Scroll categories right'}; %>
-<section class="container home-category-section" aria-labelledby="home-category-title">
+<section class="container home-category-section" data-category-browser aria-labelledby="home-category-title">
   <div class="home-category-heading">
     <h2 id="home-category-title"><%= categoryLabels.title %></h2>
     <div class="home-category-actions">
       <a href="/shop" class="home-category-all"><%= categoryLabels.all %><span aria-hidden="true"> →</span></a>
-      <% if(homeRoots.length>1){ %>
-      <div class="category-scroll-controls home-category-controls" data-home-category-controls hidden>
-        <button type="button" class="category-scroll-arrow" data-home-category-left aria-controls="home-category-rail" aria-label="<%= categoryLabels.left %>" title="<%= categoryLabels.left %>" aria-disabled="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></button>
-        <button type="button" class="category-scroll-arrow" data-home-category-right aria-controls="home-category-rail" aria-label="<%= categoryLabels.right %>" title="<%= categoryLabels.right %>" aria-disabled="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
-      </div>
-      <% } %>
+
     </div>
   </div>
-  <div class="home-category-rail" id="home-category-rail" data-home-category-rail data-category-count="<%= homeRoots.length %>" role="list" aria-labelledby="home-category-title" tabindex="0">
+  <div class="home-category-window">
+  <div class="home-category-rail" id="home-category-rail" data-home-category-rail data-category-count="<%= homeRoots.length %>" role="list" aria-labelledby="home-category-title" tabindex="<%= homeRoots.length>1?'0':'-1' %>">
     <% homeRoots.forEach(c=>{ %>
-    <div class="home-category-entry" role="listitem"><a class="home-category-tile" href="/category/<%= encodeURIComponent(c.slug) %>">
-      <div class="home-category-photo"><img src="<%= c.image_url ? safeImageUrl(c.image_url) : '/assets/category-placeholder.svg' %>" data-fallback-src="/assets/category-placeholder.svg" alt="" width="360" height="360" loading="lazy" decoding="async"></div>
+    <div class="home-category-entry" role="listitem"><a class="home-category-tile" draggable="false" href="/category/<%= encodeURIComponent(c.slug) %>">
+      <div class="home-category-photo"><img src="<%= c.image_url ? safeImageUrl(c.image_url) : '/assets/category-placeholder.svg' %>" data-fallback-src="/assets/category-placeholder.svg" alt="" draggable="false" width="360" height="360" loading="lazy" decoding="async"></div>
       <span class="home-category-name" data-no-translate><%= c.name %></span>
     </a></div>
     <% }) %>
   </div>
+      <% if(homeRoots.length>1){ %>
+      <div class="home-category-controls" data-home-category-controls hidden>
+        <button type="button" class="home-category-arrow" data-home-category-left aria-controls="home-category-rail" aria-label="<%= categoryLabels.left %>" title="<%= categoryLabels.left %>" aria-disabled="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></button>
+        <button type="button" class="home-category-arrow" data-home-category-right aria-controls="home-category-rail" aria-label="<%= categoryLabels.right %>" title="<%= categoryLabels.right %>" aria-disabled="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
+      </div>
+      <% } %>
+  </div>
+  <% if(homeRoots.length>1){ %><progress class="home-category-progress" data-home-category-progress max="100" value="0" aria-hidden="true" hidden></progress><% } %>
 </section>
 <% } %>
 <% if (products.length || !newProducts.length) { %><section id="featured" class="container section"><div class="section-head"><div><span class="eyebrow"><%= pageText(hasFeaturedProducts ? (locale === 'ckb' ? 'بەرهەمە دیاریکراوەکان' : locale === 'ar' ? 'اختياراتنا' : locale === 'nl' ? 'UITGELICHT' : 'FEATURED') : (locale === 'ckb' ? 'تازەترین بەرهەمەکان' : locale === 'ar' ? 'أحدث المنتجات' : 'LATEST IN STORE')) %></span><h2 id="featured-collection-heading"><%= pageText(hasFeaturedProducts ? (locale === 'ckb' ? 'بەرهەمە دیاریکراوەکان' : locale === 'ar' ? 'منتجات مميزة' : locale === 'nl' ? 'Uitgelichte producten' : 'Featured products') : (locale === 'ckb' ? 'کۆمەڵە بەرهەمەکان' : locale === 'ar' ? 'مجموعة المنتجات' : locale === 'nl' ? 'Onze collectie' : 'Our collection')) %></h2></div><a class="text-link" href="/shop"><%= pageText(locale === 'ar' ? 'جميع المنتجات ←' : locale === 'nl' ? 'Alle producten →' : 'All products →') %></a></div><div class="product-grid product-grid-signature<%= products.length?' home-product-rail':'' %>" <% if(products.length){ %>role="group" aria-labelledby="featured-collection-heading"<% } %>><% if (!products.length) { %><div class="home-empty-state"><h3><%= pageText("Our collection is coming soon") %></h3><p><%= pageText("Have a question? We are here to help.") %></p><a class="text-link" href="/contact"><%= pageText("Contact us") %> →</a></div><% } %><% products.forEach(p=>{ %><%- include('partials/product-card',{p:p}) %><% }) %></div></section>

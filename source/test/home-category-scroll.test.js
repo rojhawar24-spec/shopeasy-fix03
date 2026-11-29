@@ -13,15 +13,16 @@ function fixture({count=20,width=840,stride=150,rtl=false,reduced=false,managerM
   constructor(){this.events={};this.attrs=new Map();this.hidden=false;this.tabIndex=0;}
   addEventListener(name,fn){(this.events[name]??=[]).push(fn);}
   setAttribute(k,v){this.attrs.set(k,v);}
+  removeAttribute(k){this.attrs.delete(k);}
   getAttribute(k){return this.attrs.get(k)||null;}
   fire(name,props={}){for(const fn of this.events[name]||[])fn({target:this,preventDefault(){},...props});}
   contains(node){return node===this;}
  }
- const left=new Element(),right=new Element(),controls=new Element(),section=new Element(),all=new Element(),rail=new Element();
+ const left=new Element(),right=new Element(),controls=new Element(),section=new Element(),all=new Element(),rail=new Element(),progress=new Element();
  const doc={body:{dataset:{motion:managerMotion?'on':'off'}},activeElement:null,querySelectorAll:()=>[rail]};
  controls.hidden=true;controls.querySelector=s=>s.includes('left')?left:right;
  controls.contains=node=>node===left||node===right||node===controls;
- section.querySelector=s=>s==='.home-category-all'?all:controls;
+ section.querySelector=s=>s==='.home-category-all'?all:s==='[data-home-category-progress]'?progress:controls;
  all.focus=()=>{doc.activeElement=all};
  const entries=Array.from({length:count},(_,i)=>({getBoundingClientRect:()=>({left:(rtl?-1:1)*i*stride-rail.scrollLeft})}));
  Object.assign(rail,{clientWidth:width,scrollLeft:0,lastScroll:null,querySelectorAll:()=>entries,closest:()=>section});
@@ -33,7 +34,7 @@ function fixture({count=20,width=840,stride=150,rtl=false,reduced=false,managerM
  runInNewContext(script,{window:win,document:doc,getComputedStyle:()=>({direction:rtl?'rtl':'ltr'}),ResizeObserver:RO});
  const flush=()=>{const pending=frames;frames=[];for(const f of pending)f();};
  const click=button=>{button.fire('click');flush()};
- return{rail,left,right,controls,doc,all,click,flush,resize:()=>{observer?.();flush();},frames:()=>frames.length,entries};
+ return{rail,left,right,controls,doc,all,progress,click,flush,resize:()=>{observer?.();flush();},frames:()=>frames.length,entries};
 }
 test('many categories scroll in whole-card steps to both boundaries without leaving the row',()=>{
  const f=fixture();
@@ -75,6 +76,35 @@ test('native touch/trackpad scroll updates boundaries; motion preferences are re
  f.rail.fire('keydown',{target:{},key:'End',preventDefault(){throw Error('Do not intercept focused category links')}});
  assert.equal(f.rail.scrollLeft,100);
 });
+test('mouse dragging scrolls without opening a link, ordinary clicks remain available',()=>{
+ const f=fixture({width:320});
+ const input={pointerType:'mouse',button:0,buttons:1,pointerId:7,isPrimary:true,clientX:240,clientY:75};
+ f.rail.fire('pointerdown',input);f.rail.fire('pointermove',{...input,clientX:237});
+ assert.equal(f.rail.scrollLeft,0);
+ f.rail.fire('pointermove',{...input,clientX:105});
+ assert.equal(f.rail.scrollLeft,135);assert.equal(f.rail.attrs.has('data-category-dragging'),true);
+ f.rail.fire('pointerup',{...input,buttons:0});
+ assert.equal(f.rail.attrs.has('data-category-dragging'),false);
+ let blocked=false;
+ f.rail.fire('click',{detail:1,preventDefault(){blocked=true;},stopPropagation(){}});
+ assert.ok(blocked);
+ f.rail.fire('pointerdown',input);f.rail.fire('pointerup',{...input,buttons:0});
+ f.rail.fire('click',{detail:1,preventDefault(){throw Error('Normal click must open category');}});
+ f.rail.fire('pointerdown',input);f.rail.fire('pointermove',{...input,clientX:100});f.rail.fire('pointercancel',input);
+ f.rail.fire('click',{detail:0,preventDefault(){throw Error('Keyboard link activation must remain enabled');}});
+});
+test('native touch is not captured, progress follows the rail, and RTL mouse drag has the correct physical direction',()=>{
+ const f=fixture({width:320});
+ const old=f.progress.value;
+ f.rail.fire('pointerdown',{pointerType:'touch',pointerId:5,button:0,clientX:200,clientY:50});
+ f.rail.fire('pointermove',{pointerType:'touch',pointerId:5,buttons:1,clientX:20,clientY:50});
+ assert.equal(f.rail.scrollLeft,0);
+ f.click(f.right);assert.ok(f.progress.value>old);
+ const r=fixture({rtl:true,width:320});
+ const input={pointerType:'mouse',button:0,buttons:1,pointerId:2,clientX:100,clientY:50};
+ r.rail.fire('pointerdown',input);r.rail.fire('pointermove',{...input,clientX:220});
+ assert.equal(r.rail.scrollLeft,-120);
+});
 test('category markup renders every active root exactly once and has six translated control sets',()=>{
  const begin=home.indexOf('<% if (categories && categories.some(c=>!c.parent_id))'),finish=home.indexOf('<% if (products.length || !newProducts.length)',begin);
  const fragment=home.slice(begin,finish);
@@ -93,13 +123,18 @@ test('category markup renders every active root exactly once and has six transla
  assert.match(render(2,'kmr'),/ب گۆر پۆلان بکڕە/);
  assert.match(render(2,'nl'),/Categorieën naar rechts/);
 });
-test('home categories have responsive width, native scroll and accessible controls; other rails retain their own script',()=>{
- assert.match(css,/home-category-entry\{[\s\S]*?flex:1 0 calc\(\(100% - 5 \* var\(--category-gap\)\) \/ 6\)/);
- assert.match(css,/flex-basis:calc\(\(100% - 2 \* var\(--category-gap\)\) \/ 2\.4\)/);
- assert.match(css,/home-category-rail\[data-category-ready\]\{scrollbar-width:none\}/);
- assert.match(css,/inline-size:44px;block-size:44px/);
- assert.match(css,/object-fit:contain/);
+test('category styling is strictly isolated and navigation uses edge arrows, progress and native scrolling',()=>{
+ const category=css.slice(css.indexOf('/* Homepage category browser:'));
+ assert.match(category,/flex:0 0 var\(--category-tile\)/);
+ assert.match(category,/--category-tile:clamp\(118px,37vw,154px\)/);
+ assert.match(category,/home-category-rail\[data-category-ready\]\{scrollbar-width:none\}/);
+ assert.match(category,/inline-size:44px;block-size:44px/);
+ assert.match(category,/object-fit:contain/);
+ assert.match(category,/data-home-category-left\]\{left:0/);
+ assert.match(category,/data-home-category-right\]\{right:0/);
+ assert.match(category,/home-category-progress/);
+ assert.match(script,/pointermove/);
  assert.doesNotMatch(script,/setInterval|setTimeout|cloneNode/);
  assert.match(js,/querySelectorAll\('\.shop-category-rail>\.chips,\.home-product-rail'\)/);
- assert.match(read('views/partials/footer.ejs'),/\/js\/category-scroll\.js\?v=2/);
+ assert.match(read('views/partials/footer.ejs'),/\/js\/category-scroll\.js\?v=3/);
 });
