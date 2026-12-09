@@ -3064,6 +3064,18 @@ export async function setOrderStatus(id,status,actorUserId=null) {
   return changed.changes === 1;
 }
 
+// Physical inventory snapshot for the manager's absolute-stock editor.
+// Reservation counts are deliberately checked separately against current DB values.
+export function productInventoryFingerprint(product, variants) {
+  const snapshot=[
+    Number(product.id),String(product.sku||''),Number(product.stock),Number(product.active),
+    (Array.isArray(variants)?variants:[]).filter(v=>Number(v.active)===1)
+      .map(v=>[Number(v.id),String(v.sku||''),String(v.option_value||''),String(v.option_value_2||''),Number(v.stock)])
+      .sort((a,b)=>a[0]-b[0])
+  ];
+  return crypto.createHash('sha256').update(JSON.stringify(snapshot)).digest('hex');
+}
+
 export async function adminCreateOrUpdateProduct(data) {
   if(!validStoredArrival(data.newArrivalValue))throw new Error('NEW_ARRIVAL');
   const discountPercent = normalizeProductDiscountPercent(data.automaticDiscountPercent);
@@ -3080,11 +3092,13 @@ export async function adminCreateOrUpdateProduct(data) {
     // Another product editor must not insert a variant with this SKU between check and save.
     if (await getRow('SELECT id FROM product_variants WHERE LOWER(sku)=LOWER(?)',[data.sku],tx)) throw new Error('SKU_TAKEN');
     let savedId=Number(data.id)||0;
+    if(await getRow('SELECT id FROM products WHERE LOWER(sku)=LOWER(?) AND id<>?',[data.sku,savedId],tx)) throw new Error('SKU_TAKEN');
     let current=null;
     if(savedId){
-      current=await getRow('SELECT id,reserved_stock FROM products WHERE id=?',[savedId],tx);
+      current=await getRow('SELECT id,sku,stock,active,reserved_stock FROM products WHERE id=?',[savedId],tx);
       if(!current) throw new Error('NOT_FOUND');
-      const activeVariantRows=await getRows('SELECT id,option_value,option_value_2,stock,reserved_stock,active FROM product_variants WHERE product_id=?',[savedId],tx);
+      const activeVariantRows=await getRows('SELECT id,sku,option_value,option_value_2,stock,reserved_stock,active FROM product_variants WHERE product_id=?',[savedId],tx);
+      if(data.expectedInventoryFingerprint!==undefined && data.expectedInventoryFingerprint!==productInventoryFingerprint(current,activeVariantRows))throw new Error('INVENTORY_CHANGED');
       // Editing visibility must not bypass the separate archive endpoint's reservation guard.
       if(!data.active && (Number(current.reserved_stock||0)>0 || activeVariantRows.some(v=>Number(v.reserved_stock||0)>0))) throw new Error('RESERVED_PRODUCT_VISIBILITY');
       if(Number(current.reserved_stock||0)>0 && hasVariants) throw new Error('RESERVED_STOCK_MODE_CHANGE');

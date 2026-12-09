@@ -139,6 +139,11 @@ test('real Manager can extend an existing two-photo product to six without repla
   const fields={_csrf:manager.csrf,name:'Extend-photo fixture',price:'35.00',costPrice:'10.00',stock:'8',reorderLevel:'0',automaticDiscountPercent:'0',sku:'EXTEND-PHOTO-FIXTURE',active:'on',newArrivalMode:'automatic'};
   const submit=async(extra,photos,cover)=>{
     const body=new FormData();
+    if(extra.id&&!Object.hasOwn(extra,'inventoryFingerprint')){
+      const page=await fetch(base+'/admin/products/'+extra.id+'/edit',{headers:{cookie:`sid=${manager.sid}`}});
+      assert.equal(page.status,200);const fingerprint=(await page.text()).match(/name="inventoryFingerprint" value="([a-f0-9]{64})"/);
+      assert.ok(fingerprint);extra={...extra,inventoryFingerprint:fingerprint[1]};
+    }
     for(const [key,value] of Object.entries({...fields,...extra})){
       if(Array.isArray(value)){for(const entry of value)body.append(key,String(entry));}
       else body.set(key,String(value));
@@ -430,4 +435,25 @@ test('Manager Design Studio saves major-unit threshold, rejects unreadable colou
  const invalid=await post({brandPrimary:'#FFFFFF',freeShippingAmount:'85.00'});assert.equal(invalid.status,400);assert.match(invalid.html,/value="85.00"/);assert.equal(await store.getSetting('appearance_free_shipping_minimum'),'7550');
  assert.equal((await post({freeShippingAmount:'-5'})).status,400);
  assert.equal((await post({freeShippingMinimum:'0'})).status,303);assert.equal(await store.getSetting('appearance_free_shipping_minimum'),'0');
+});
+
+
+test('manager HTTP edit rejects a stale or missing inventory fingerprint without losing restocked units',async()=>{
+ const product=await store.getProductBySlug('six-photo-fixture');
+ assert.ok(product);
+ const edit=await fetch(base+'/admin/products/'+product.id+'/edit',{headers:{cookie:`sid=${manager.sid}`}});
+ const token=(await edit.text()).match(/name="inventoryFingerprint" value="([a-f0-9]{64})"/)?.[1];assert.ok(token);
+ const original=Number(product.stock);
+ await store.restockProduct(product.id,2);
+ for(const fingerprint of [undefined,token]){
+  const body=new FormData();
+  const fields={_csrf:manager.csrf,id:product.id,name:product.name,price:'35.00',costPrice:'10.00',stock:String(original),reorderLevel:'0',automaticDiscountPercent:'0',sku:product.sku,active:'on',newArrivalMode:'automatic',imageUrl:product.image_url};
+  for(const [key,value] of Object.entries(fields))body.set(key,String(value));
+  for(const image of await store.listProductImages(product.id))body.append('galleryExistingUrl',image.image_url);
+  if(fingerprint)body.set('inventoryFingerprint',fingerprint);
+  const response=await fetch(base+'/admin/products/save',{method:'POST',headers:{cookie:`sid=${manager.sid}`},body,redirect:'manual'});
+  assert.equal(response.status,409);
+  assert.match(await response.text(),/Inventory changed after this form was opened/);
+  assert.equal(Number((await store.getProductById(product.id)).stock),original+2);
+ }
 });

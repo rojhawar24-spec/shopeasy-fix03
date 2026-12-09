@@ -7,17 +7,17 @@ import { parseCartProductId, parseCartVariantId, parseCartQuantity } from '../sr
 const server = fs.readFileSync(new URL('../src/server.js', import.meta.url), 'utf8');
 const handlerSource = server.slice(server.indexOf("app.post('/wishlist/toggle'"), server.indexOf("app.get('/cart'", server.indexOf("app.post('/wishlist/toggle'")));
 
-function makeHarness(body, sessionCart = []) {
+function makeHarness(body, sessionCart = [], {active=1,variants=[]}={}) {
   const record = { queries: [], saves: [], redirects: [], json: [], errors: [] };
   const routes = new Map();
-  const product = { id: 7, slug: 'test-item', name: 'Test Item', active: 1, available_stock: 10 };
+  const product = { id: 7, slug: 'test-item', name: 'Test Item', active, available_stock: 10 };
   const globals = {
     app: { post: (path, ...handlers) => routes.set(path, handlers.at(-1)) },
     cartLimiter: () => {}, requireAuth: () => {},
     parseCartProductId, parseCartVariantId, parseCartQuantity,
     cleanText: value => String(value ?? '').trim(),
     getProductById: async id => { record.queries.push(id); return id === 7 ? product : null; },
-    listProductVariants: async () => [],
+    listProductVariants: async () => variants,
     saveSessionCart: async (_session, cart) => record.saves.push(structuredClone(cart)),
     mutateSessionCart: async (_session, mutation) => {
       const cart=mutation(structuredClone(sessionCart));
@@ -98,4 +98,18 @@ test('R20 executable wishlist rejects invalid IDs before DB and accepts normal I
   await okay.invoke('/wishlist/toggle');
   assert.deepEqual(okay.req.session.wishlist,[7]);
   assert.equal(okay.record.json[0].saved,true);
+});
+
+
+test('archived cart item cannot be increased but can still be removed',async()=>{
+ const cart=[{productId:7,quantity:1}];
+ const update=makeHarness({productId:'7',quantity:'2'},cart,{active:0});
+ await update.invoke('/cart/update');assert.deepEqual(update.record.redirects,[[303,'/cart?cartError=unavailable']]);assert.equal(update.record.saves.length,0);
+ const remove=makeHarness({productId:'7',quantity:'0'},cart,{active:0});
+ await remove.invoke('/cart/update');assert.deepEqual(remove.req.session.cart,[]);
+});
+test('second option alone cannot silently select a conflicting variant ID',async()=>{
+ const variants=[{id:9,option_value:'M',option_value_2:'Blue',available_stock:4}];
+ const h=makeHarness({productId:'7',quantity:'1',variantId:'9',variantValue2:'Red'},[],{variants});
+ await h.invoke('/cart/add');assert.deepEqual(h.record.redirects,[[303,'/product/test-item?cartError=option']]);assert.equal(h.record.saves.length,0);
 });

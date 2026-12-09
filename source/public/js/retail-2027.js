@@ -166,7 +166,7 @@
     const storageKey='shopeasy-compare-2027';
     const compareSlug=url=>{
       const href=safeProductHref(url);if(!href)return '';
-      try{const slug=decodeURIComponent(href.slice('/product/'.length).split('?')[0]);return /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,99}$/.test(slug)?slug:'';}catch{return '';}
+      try{const slug=decodeURIComponent(href.slice('/product/'.length).split('?')[0]);return /^[\p{L}\p{N}][\p{L}\p{N}\p{M}._-]{0,99}$/u.test(slug)?slug:'';}catch{return '';}
     };
     const stored=safeSession.read(storageKey);
     let items=[];

@@ -61,3 +61,19 @@ test('compare route returns fresh public data, omits inactive records and reject
  assert.equal(result.code,200);assert.equal(result.cache,'private, no-store');
  assert.equal(result.body.results.length,1);assert.equal(result.body.results[0].price,'EUR 15');assert.equal(dbReads.length,2);
 });
+
+
+test('comparison accepts Unicode product slugs in all storefront languages',async()=>{
+ const slug='جل-کوردی';
+ const f=fixture('ckb');
+ f.add(encodeURIComponent(slug),'جل کوردی');
+ assert.equal(f.saved[0].slug,slug);
+ f.respond({results:[{slug,name:'جل کوردی',price:'€ 15',image:'/assets/new.png'}]});
+ await f.open();assert.ok(f.requested.url.includes('slug='+encodeURIComponent(slug)));
+ assert.equal(f.get('columns').children[0].children[2].textContent,'€ 15');
+ const route=server.slice(server.indexOf("app.get('/api/compare'"),server.indexOf("app.get('/product/:slug'"));
+ let handler;const app={get(_path,_limit,fn){handler=fn;},locals:{safeImageUrl:s=>s,effectivePrice:p=>p.price_cents}};
+ vm.runInNewContext(route,{app,searchLimiter:()=>{},getProductBySlug:async s=>({slug:s,name:'Fixture',active:1,price_cents:1500}),DEFAULT_STORE_CURRENCY:'EUR'});
+ let result;const res={locals:{appearance:{compare:true},currency:'EUR',formatPrice:n=>String(n)},set(){return this;},status(n){throw Error('Unexpected '+n);},json(value){result=value;}};
+ await handler({query:{slug}},res);assert.equal(result.results[0].slug,slug);
+});

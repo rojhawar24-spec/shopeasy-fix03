@@ -303,3 +303,27 @@ test('catalogue tie-breaks are stable across offset pages for simultaneous produ
     assert.deepEqual(pages,[...ids].reverse(),sort);
   }
 });
+
+
+test('stale absolute-stock editor cannot overwrite a concurrent restock or variant edit',async()=>{
+ const data=productData({name:'Audit stock edit',slug:'audit-stock-edit',sku:'AUDIT-STOCK-EDIT',stock:4});
+ const id=await adminCreateOrUpdateProduct(data);
+ const fingerprint=async()=>store.productInventoryFingerprint(await getProductById(id),await listProductVariants(id));
+ const stale=await fingerprint();
+ await store.restockProduct(id,3);
+ await assert.rejects(adminCreateOrUpdateProduct({...data,id,expectedInventoryFingerprint:stale}),{message:'INVENTORY_CHANGED'});
+ assert.equal(Number((await getProductById(id)).stock),7);
+ await adminCreateOrUpdateProduct({...data,id,stock:7,expectedInventoryFingerprint:await fingerprint(),variants:[{value:'S',stock:2},{value:'M',stock:5}]});
+ const variants=await listProductVariants(id),before=await fingerprint();
+ await store.restockProductVariant(variants[0].id,3);
+ await assert.rejects(adminCreateOrUpdateProduct({...data,id,variants:[{value:'S',stock:2},{value:'M',stock:5}],expectedInventoryFingerprint:before}),{message:'INVENTORY_CHANGED'});
+ assert.equal(Number((await listProductVariants(id))[0].stock),5);
+});
+
+test('same-table SKU checks reject case-only duplicates inside the write transaction',async()=>{
+ const data=productData({name:'Audit case SKU',slug:'audit-case-sku',sku:'Audit-Case-SKU',stock:2});
+ const id=await adminCreateOrUpdateProduct(data);
+ await assert.rejects(adminCreateOrUpdateProduct({...data,slug:'audit-case-sku-second',sku:'AUDIT-CASE-SKU'}),{message:'SKU_TAKEN'});
+ await adminCreateOrUpdateProduct({...data,id,sku:'AUDIT-CASE-SKU'});
+ assert.equal((await getProductById(id)).sku,'AUDIT-CASE-SKU');
+});
