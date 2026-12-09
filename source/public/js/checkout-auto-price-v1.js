@@ -7,44 +7,89 @@ const fields=['shippingCountry','shippingCity','shippingPostalCode'].map(n=>form
 const locale=(document.documentElement.lang||'en').split('-')[0];
 const retry=form.querySelector('[data-checkout-price-retry]');
 const words={kmr:['بهایێ گەهاندنێ و باج دهێنە حیسابکرن…','وەلات و باژێرێ خۆ بنڤیسە.','حیسابکرنا بها بەردەست نینە. تکایە دووبارە هەول بدە.','کۆیێ گشتی یێ دووماهیێ'],nl:['Bezorgkosten en btw berekenen…','Vul je land en stad in.','Prijsberekening mislukt. Probeer opnieuw.','Definitieve totaalprijs'],ckb:['حیسابکردنی باج و گەیاندن…','وڵات و شار بنووسە.','حیسابکردن سەرکەوتوو نەبوو.','کۆی گشتی کۆتایی'],fr:['Calcul de la livraison et des taxes…','Indiquez le pays et la ville.','Calcul indisponible. Réessayez.','Total définitif'],ar:['جارٍ حساب التوصيل والضريبة…','أدخل البلد والمدينة.','تعذر الحساب. حاول مجدداً.','الإجمالي النهائي']}[locale]||['Calculating delivery and tax…','Enter your country and city.','Pricing unavailable. Please try again.','Final total'];
-let timer,version=0,queue=Promise.resolve(),validUntil=0;
-const key=()=>fields.map(f=>f.value.trim()).join('\u001f');
+// Keep the displayed cart and server quote in the same immutable pricing snapshot.
+const reviewCopy={
+ kmr:['سەبەت هاتە گۆهۆڕین. تکایە سەبەتێ خۆ بپشکنە.','سەبەتێ بپشکنە'],
+ nl:['Je winkelmand is gewijzigd. Controleer je winkelmand voordat je verdergaat.','Winkelmand controleren'],
+ ckb:['سەبەتەکەت گۆڕاوە. تکایە پێش بەردەوامبوون سەبەتەکەت بپشکنە.','پشکنینی سەبەتە'],
+ fr:['Votre panier a changé. Vérifiez-le avant de continuer.','Vérifier le panier'],
+ ar:['تغيّرت سلة التسوق. راجعها قبل المتابعة.','مراجعة السلة']
+}[locale]||['Your cart has changed. Review it before continuing.','Review cart'];
 const summary=document.querySelector('.checkout-summary-v5');
-const finalLabel=label.dataset.finalLabel;
-const priceNote=document.querySelector('.checkout-price-note span');
-if(!summary)return;
-function invalidate(){quote.value='';validUntil=0;button.disabled=true;label.textContent=words[0];amount.textContent='';summary.querySelectorAll('[data-checkout-estimate]').forEach(el=>el.hidden=false);}
+const fingerprint=form.dataset.cartFingerprint;
+if(!summary||!fingerprint||fields.some(f=>!f))return;
+const finalLabel=label.dataset.finalLabel,priceNote=document.querySelector('.checkout-price-note span');
+const subtotalRow=summary.querySelector('[data-checkout-subtotal]');
+const totalRow=summary.querySelector('.summary-row.total');
+const shippingRow=summary.querySelector('[data-checkout-shipping]');
+const taxRow=summary.querySelector('[data-checkout-tax]');
+const discounts=[
+ ['[data-checkout-automatic-discount]','automaticDiscount'],
+ ['[data-checkout-coupon-discount]','discount'],
+ ['[data-checkout-bundle-discount]','bundleDiscount']
+].map(([selector,field])=>[summary.querySelector(selector),field]);
+const retryLabel=retry?.textContent||'';
+let timer,version=0,queue=Promise.resolve(),validUntil=0,reviewRequired=false;
+const key=()=>fields.map(f=>f.value.trim()).join('\u001f');
+const setAmount=(row,value)=>{const el=row?.querySelector('strong');if(el)el.textContent=value;};
+const setLabel=(row,value)=>{const el=row?.querySelector('span');if(el)el.textContent=value;};
+function invalidate(){
+ quote.value='';validUntil=0;button.disabled=true;label.textContent=words[0];amount.textContent='';
+ // A previous destination's amounts must never remain labelled "final".
+ setAmount(totalRow,'—');setLabel(totalRow,totalRow?.dataset.label||words[3]);
+ setAmount(shippingRow,'—');setLabel(shippingRow,shippingRow?.dataset.label||'');
+ if(taxRow)taxRow.hidden=true;
+ summary.querySelectorAll('[data-checkout-estimate]').forEach(el=>el.hidden=true);
+ if(priceNote)priceNote.textContent=words[0];
+}
+function reviewCart(){
+ reviewRequired=true;invalidate();setAmount(subtotalRow,'—');
+ for(const [row] of discounts)setAmount(row,'—');
+ status.textContent=reviewCopy[0];if(priceNote)priceNote.textContent=reviewCopy[0];
+ if(retry){retry.hidden=false;retry.textContent=reviewCopy[1];}
+}
 function schedule(){
- clearTimeout(timer);const current=++version;invalidate();if(retry)retry.hidden=true;
- if(!fields[0].value.trim()||!fields[1].value.trim()){status.textContent=words[1];return;}
+ if(reviewRequired)return;
+ clearTimeout(timer);const current=++version;invalidate();
+ if(retry){retry.hidden=true;retry.textContent=retryLabel;}
+ if(!fields[0].value.trim()||!fields[1].value.trim()){
+  status.textContent=words[1];if(priceNote)priceNote.textContent=words[1];return;
+ }
  status.textContent=words[0];
  timer=setTimeout(()=>{queue=queue.catch(()=>{}).then(async()=>{
   if(current!==version)return;
   const snapshot=key(),body=new URLSearchParams();
   fields.forEach(f=>body.set(f.name,f.value));body.set('_csrf',form.elements._csrf.value);
+  const controller=new AbortController();
+  // Bound both the response and body read. Keep requests serialized because
+  // the server persists one quote per session; it also validates every POST.
+  const timeout=setTimeout(()=>controller.abort(),15000);
   try{
-   const res=await fetch('/checkout-price',{method:'POST',body,credentials:'same-origin',cache:'no-store',headers:{Accept:'application/json'}});
+   const res=await fetch('/checkout-price',{method:'POST',body,credentials:'same-origin',cache:'no-store',signal:controller.signal,headers:{Accept:'application/json'}});
    if(!res.ok)throw Error('quote');
    const data=await res.json();
-   if(current!==version||snapshot!==key())return;
-   if(!data.quoteId||!data.total)throw Error('quote');
-   const subtotalRow=summary.querySelector('[data-checkout-subtotal]');if(subtotalRow)subtotalRow.querySelector('strong').textContent=data.subtotal;
-   const totalRow=summary.querySelector('.summary-row.total');
-   const shippingRow=summary.querySelector('[data-checkout-shipping]');
-   const taxRow=summary.querySelector('[data-checkout-tax]');
-   if(shippingRow){shippingRow.querySelector('strong').textContent=data.shipping;shippingRow.querySelector('span').textContent=shippingRow.dataset.label;}
-   if(taxRow){taxRow.hidden=data.taxRate===null;taxRow.querySelector('span').textContent=(data.taxIncluded?taxRow.dataset.included:taxRow.dataset.added)+' ('+data.taxRate+'%)';taxRow.querySelector('strong').textContent=data.tax;}
-   if(totalRow){totalRow.querySelector('span').textContent=words[3];totalRow.querySelector('strong').textContent=data.total;}
-   summary.querySelectorAll('[data-checkout-estimate]').forEach(el=>el.hidden=true);
-   if(priceNote)priceNote.textContent=(data.taxRate===null?'':(data.taxIncluded?'VAT included: ':'VAT added: ')+data.taxRate+'% · ')+words[3]+': '+data.total;
+   if(current!==version||snapshot!==key()||controller.signal.aborted)return;
+   if(!data.quoteId||!data.total||typeof data.cartFingerprint!=='string')throw Error('quote');
+   if(data.cartFingerprint!==fingerprint){reviewCart();return;}
+   setAmount(subtotalRow,data.subtotal);
+   for(const [row,field] of discounts){if(row)setAmount(row,'− '+data[field]);}
+   setAmount(shippingRow,data.shipping);setLabel(shippingRow,shippingRow?.dataset.label||'');
+   if(taxRow){
+    taxRow.hidden=data.taxRate===null;
+    setLabel(taxRow,(data.taxIncluded?taxRow.dataset.included:taxRow.dataset.added)+' ('+data.taxRate+'%)');
+    setAmount(taxRow,data.tax);
+   }
+   setLabel(totalRow,words[3]);setAmount(totalRow,data.total);
+   if(priceNote)priceNote.textContent=(data.taxRate===null?'':(data.taxIncluded?taxRow?.dataset.included:taxRow?.dataset.added)+' '+data.taxRate+'% · ')+words[3]+': '+data.total;
    label.textContent=finalLabel;amount.textContent=data.total;quote.value=data.quoteId;validUntil=Date.now()+14*60*1000;
    status.textContent=words[3]+': '+data.total;button.disabled=false;
-  }catch(e){if(current===version){status.textContent=words[2];button.disabled=true;if(retry)retry.hidden=false;}}
+  }catch(e){if(current===version){status.textContent=words[2];if(priceNote)priceNote.textContent=words[2];button.disabled=true;if(retry)retry.hidden=false;}}
+  finally{clearTimeout(timeout);}
  });},350);
 }
 fields.forEach(f=>{f.addEventListener('input',schedule);f.addEventListener('change',schedule);});
-form.addEventListener('submit',e=>{if(!quote.value||Date.now()>=validUntil){e.preventDefault();e.stopImmediatePropagation();schedule();}},true);
-retry?.addEventListener('click',schedule);
+form.addEventListener('submit',e=>{if(reviewRequired||!quote.value||Date.now()>=validUntil){e.preventDefault();e.stopImmediatePropagation();if(!reviewRequired)schedule();}},true);
+retry?.addEventListener('click',()=>{if(reviewRequired){window.location.assign('/cart');return;}schedule();});
 window.addEventListener('pageshow',schedule);
 schedule();
 })();
