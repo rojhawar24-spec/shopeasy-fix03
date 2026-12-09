@@ -1,5 +1,5 @@
 import { SUPPORTED_CURRENCIES, isValidCurrency, currencyMinorUnitDigits } from './security.js';
-import { DEFAULT_STORE_CURRENCY } from './store-config.js';
+import { DEFAULT_STORE_CURRENCY, SUPPORTED_UI_LOCALES } from './store-config.js';
 
 // Cache formatting machinery only, never amounts, prices, cookies or customer data.
 // The key space is restricted to the supported currency list. Each localized
@@ -21,7 +21,7 @@ export function createPriceFormatter(locale='en-GB'){
   };
 }
 
-const POLICY_LOCALES=Object.freeze(['en','ckb','ar','nl','fr']);
+const POLICY_LOCALES=SUPPORTED_UI_LOCALES;
 export async function readPolicySet(fields,readSetting){
   const entries=await Promise.all(Object.entries(fields).map(async ([field,key])=>[
     field,Object.fromEntries(await Promise.all(POLICY_LOCALES.map(async locale=>[

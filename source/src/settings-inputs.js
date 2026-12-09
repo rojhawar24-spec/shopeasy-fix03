@@ -1,4 +1,5 @@
 import { cleanText, isValidCurrency, normalizeDeliveryCountries } from './security.js';
+import { SUPPORTED_UI_LOCALES } from './store-config.js';
 
 // Settings can be submitted by an older tab, a disabled field, or a form that
 // intentionally omits a field. Missing configuration should not make an
@@ -53,4 +54,26 @@ export function isCurrencySensitiveCoupon(coupon) {
   const type = String(coupon?.type ?? '');
   const minimum = Number(coupon?.min_subtotal_cents ?? coupon?.minSubtotalCents ?? 0);
   return type === 'fixed' || (Number.isFinite(minimum) && minimum > 0);
+}
+
+
+// A language's policy is an independent setting. Only fields that were actually
+// submitted may replace stored text; an explicit empty field clears that translation.
+export function readPolicyForm(body, fields, { draft=false }={}) {
+  const policies={},entries=[];
+  let valid=true;
+  for(const [field,baseKey] of Object.entries(fields)){
+    policies[field]={};
+    const max=field==='shipping'||field==='returns'?8000:12000;
+    for(const locale of SUPPORTED_UI_LOCALES){
+      const name=field+'Policy'+(locale==='en'?'':locale[0].toUpperCase()+locale.slice(1));
+      if(!Object.hasOwn(body,name))continue;
+      const raw=body[name];
+      if(typeof raw!=='string'||raw.length>max){valid=false;continue;}
+      const value=draft?raw:cleanText(raw,max);
+      policies[field][locale]=value;
+      entries.push([locale==='en'?baseKey:baseKey+'_'+locale,value]);
+    }
+  }
+  return {policies,entries,valid};
 }

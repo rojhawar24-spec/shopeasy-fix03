@@ -53,7 +53,7 @@ import { recordLoginFailure } from './services/security-events.js';
 import { DEFAULT_STORE_CURRENCY, SUPPORTED_UI_LOCALES, UI_LOCALE_OPTIONS, getDefaultUiLocale, getIntlLocaleForUi, getUiLanguagePreferences, getStoreName, getStoreTimezone } from './store-config.js';
 import { normalizeNewArrivalInput, productArrivalKey } from './product-arrival-policy.js';
 import { resolvePublicBaseUrl, warnIfProductionBaseUrlMisconfigured } from './startup-config.js';
-import { resolveSettingsCurrency, resolveDeliveryCountries, readSettingsStringField, CURRENCY_SENSITIVE_COUPON_WHERE } from './settings-inputs.js';
+import { resolveSettingsCurrency, resolveDeliveryCountries, readSettingsStringField, CURRENCY_SENSITIVE_COUPON_WHERE, readPolicyForm } from './settings-inputs.js';
 import { readShopFilters, normalizeCatalogSort } from './shop-filters.js';
 import { normalizeAppearance, appearanceCss, APPEARANCE_SWITCHES, validPrimary, safeHex, allowedFonts } from './store-appearance.js';
 import { emailAddress, validActionToken, subscribeNewsletter, confirmNewsletter, unsubscribeNewsletter, createStockAlert, confirmStockAlert, claimStockAlerts, finishStockAlert, userCanReview, submitVerifiedReview, visibleReviews, reviewSummary, pendingReviews, reviewModerationRevision, reviewModerationCounts, moderateReview, createNewsletterCampaign, listNewsletterCampaigns, newsletterSubscriberCount, newsletterSubscriberActive, claimNewsletterBatch, finishNewsletterDelivery } from './customer-engagement.js';
@@ -1007,7 +1007,7 @@ async function buildAdminSettingsData(overrides={}) {
   const uiEnabledLocales=Array.isArray(overrides.uiEnabledLocales)?normalizeUiLocalesForForm(overrides.uiEnabledLocales):uiLanguagePreferences.enabledLocales;
   const policies={...dbPolicies,...(overrides.policies||{})};
   for(const field of Object.keys(POLICY_FIELDS)) policies[field]={...dbPolicies[field],...(overrides.policies?.[field]||{})};
-  return {launch,storeName:dbStoreName,currency,storedCurrency:currency,uiDefaultLocale,uiEnabledLocales,uiLocaleOptions:UI_LOCALE_OPTIONS,availableCurrencies:SUPPORTED_CURRENCIES,currencyProductCount,currencyCouponCount,currencyOrderCount,currencyOrderCurrencies,currencyChangeBlockedByOrders,currencyChangeNeedsReview:false,currencyPriceReviewRequired,confirmCurrencyPriceReview:false,currencyChanged:false,deliveryCountriesWarning:false,shippingRulesReset:false,marketSetupMode:normalizeMarketSetupMode(marketSetupMode),effectiveMarketSetupMode:launch.marketSetupMode,marketSetupModes:MARKET_SETUP_MODES,legalName:dbLegalName,businessAddress:dbBusinessAddress,supportEmail:dbSupportEmail,businessPhone:dbBusinessPhone,enterpriseNumber:dbEnterpriseNumber,vatNumber:dbVatNumber,shippingFeeCents:Math.max(0,Number(dbShippingFeeCents)||0),deliveryCountries:dbDeliveryCountries,shippingZoneRules:dbShippingZoneRules,taxRules:dbTaxRules,pricingRulesWarning:!launch.pricingRulesValid,pricesIncludeTax:pricesSetting==='1',paymentMode:paymentConfig.mode,paymentProvider:paymentConfig.provider,paymentMerchantCountry:paymentConfig.merchantCountry,paymentStatus:paymentConfig.status,paymentProviders:PAYMENT_PROVIDER_DIRECTORY,merchantCountries:MERCHANT_COUNTRY_OPTIONS,bankContactName:paymentConfig.bankContactName,bankContactEmail:paymentConfig.bankContactEmail,bankContactPhone:paymentConfig.bankContactPhone,bankContactReference:paymentConfig.bankContactReference,bankTransferEnabled:paymentConfig.bankTransfer.enabled,bankTransferBankName:paymentConfig.bankTransfer.bankName,bankTransferAccountHolder:paymentConfig.bankTransfer.accountHolder,bankTransferAccount:paymentConfig.bankTransfer.account,bankTransferBic:paymentConfig.bankTransfer.bic,bankTransferInstructions:paymentConfig.bankTransfer.instructions,bankTransferReady:paymentConfig.bankTransfer.ready,paymentModes:PAYMENT_MODES,paymentProviderIds:PAYMENT_PROVIDER_IDS,featureStoriesEnabled:dbFeatures[0]!=='0',featureWishlistEnabled:dbFeatures[1]!=='0',featureAutocompleteEnabled:dbFeatures[2]!=='0',featureRelatedProductsEnabled:dbFeatures[3]!=='0',emailEnabled:emailEnabled(),sellableProductCount:launch.sellableProductCount,storeReady:launch.ready,policies,policyLocales,...overrides,privacyPolicy:overrides.policies?.privacy?.en??dbPolicies.privacy.en,termsPolicy:overrides.policies?.terms?.en??dbPolicies.terms.en,shippingPolicy:overrides.policies?.shipping?.en??dbPolicies.shipping.en,returnsPolicy:overrides.policies?.returns?.en??dbPolicies.returns.en};
+  return {launch,storeName:dbStoreName,currency,storedCurrency:currency,uiDefaultLocale,uiEnabledLocales,uiLocaleOptions:UI_LOCALE_OPTIONS,availableCurrencies:SUPPORTED_CURRENCIES,currencyProductCount,currencyCouponCount,currencyOrderCount,currencyOrderCurrencies,currencyChangeBlockedByOrders,currencyChangeNeedsReview:false,currencyPriceReviewRequired,confirmCurrencyPriceReview:false,currencyChanged:false,deliveryCountriesWarning:false,shippingRulesReset:false,marketSetupMode:normalizeMarketSetupMode(marketSetupMode),effectiveMarketSetupMode:launch.marketSetupMode,marketSetupModes:MARKET_SETUP_MODES,legalName:dbLegalName,businessAddress:dbBusinessAddress,supportEmail:dbSupportEmail,businessPhone:dbBusinessPhone,enterpriseNumber:dbEnterpriseNumber,vatNumber:dbVatNumber,shippingFeeCents:Math.max(0,Number(dbShippingFeeCents)||0),deliveryCountries:dbDeliveryCountries,shippingZoneRules:dbShippingZoneRules,taxRules:dbTaxRules,pricingRulesWarning:!launch.pricingRulesValid,pricesIncludeTax:pricesSetting==='1',paymentMode:paymentConfig.mode,paymentProvider:paymentConfig.provider,paymentMerchantCountry:paymentConfig.merchantCountry,paymentStatus:paymentConfig.status,paymentProviders:PAYMENT_PROVIDER_DIRECTORY,merchantCountries:MERCHANT_COUNTRY_OPTIONS,bankContactName:paymentConfig.bankContactName,bankContactEmail:paymentConfig.bankContactEmail,bankContactPhone:paymentConfig.bankContactPhone,bankContactReference:paymentConfig.bankContactReference,bankTransferEnabled:paymentConfig.bankTransfer.enabled,bankTransferBankName:paymentConfig.bankTransfer.bankName,bankTransferAccountHolder:paymentConfig.bankTransfer.accountHolder,bankTransferAccount:paymentConfig.bankTransfer.account,bankTransferBic:paymentConfig.bankTransfer.bic,bankTransferInstructions:paymentConfig.bankTransfer.instructions,bankTransferReady:paymentConfig.bankTransfer.ready,paymentModes:PAYMENT_MODES,paymentProviderIds:PAYMENT_PROVIDER_IDS,featureStoriesEnabled:dbFeatures[0]!=='0',featureWishlistEnabled:dbFeatures[1]!=='0',featureAutocompleteEnabled:dbFeatures[2]!=='0',featureRelatedProductsEnabled:dbFeatures[3]!=='0',emailEnabled:emailEnabled(),sellableProductCount:launch.sellableProductCount,storeReady:launch.ready,policies,policyLocales,...overrides,policies,privacyPolicy:overrides.policies?.privacy?.en??dbPolicies.privacy.en,termsPolicy:overrides.policies?.terms?.en??dbPolicies.terms.en,shippingPolicy:overrides.policies?.shipping?.en??dbPolicies.shipping.en,returnsPolicy:overrides.policies?.returns?.en??dbPolicies.returns.en};
 }
 
 function normalizeUiLocalesForForm(value) {
@@ -3789,6 +3789,7 @@ app.get('/admin/appearance',requireManager,async(req,res)=>render(res,'admin/app
 app.post('/admin/appearance',requireManager,upload.single('shopLogo'),verifyCsrf,async(req,res)=>{
   const body=req.body||{};
   const appearance=res.locals.appearance;
+  const appearanceFieldTypesValid=['brandPrimary','brandAccent','font','freeShippingMinimum','freeShippingAmount','removeLogo',...Object.keys(APPEARANCE_SWITCHES)].every(key=>!Object.hasOwn(body,key)||typeof body[key]==='string');
   const primary=String(body.brandPrimary||'').trim();
   const accent=String(body.brandAccent||'').trim();
   const font=String(body.font||'').trim();
@@ -3799,7 +3800,7 @@ app.post('/admin/appearance',requireManager,upload.single('shopLogo'),verifyCsrf
   const draft={...appearance,brandPrimary:safeHex(primary,appearance.brandPrimary),brandAccent:safeHex(accent,appearance.brandAccent),font:allowedFonts.includes(font)?font:appearance.font,freeShippingAmount:majorSubmitted&&typeof body.freeShippingAmount==='string'?body.freeShippingAmount.slice(0,24):formatMoneyInput(Number.isSafeInteger(minInt)&&minInt>=0?minInt:appearance.freeShippingMinimum,res.locals.currency)};
   for(const key of Object.keys(APPEARANCE_SWITCHES))draft[key]=body[key]==='on';
   const fail=(status,error)=>render(res.status(status),'admin/appearance',{saved:false,error,appearanceDraft:draft,retryLogo:Boolean(req.file)});
-  if(!validPrimary(primary)||safeHex(accent,'')!==accent.toUpperCase()||!allowedFonts.includes(font)||
+  if(!appearanceFieldTypesValid||!validPrimary(primary)||safeHex(accent,'')!==accent.toUpperCase()||!allowedFonts.includes(font)||
     !legacyValid||!Number.isSafeInteger(minInt)||minInt<0||minInt>100000000||
     (body.removeLogo==='1'&&req.file)){
     return fail(400,'Check the colour contrast, highlight, font and threshold. Choose upload OR remove logo, not both.');
@@ -3937,13 +3938,14 @@ app.post('/admin/branding',requireManager,upload.single('heroImage'),verifyCsrf,
   const removeHeroImage=req.body.removeHeroImage==='1';
   const locales={};
   const limits={eyebrow:80,title:90,accent:90,description:500};
-  let invalid=!rawStoreName||rawStoreName.length>100||Boolean(uploadFailure)||(removeHeroImage&&Boolean(req.file));
+  let invalid=typeof req.body.storeName!=='string'||!storeName||rawStoreName.length>100||Boolean(uploadFailure)||(removeHeroImage&&Boolean(req.file))||(Object.hasOwn(req.body,'removeHeroImage')&&typeof req.body.removeHeroImage!=='string');
   for(const code of BRANDING_LOCALES){
     locales[code]={};
     for(const field of BRANDING_FIELDS){
-      const raw=String(req.body[`hero${field[0].toUpperCase()}${field.slice(1)}_${code}`]??'').trim();
-      if(!raw||raw.length>limits[field]) invalid=true;
+      const value=req.body[`hero${field[0].toUpperCase()}${field.slice(1)}_${code}`];
+      const raw=typeof value==='string'?value.trim():'';
       locales[code][field]=cleanText(raw,limits[field]);
+      if(!locales[code][field]||raw.length>limits[field]) invalid=true;
     }
   }
   const heroImageMode=removeHeroImage?'catalogue':uploadedHeroImage?'custom':oldHeroImageMode==='custom'?'custom':'catalogue';
@@ -3953,7 +3955,7 @@ app.post('/admin/branding',requireManager,upload.single('heroImage'),verifyCsrf,
   const submitted={storeName,locales,heroImage:oldHeroImageMode==='custom'?oldHeroImage:'',heroImageMode:oldHeroImageMode==='custom'?'custom':'catalogue'};
   if(invalid){
     if(uploadedHeroImage) await deleteUploadedAsset(uploadedHeroImage).catch(error=>logOperationalFailure('Uncommitted hero image cleanup',error));
-    const error=uploadFailure||((removeHeroImage&&req.file)?'Choose either a new hero image or remove the current image, not both.':'Enter a store name and all four homepage text fields in English, Sorani, Arabic and Dutch. Keep each field within its character limit.');
+    const error=uploadFailure||((removeHeroImage&&req.file)?'Choose either a new hero image or remove the current image, not both.':'Enter a store name and all four homepage text fields in every supported language. Keep each field within its character limit.');
     return res.status(400).render('admin/branding',{branding:await loadBrandingFormData(submitted),saved:false,error});
   }
   const entries=[['store_name',storeName],['hero_image',heroImage],['hero_image_mode',heroImageMode]];
@@ -3991,12 +3993,7 @@ app.post('/admin/settings',requireManager,async(req,res)=>{
   const body=req.body||{};
   const draftText=(value,max)=>typeof value==='string'?value.slice(0,max):'';
   let currencyDraft=DEFAULT_STORE_CURRENCY;
-  let policies={
-    privacy:{en:draftText(body.privacyPolicy,12000),ckb:draftText(body.privacyPolicyCkb,12000),ar:draftText(body.privacyPolicyAr,12000),nl:draftText(body.privacyPolicyNl,12000),fr:draftText(body.privacyPolicyFr,12000)},
-    terms:{en:draftText(body.termsPolicy,12000),ckb:draftText(body.termsPolicyCkb,12000),ar:draftText(body.termsPolicyAr,12000),nl:draftText(body.termsPolicyNl,12000),fr:draftText(body.termsPolicyFr,12000)},
-    shipping:{en:draftText(body.shippingPolicy,8000),ckb:draftText(body.shippingPolicyCkb,8000),ar:draftText(body.shippingPolicyAr,8000),nl:draftText(body.shippingPolicyNl,8000),fr:draftText(body.shippingPolicyFr,8000)},
-    returns:{en:draftText(body.returnsPolicy,8000),ckb:draftText(body.returnsPolicyCkb,8000),ar:draftText(body.returnsPolicyAr,8000),nl:draftText(body.returnsPolicyNl,8000),fr:draftText(body.returnsPolicyFr,8000)}
-  };
+  let policies=readPolicyForm(body,POLICY_FIELDS,{draft:true}).policies;
   let failureStage='normalize-submitted-form';
   let submitted={
     storeName:storeNameFallback,
@@ -4035,12 +4032,8 @@ app.post('/admin/settings',requireManager,async(req,res)=>{
   };
   try {
     currencyDraft=cleanText(body.currency,3).toUpperCase()||DEFAULT_STORE_CURRENCY;
-    policies={
-      privacy:{en:cleanText(body.privacyPolicy,12000),ckb:cleanText(body.privacyPolicyCkb,12000),ar:cleanText(body.privacyPolicyAr,12000),nl:cleanText(body.privacyPolicyNl,12000),fr:cleanText(body.privacyPolicyFr,12000)},
-      terms:{en:cleanText(body.termsPolicy,12000),ckb:cleanText(body.termsPolicyCkb,12000),ar:cleanText(body.termsPolicyAr,12000),nl:cleanText(body.termsPolicyNl,12000),fr:cleanText(body.termsPolicyFr,12000)},
-      shipping:{en:cleanText(body.shippingPolicy,8000),ckb:cleanText(body.shippingPolicyCkb,8000),ar:cleanText(body.shippingPolicyAr,8000),nl:cleanText(body.shippingPolicyNl,8000),fr:cleanText(body.shippingPolicyFr,8000)},
-      returns:{en:cleanText(body.returnsPolicy,8000),ckb:cleanText(body.returnsPolicyCkb,8000),ar:cleanText(body.returnsPolicyAr,8000),nl:cleanText(body.returnsPolicyNl,8000),fr:cleanText(body.returnsPolicyFr,8000)}
-    };
+    const policyForm=readPolicyForm(body,POLICY_FIELDS);
+    policies=policyForm.policies;
     submitted={...submitted,currency:isValidCurrency(currencyDraft)?currencyDraft:DEFAULT_STORE_CURRENCY,
       legalName:cleanText(body.legalName,160),businessAddress:cleanText(body.businessAddress,500),
       supportEmail:cleanText(body.supportEmail,160).toLowerCase(),businessPhone:cleanText(body.businessPhone,40),
@@ -4161,13 +4154,9 @@ app.post('/admin/settings',requireManager,async(req,res)=>{
     // Policy completeness belongs to the launch gate, not draft persistence.
     // Values are already normalized and bounded above, so even a partial draft may
     // be saved without making checkout ready or exposing that draft publicly.
-    const policyVersionsValid=Object.entries(policies).every(([field,versions])=>
-      Object.entries(versions).every(([locale,value])=>
-        ['privacy','terms','shipping','returns'].includes(field) &&
-        ['en','ckb','ar','nl','fr'].includes(locale) && typeof value==='string' &&
-        value.length<=(field==='shipping'||field==='returns'?8000:12000)
-      )
-    );
+    const policyVersionsValid=policyForm.valid;
+    const legalFieldNames=['legalName','businessAddress','supportEmail','businessPhone','enterpriseNumber','vatNumber'];
+    const legalFieldTypesValid=legalFieldNames.every(key=>!Object.hasOwn(body,key)||typeof body[key]==='string');
     // A store can always save a draft. When changing currency, product/coupon presence
     // is allowed and those values are precision-rescaled; historic orders retain their
     // recorded currency. To keep the current single-currency aggregates mathematically
@@ -4218,7 +4207,7 @@ app.post('/admin/settings',requireManager,async(req,res)=>{
     const inputIsValid=Boolean(
       currencyInput.valid&&isValidCurrency(currency)&&uiLanguagesValid&&supportEmailValid&&businessPhoneValid&&shippingFeeValid&&
       paymentModeValid&&paymentProviderValid&&paymentMerchantCountryValid&&bankContactFieldTypesValid&&bankContactEmailValid&&bankContactPhoneValid&&bankTransferConfigValid&&
-      submittedShippingFee.valid&&submittedShippingRules.valid&&submittedTaxRules.valid&&shippingRulesValid&&taxRulesValid&&policyVersionsValid&&!(currency!==oldCurrency&&currencyChangeBlockedByOrders)
+      submittedShippingFee.valid&&submittedShippingRules.valid&&submittedTaxRules.valid&&shippingRulesValid&&taxRulesValid&&policyVersionsValid&&legalFieldTypesValid&&!(currency!==oldCurrency&&currencyChangeBlockedByOrders)
     );
     if(!inputIsValid){
       failureStage='render-validation-feedback';
@@ -4240,6 +4229,7 @@ app.post('/admin/settings',requireManager,async(req,res)=>{
       if(!shippingRulesValid) invalidFields.push(`regional delivery rules (${shippingRulesValidation.errors.join('; ')||'textarea exceeds 25,000 characters'})`);
       if(!taxRulesValid) invalidFields.push(`regional tax rules (${taxRulesValidation.errors.join('; ')||'textarea exceeds 25,000 characters'})`);
       if(!policyVersionsValid) invalidFields.push('policy text length or field values');
+      if(!legalFieldTypesValid) invalidFields.push('business contact or legal field values');
       const validationMessage=currency!==oldCurrency&&currencyChangeBlockedByOrders
         ? 'Store currency was not changed because the selected currency does not match every historical order. Sales, customer and profit reports currently assume one currency. Choose the currency used by every existing order; your order totals will not be converted.'
         : `Please check: ${invalidFields.join(', ')||'the submitted settings'}. Incomplete business details, missing products, and missing delivery countries may be saved as a draft; launch requirements block checkout, not saving.`;
@@ -4253,13 +4243,10 @@ app.post('/admin/settings',requireManager,async(req,res)=>{
       bank_transfer_enabled:bankTransferEnabled&&bankTransferConfig.ready?'1':'0',bank_transfer_bank_name:bankTransferConfig.bankName,
       bank_transfer_account_holder:bankTransferConfig.accountHolder,bank_transfer_account:bankTransferConfig.account,
       bank_transfer_bic:bankTransferConfig.bic,bank_transfer_instructions:bankTransferConfig.instructions};
-    for(const [field,baseKey] of Object.entries(POLICY_FIELDS)){
-      entries[baseKey]=policies[field].en;
-      entries[`${baseKey}_ckb`]=policies[field].ckb;
-      entries[`${baseKey}_ar`]=policies[field].ar;
-      entries[`${baseKey}_nl`]=policies[field].nl;
-      entries[`${baseKey}_fr`]=policies[field].fr;
-    }
+    // Do not write omitted fields: an older/partial form must not clear a
+    // policy or legal detail that another Manager has already saved.
+    for(const [key,value] of policyForm.entries)entries[key]=value;
+    for(const [field,key] of Object.entries({legalName:'legal_name',businessAddress:'business_address',supportEmail:'support_email',businessPhone:'business_phone',enterpriseNumber:'enterprise_number',vatNumber:'vat_number'}))if(!Object.hasOwn(body,field))delete entries[key];
     const currencyChangedWithAmounts=currency!==oldCurrency&&(currencyProductsCount>0||currencyCouponsCount>0);
     // Any re-denominated product/coupon money must be manually reviewed before
     // checkout can reopen. Existing order snapshots remain untouched.
@@ -4286,7 +4273,7 @@ app.post('/admin/settings',requireManager,async(req,res)=>{
       }
     }
     failureStage='write-audit-event';
-    await safeAudit(req.user.id,'settings_updated','store',null,{storeName,currency,paymentMode,paymentProvider,paymentMerchantCountry,deliveryCountryCount:effectiveDeliveryCountries.length,shippingRuleCount:shippingRulesValidation.rules.length,taxRuleCount:taxRulesValidation.rules.length,policyLocales:['en','ckb','ar','nl','fr'],uiDefaultLocale,uiEnabledLocales,currencyAmountReviewRequired:currencyChangedWithAmounts,currencyOrdersPreserved:currencyOrdersCount, currencyProductsRescaled:currencyProductsCount, currencyCouponsRescaled:currencyCouponsCount});
+    await safeAudit(req.user.id,'settings_updated','store',null,{storeName,currency,paymentMode,paymentProvider,paymentMerchantCountry,deliveryCountryCount:effectiveDeliveryCountries.length,shippingRuleCount:shippingRulesValidation.rules.length,taxRuleCount:taxRulesValidation.rules.length,policyLocales:SUPPORTED_UI_LOCALES,uiDefaultLocale,uiEnabledLocales,currencyAmountReviewRequired:currencyChangedWithAmounts,currencyOrdersPreserved:currencyOrdersCount, currencyProductsRescaled:currencyProductsCount, currencyCouponsRescaled:currencyCouponsCount});
     return res.redirect(303,`/admin/settings?saved=1${currencyChangedWithAmounts?'&currencyChanged=1':''}${deliveryCountriesValid?'':'&deliveryCountriesWarning=1'}${currency!==oldCurrency&&String(storedShippingZoneRulesSetting||'').trim()?'&shippingRulesReset=1':''}`);
   } catch(error) {
     logOperationalFailure(`Store settings request failed at ${failureStage}`,error);
@@ -4311,7 +4298,7 @@ app.post('/admin/settings',requireManager,async(req,res)=>{
         for(const key of ['currency','storedCurrency','currencyChangeBlockedByOrders','currencyOrderCurrencies','currencyOrderCount','currencyChangeNeedsReview','currencyPriceReviewRequired','confirmCurrencyPriceReview']) delete renderOverrides[key];
       }
       const data=await buildAdminSettingsData(renderOverrides);
-      return res.status(currencyTransactionError?409:503).render('admin/settings',{...data,...renderOverrides,storeReady:false,saved:false,error:errorMessage});
+      return res.status(currencyTransactionError?409:503).render('admin/settings',{...data,...renderOverrides,policies:data.policies,storeReady:false,saved:false,error:errorMessage});
     } catch(recoveryError) {
       logOperationalFailure(`Settings recovery form failed after ${failureStage}`,recoveryError);
       return res.status(503).render('error',{
