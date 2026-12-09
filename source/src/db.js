@@ -1694,7 +1694,8 @@ export async function listProducts({search='', searchAlternatives=[], category='
   if (Number.isSafeInteger(maxPriceCents) && maxPriceCents >= 0) { conditions.push(`(${availablePriceSql}) <= @maxPriceCents`); params.maxPriceCents=maxPriceCents; }
   if (inStockOnly) conditions.push(`(${productAvailabilitySql}) > 0`);
   const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
-  const sortMap={featured:'p.featured DESC,p.created_at DESC',newest:'p.created_at DESC',price_low:'available_price ASC,p.created_at DESC',price_high:'available_price DESC,p.created_at DESC',name:'p.name COLLATE NOCASE ASC,p.created_at DESC'};
+  // Equal timestamps/prices/names are common; a unique tie-breaker keeps offset pages deterministic.
+  const sortMap={featured:'p.featured DESC,p.created_at DESC,p.id DESC',newest:'p.created_at DESC,p.id DESC',price_low:'available_price ASC,p.created_at DESC,p.id DESC',price_high:'available_price DESC,p.created_at DESC,p.id DESC',name:'p.name COLLATE NOCASE ASC,p.created_at DESC,p.id DESC'};
   const order=sortMap[normalizeCatalogSort(sort)];
   params.limit = Math.min(Math.max(Number(limit) || 48, 1), 500);
   params.offset = Math.max(Number(offset) || 0, 0);
@@ -1706,9 +1707,7 @@ export async function listProducts({search='', searchAlternatives=[], category='
     ${productArrivalStatusSql} AS is_new_arrival,
     (SELECT pi.image_url FROM product_images pi WHERE pi.product_id=p.id ORDER BY pi.is_primary DESC,pi.sort_order,pi.id LIMIT 1 OFFSET 1) AS gallery_image_2,
     (SELECT pi.image_url FROM product_images pi WHERE pi.product_id=p.id ORDER BY pi.is_primary DESC,pi.sort_order,pi.id LIMIT 1 OFFSET 2) AS gallery_image_3,
-    CASE WHEN EXISTS(SELECT 1 FROM product_variants pv WHERE pv.product_id=p.id)
-      THEN (SELECT COALESCE(SUM(pv.reserved_stock),0) FROM product_variants pv WHERE pv.product_id=p.id)
-      ELSE COALESCE(p.reserved_stock,0) END AS reserved_inventory_total
+    COALESCE(p.reserved_stock,0)+(SELECT COALESCE(SUM(pv.reserved_stock),0) FROM product_variants pv WHERE pv.product_id=p.id) AS reserved_inventory_total
     FROM products p LEFT JOIN categories c ON c.id=p.category_id ${arrivalJoin} ${where} ORDER BY ${order} LIMIT @limit OFFSET @offset`,params);
   // Storefront pages never compute management history. Even management queries
   // select the bounded catalogue page first, then batch only its product IDs.
@@ -1772,9 +1771,7 @@ export async function getProductById(id) {
   return getRow(`SELECT p.*, ${productAvailabilitySql} AS available_stock,
     (SELECT COUNT(*) FROM product_variants pv WHERE pv.product_id=p.id AND pv.active=1) AS variant_count,
     (SELECT COUNT(*) FROM order_items all_items WHERE all_items.product_id=p.id) AS order_item_count,
-    CASE WHEN EXISTS(SELECT 1 FROM product_variants pv WHERE pv.product_id=p.id)
-      THEN (SELECT COALESCE(SUM(pv.reserved_stock),0) FROM product_variants pv WHERE pv.product_id=p.id)
-      ELSE COALESCE(p.reserved_stock,0) END AS reserved_inventory_total,
+    COALESCE(p.reserved_stock,0)+(SELECT COALESCE(SUM(pv.reserved_stock),0) FROM product_variants pv WHERE pv.product_id=p.id) AS reserved_inventory_total,
     (SELECT COALESCE(SUM(oi.quantity),0) FROM order_items oi JOIN orders o ON o.id=oi.order_id WHERE oi.product_id=p.id AND o.status='completed' AND (o.payment_provider<>'cash_on_delivery' OR o.payment_reference LIKE 'cash_received:%')) AS sold_quantity
     FROM products p WHERE id=?`,[id]);
 }
@@ -3073,13 +3070,15 @@ export async function adminCreateOrUpdateProduct(data) {
   const costPriceCents = requirePurchaseCostCents(data.costPriceCents);
   const hasVariants=Array.isArray(data.variants)&&data.variants.length>0;
   const stock=hasVariants?0:Number(data.stock);
-  if(!Number.isInteger(stock)||stock<0) throw new Error('STOCK');
+  if(!Number.isSafeInteger(stock)||stock<0||stock>100000000) throw new Error('STOCK');
   const values = [data.name,data.slug,data.shortDescription,data.description,data.imageUrl,data.priceCents,costPriceCents,data.salePriceCents ?? null,data.saleStart || null,data.saleEnd || null,discountPercent,data.sku,stock,Math.max(0,Number(data.reorderLevel??5)||0),data.categoryId || null,data.tags,data.featured?1:0,data.active?1:0];
-  if (await getRow('SELECT id FROM product_variants WHERE LOWER(sku)=LOWER(?)',[data.sku])) throw new Error('SKU_TAKEN');
   const galleryInput=Array.isArray(data.galleryImages)?data.galleryImages:[data.imageUrl];
   const galleryImages=normalizeProductGallery(data.imageUrl,galleryInput);
   const tx=await db.transaction('write');
   try {
+    // Check cross-table SKU ownership only after acquiring the write transaction.
+    // Another product editor must not insert a variant with this SKU between check and save.
+    if (await getRow('SELECT id FROM product_variants WHERE LOWER(sku)=LOWER(?)',[data.sku],tx)) throw new Error('SKU_TAKEN');
     let savedId=Number(data.id)||0;
     let current=null;
     if(savedId){
@@ -3218,7 +3217,7 @@ export async function permanentlyDeleteProduct(id) {
     if (Number(history?.c||0) > 0) throw new Error('PRODUCT_HAS_ORDER_HISTORY');
     // Sessions persist carts and wishlists as JSON. Remove references in the same
     // transaction so customers never keep a stale cart line or dead wishlist ID.
-    const sessions = await getRows('SELECT id,cart_json,wishlist_json FROM sessions',[],tx);
+    const sessions = await getRows('SELECT id,cart_json,wishlist_json,cart_revision FROM sessions',[],tx);
     for (const session of sessions) {
       let cart = [];
       let wishlist = [];
@@ -3226,8 +3225,20 @@ export async function permanentlyDeleteProduct(id) {
       try { const parsed = JSON.parse(session.wishlist_json || '[]'); if (Array.isArray(parsed)) wishlist = parsed; } catch {}
       const nextCart = cart.filter(item => Number(item?.productId) !== Number(id));
       const nextWishlist = wishlist.filter(item => Number(item) !== Number(id));
-      if (nextCart.length !== cart.length || nextWishlist.length !== wishlist.length) {
-        await run('UPDATE sessions SET cart_json=?,wishlist_json=? WHERE id=?',[JSON.stringify(nextCart),JSON.stringify(nextWishlist),session.id],tx);
+      if (nextCart.length !== cart.length) {
+        // A manager removing a cart item must invalidate checkout exactly as a
+        // customer cart edit does, without extending the customer's session.
+        const nextCheckoutKey=crypto.randomBytes(32).toString('base64url');
+        const nextGuestToken=crypto.randomBytes(32).toString('base64url');
+        const changed=await run(`UPDATE sessions SET cart_json=?,wishlist_json=?,cart_revision=cart_revision+1,checkout_quote_json='',checkout_idempotency_key=?,checkout_guest_token=?
+          WHERE id=? AND cart_revision=? AND cart_json=? AND wishlist_json=?`,
+          [JSON.stringify(nextCart),nextWishlist.length!==wishlist.length?JSON.stringify(nextWishlist):session.wishlist_json,nextCheckoutKey,nextGuestToken,session.id,session.cart_revision,session.cart_json,session.wishlist_json],tx);
+        if(changed.changes!==1)throw new Error('PRODUCT_DELETE_BLOCKED');
+      } else if (nextWishlist.length !== wishlist.length) {
+        // Wishlist-only changes must not invalidate an unrelated checkout.
+        const changed=await run('UPDATE sessions SET wishlist_json=? WHERE id=? AND wishlist_json=?',
+          [JSON.stringify(nextWishlist),session.id,session.wishlist_json],tx);
+        if(changed.changes!==1)throw new Error('PRODUCT_DELETE_BLOCKED');
       }
     }
     const result = await run(`DELETE FROM products WHERE id=? AND reserved_stock=0

@@ -232,3 +232,74 @@ test('product permanent deletion refuses all products with order-item history an
   assert.equal(await restoreProduct(id),true);
   assert.equal(Number((await getProductById(id)).active),1);
 });
+
+
+test('historical inactive variants do not hide a new reservation on simple product stock', async()=>{
+  const data=productData({name:'Logic audit stock mode',slug:'logic-audit-stock-mode',sku:'AUDIT-STOCK-MODE',variants:[{value:'S',stock:3}]});
+  const id=await adminCreateOrUpdateProduct(data);
+  await adminCreateOrUpdateProduct({...data,id,variants:[],stock:5});
+  const order=await createOrder([{productId:id,quantity:2}]);
+  try {
+    assert.equal(Number((await getProductById(id)).reserved_inventory_total),2);
+    const products=await listProducts({onlyActive:false,search:'Logic audit stock mode'});
+    assert.equal(Number(products.find(p=>Number(p.id)===id).reserved_inventory_total),2);
+    assert.equal(await archiveProduct(id),false);
+  } finally { await cancelPendingOrder(order.orderId,'Logic audit cleanup','customer'); }
+});
+
+test('permanent deletion invalidates only sessions whose cart actually changes',async()=>{
+  const deleted=await adminCreateOrUpdateProduct(productData({name:'Logic audit deletion',slug:'logic-audit-deletion',sku:'AUDIT-DELETE',stock:3}));
+  const kept=await adminCreateOrUpdateProduct(productData({name:'Logic audit kept',slug:'logic-audit-kept',sku:'AUDIT-KEEP',stock:3}));
+  const cartSession=await store.createSession();
+  const wishlistSession=await store.createSession();
+  const untouchedSession=await store.createSession();
+  const readSession=async id=>({...((await db.execute({sql:'SELECT * FROM sessions WHERE id=?',args:[id]})).rows[0])});
+  try {
+    await store.saveSessionCart(cartSession,[{productId:deleted,quantity:1},{productId:kept,quantity:2}]);
+    await store.saveSessionWishlist(cartSession,[deleted,kept]);
+    await store.saveSessionCart(wishlistSession,[{productId:kept,quantity:1}]);
+    await store.saveSessionWishlist(wishlistSession,[deleted]);
+    await store.saveSessionCart(untouchedSession,[{productId:kept,quantity:1}]);
+    const sessions=[cartSession,wishlistSession,untouchedSession];
+    for(const id of sessions){
+      const current=await readSession(id);
+      assert.equal(await store.saveSessionCheckoutQuote(id,{id:'audit-quote',cartRevision:Number(current.cart_revision)}),true);
+    }
+    const before=await Promise.all(sessions.map(readSession));
+    await permanentlyDeleteArchivedProduct(deleted);
+    const [cart,wishlist,untouched]=await Promise.all(sessions.map(readSession));
+    assert.deepEqual(JSON.parse(cart.cart_json),[{productId:kept,quantity:2}]);
+    assert.deepEqual(JSON.parse(cart.wishlist_json),[kept]);
+    assert.equal(Number(cart.cart_revision),Number(before[0].cart_revision)+1);
+    assert.equal(cart.checkout_quote_json,'');
+    assert.notEqual(cart.checkout_idempotency_key,before[0].checkout_idempotency_key);
+    assert.notEqual(cart.checkout_guest_token,before[0].checkout_guest_token);
+    assert.equal(cart.last_activity_at,before[0].last_activity_at);
+    assert.equal(cart.expires_at,before[0].expires_at);
+    assert.equal(await store.saveSessionCheckoutQuote(cartSession,{id:'stale',cartRevision:Number(before[0].cart_revision)}),false);
+    assert.deepEqual(JSON.parse(wishlist.wishlist_json),[]);
+    for(const field of ['cart_json','cart_revision','checkout_quote_json','checkout_idempotency_key','checkout_guest_token','expires_at'])assert.equal(wishlist[field],before[1][field],field);
+    assert.deepEqual(untouched,before[2]);
+    assert.equal(await getProductById(deleted),undefined);
+  }finally{for(const id of [cartSession,wishlistSession,untouchedSession])await store.destroySession(id);}
+});
+
+test('product database rejects out-of-range stock and cross-table SKU collisions',async()=>{
+  const data=productData({name:'Logic audit bounded stock',slug:'logic-audit-bounded-stock',sku:'AUDIT-BOUNDED',stock:100000001});
+  await assert.rejects(adminCreateOrUpdateProduct(data),{message:'STOCK'});
+  const product=await adminCreateOrUpdateProduct({...data,stock:0,variants:[{value:'A',stock:2,sku:'AUDIT-COLLISION'}]});
+  await assert.rejects(adminCreateOrUpdateProduct(productData({name:'Logic audit duplicate SKU',slug:'logic-audit-duplicate-sku',sku:'AUDIT-COLLISION',stock:1})),{message:'SKU_TAKEN'});
+  assert.equal((await listProductVariants(product))[0].sku,'AUDIT-COLLISION');
+});
+
+test('catalogue tie-breaks are stable across offset pages for simultaneous products',async()=>{
+  const ids=[];
+  for(let i=0;i<3;i++)ids.push(await adminCreateOrUpdateProduct(productData({name:'Logic audit pagination tie',slug:'logic-audit-tie-'+i,sku:'AUDIT-TIE-'+i,stock:1})));
+  for(const id of ids)await db.execute({sql:'UPDATE products SET created_at=? WHERE id=?',args:['2026-01-01 00:00:00',id]});
+  for(const sort of ['featured','newest','price_low','price_high','name']){
+    const filters={search:'Logic audit pagination tie',sort,limit:1};
+    const pages=[];
+    for(let offset=0;offset<ids.length;offset++)pages.push(Number((await listProducts({...filters,offset}))[0].id));
+    assert.deepEqual(pages,[...ids].reverse(),sort);
+  }
+});
