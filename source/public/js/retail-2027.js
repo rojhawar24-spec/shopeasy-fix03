@@ -125,6 +125,18 @@
   // The language selector is submitted once by app.js; a second listener here
   // caused duplicate POST requests on one change.
 
+  // Explicit localized strings also cover the runtime messages missing from
+  // the dictionary-based translator. Merchant text is still protected.
+  const retailLocale=String(document.documentElement.lang||'en').split('-')[0];
+  const retailCopy={
+    en:{compare:'Compare +',remove:'Remove −',action:'Remove',available:'Availability confirmed on product page',soldOut:'Currently out of stock',limit:'Choose up to three products. Remove one first.',loading:'Loading current prices…',failed:'Current prices are unavailable. Close and reopen the comparison to retry.',unavailable:'Product unavailable'},
+    nl:{compare:'Vergelijken +',remove:'Verwijderen −',action:'Verwijderen',available:'Bekijk de actuele voorraad op de productpagina',soldOut:'Momenteel uitverkocht',limit:'Kies maximaal drie producten. Verwijder er eerst één.',loading:'Actuele prijzen laden…',failed:'Actuele prijzen zijn niet beschikbaar. Sluit de vergelijking en open deze opnieuw.',unavailable:'Product niet beschikbaar'},
+    fr:{compare:'Comparer +',remove:'Retirer −',action:'Retirer',available:'Vérifiez le stock actuel sur la fiche produit',soldOut:'Actuellement en rupture de stock',limit:'Choisissez trois produits au maximum. Retirez-en un d’abord.',loading:'Chargement des prix actuels…',failed:'Les prix actuels sont indisponibles. Fermez puis rouvrez la comparaison.',unavailable:'Produit indisponible'},
+    ar:{compare:'مقارنة +',remove:'إزالة −',action:'إزالة',available:'تحقق من المخزون الحالي في صفحة المنتج',soldOut:'نفد المخزون حاليًا',limit:'اختر ثلاثة منتجات كحد أقصى. أزل منتجًا أولًا.',loading:'جارٍ تحميل الأسعار الحالية…',failed:'الأسعار الحالية غير متاحة. أغلق المقارنة وافتحها مجددًا.',unavailable:'المنتج غير متاح'},
+    ckb:{compare:'بەراوردکردن +',remove:'سڕینەوە −',action:'سڕینەوە',available:'بەردەستبوونی ئێستا لە پەڕەی بەرهەم بپشکنە',soldOut:'ئێستا لە کۆگا نەماوە',limit:'زۆرترین سێ بەرهەم هەڵبژێرە. سەرەتا یەکێک بسڕەوە.',loading:'بارکردنی نرخەکانی ئێستا…',failed:'نرخەکانی ئێستا بەردەست نین. بەراوردەکە دابخە و دووبارە بیکەرەوە.',unavailable:'بەرهەم بەردەست نییە'},
+    kmr:{compare:'بەراوردکرن +',remove:'ژێبرن −',action:'ژێبرن',available:'ستۆکا نوکە ل پەڕا بەرهەمی بپشکنە',soldOut:'نوکە ل کۆگایێ نەماوە',limit:'تەنێ سێ بەرهەمان هەلبژێرە. پێشی ئێکی ژێ ببە.',loading:'بهایێن نوکە دهێنە بارکرن…',failed:'بهایێن نوکە بەردەست نینن. بەراوردکرنێ بگرە و دووبارە ڤەکە.',unavailable:'بەرهەم بەردەست نینە'}
+  };
+  const labels=retailCopy[retailLocale]||retailCopy.en;
   const quickView=q('[data-quick-dialog]');
   if(quickView && typeof quickView.showModal==='function'){
     let opener=null;
@@ -140,7 +152,7 @@
       setSellerText('[data-quick-title]',button.dataset.quickName);
       setSellerText('[data-quick-category]',button.dataset.quickCategory);
       setSellerText('[data-quick-price]',button.dataset.quickPrice);
-      q('[data-quick-stock]').textContent=Number(button.dataset.quickStock)>0 ? 'Availability confirmed on product page':'Currently out of stock';
+      q('[data-quick-stock]').textContent=Number(button.dataset.quickStock)>0 ? labels.available:labels.soldOut;
       q('[data-quick-link]').href=url;
       quickView.showModal();q('[data-quick-close]').focus();
     });
@@ -148,26 +160,33 @@
     quickView.addEventListener('click',event=>{if(event.target===quickView)quickView.close();});
     quickView.addEventListener('close',()=>opener?.focus());
   }
-  // Explicit compare action is the only writer to the session list. No server tracking.
+  // Explicit compare action is the only writer to the session selection.
   const compareTray=q('[data-compare-tray]');
   if(compareTray){
-    const compareCopy={
-      en:{compare:'Compare +',remove:'Remove −',action:'Remove'},
-      fr:{compare:'Comparer +',remove:'Retirer −',action:'Retirer'},
-      nl:{compare:'Vergelijken +',remove:'Verwijderen −',action:'Verwijderen'},
-      ar:{compare:'مقارنة +',remove:'إزالة −',action:'إزالة'},
-      ckb:{compare:'بەراوردکردن +',remove:'سڕینەوە −',action:'سڕینەوە'}
-    }[String(document.documentElement.lang||'en').split('-')[0]];
-    const labels=compareCopy||{compare:'Compare +',remove:'Remove −',action:'Remove'};
     const storageKey='shopeasy-compare-2027';
-    let items=Array.isArray(safeSession.read(storageKey))?safeSession.read(storageKey).filter(item=>safeProductHref(item?.url)).slice(0,3):[];
+    const compareSlug=url=>{
+      const href=safeProductHref(url);if(!href)return '';
+      try{const slug=decodeURIComponent(href.slice('/product/'.length).split('?')[0]);return /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,99}$/.test(slug)?slug:'';}catch{return '';}
+    };
+    const stored=safeSession.read(storageKey);
+    let items=[];
+    if(Array.isArray(stored))for(const item of stored){
+      const slug=compareSlug(item?.url);
+      if(!slug||items.some(p=>p.slug===slug))continue;
+      items.push({slug,url:'/product/'+encodeURIComponent(slug),name:String(item.name||'').slice(0,150)});
+      if(items.length===3)break;
+    }
     const compareButton=q('[data-compare-open]'),compareList=q('[data-compare-list]');
-    const view=q('[data-compare-dialog]');
+    const view=q('[data-compare-dialog]'),note=q('[data-compare-note]');
+    const status=q('[data-compare-status]'),container=q('[data-compare-columns]');
+    let controller=null,version=0;
+    function save(){safeSession.write(storageKey,items);}
     function render(){
       compareTray.hidden=items.length===0;compareList.replaceChildren();
+      if(note)note.textContent='';
       q('[data-compare-count]').textContent=String(items.length);
       document.querySelectorAll('[data-compare-add]').forEach(button=>{
-        const active=items.some(item=>item.url===button.dataset.compareUrl);
+        const active=items.some(item=>item.slug===compareSlug(button.dataset.compareUrl));
         button.setAttribute('aria-pressed',String(active));
         const label=button.querySelector('[data-compare-label]');
         if(label)label.textContent=active?labels.remove:labels.compare;
@@ -175,35 +194,59 @@
       for(const item of items){
         const button=document.createElement('button');button.type='button';
         const symbol=text('span','× ');symbol.setAttribute('aria-hidden','true');
-        button.append(symbol,text('span',`${labels.action} `,'sr-only'),sellerText('span',item.name));
-        button.addEventListener('click',()=>{items=items.filter(p=>p.url!==item.url);safeSession.write(storageKey,items);render();});
+        button.append(symbol,text('span',labels.action+' ','sr-only'),sellerText('span',item.name));
+        button.addEventListener('click',()=>{items=items.filter(p=>p.slug!==item.slug);save();render();});
         compareList.append(button);
       }
     }
     document.addEventListener('click',event=>{
       const button=event.target.closest('[data-compare-add]');if(!button)return;
-      const url=safeProductHref(button.dataset.compareUrl);if(!url)return;
-      if(items.some(item=>item.url===url))items=items.filter(item=>item.url!==url);
-      else {if(items.length>=3){q('[data-compare-note]').textContent='Choose up to three products. Remove one first.';return;}
-        items.push({url,name:String(button.dataset.compareName||'Product').slice(0,150),price:String(button.dataset.comparePrice||'').slice(0,80),image:safeImageHref(button.dataset.compareImage)});
+      const slug=compareSlug(button.dataset.compareUrl);if(!slug)return;
+      if(items.some(item=>item.slug===slug))items=items.filter(item=>item.slug!==slug);
+      else {
+        if(items.length>=3){if(note)note.textContent=labels.limit;return;}
+        items.push({slug,url:'/product/'+encodeURIComponent(slug),name:String(button.dataset.compareName||'').slice(0,150)});
       }
-      q('[data-compare-note]').textContent='';safeSession.write(storageKey,items);render();
+      save();render();
     });
-    if(compareButton&&view&&typeof view.showModal==='function'){
-      compareButton.addEventListener('click',()=>{
-        const container=q('[data-compare-columns]');container.replaceChildren();
-        for(const item of items){
-          const cell=document.createElement('div');cell.className='compare-product';
-          const img=document.createElement('img');img.src=safeImageHref(item.image);img.width=100;img.height=120;img.loading='lazy';img.alt='';
-          const link=sellerText('a',item.name);link.href=item.url;
-          cell.append(img,link,sellerText('strong',item.price));container.append(cell);
-        }
+    function setStatus(message){if(status){status.textContent=message;status.hidden=!message;}}
+    function renderProducts(selected,results){
+      container.replaceChildren();
+      const bySlug=new Map(results.map(item=>[item.slug,item]));
+      for(const item of selected){
+        const current=bySlug.get(item.slug);
+        const cell=document.createElement('div');cell.className='compare-product';
+        if(!current){cell.append(sellerText('strong',item.name),text('span',labels.unavailable));container.append(cell);continue;}
+        const img=document.createElement('img');img.src=safeImageHref(current.image);img.width=100;img.height=120;img.loading='lazy';img.alt='';
+        const link=sellerText('a',current.name);link.href=item.url;
+        cell.append(img,link,sellerText('strong',current.price));container.append(cell);
+      }
+    }
+    if(compareButton&&view&&container&&status&&typeof view.showModal==='function'){
+      compareButton.addEventListener('click',async()=>{
+        if(!items.length||view.open)return;
+        const selected=items.slice(),currentVersion=++version;
+        controller?.abort();const requestController=new AbortController();controller=requestController;
+        container.replaceChildren();setStatus(labels.loading);
         view.showModal();q('[data-compare-close]').focus();
+        const params=new URLSearchParams();selected.forEach(item=>params.append('slug',item.slug));
+        const timeout=setTimeout(()=>requestController.abort(),10000);
+        try{
+          const response=await fetch('/api/compare?'+params.toString(),{credentials:'same-origin',cache:'no-store',headers:{Accept:'application/json'},signal:requestController.signal});
+          if(!response.ok)throw Error('compare');
+          const data=await response.json();
+          if(currentVersion!==version||!view.open)return;
+          if(requestController.signal.aborted||!Array.isArray(data.results))throw Error('compare');
+          renderProducts(selected,data.results);setStatus('');
+        }catch(error){if(currentVersion===version&&view.open){container.replaceChildren();setStatus(labels.failed);}}
+        finally{clearTimeout(timeout);if(controller===requestController)controller=null;}
       });
       q('[data-compare-close]').addEventListener('click',()=>view.close());
       view.addEventListener('click',event=>{if(event.target===view)view.close();});
+      view.addEventListener('close',()=>{++version;controller?.abort();controller=null;compareButton.focus();});
     }
-    render();
+    // Normalize legacy saved records without retaining obsolete prices.
+    save();render();
   }
 
   // Retire only the former browsing-history key; never modify cart or comparison data.

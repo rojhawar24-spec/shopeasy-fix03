@@ -1393,6 +1393,25 @@ app.get('/api/search',searchLimiter,async(req,res)=>{
   return res.json({results:results.map(p=>({id:p.id,name:p.name,slug:p.slug,image:app.locals.safeImageUrl(p.image_url),price:app.locals.formatPrice(app.locals.effectivePrice(p),currency),discount:app.locals.discountPercent(p)}))});
 });
 
+// Compare is a public, read-only catalogue lookup. Refresh the selected prices
+// at dialog-open time instead of trusting browser-session price snapshots.
+app.get('/api/compare',searchLimiter,async(req,res)=>{
+  res.set('Cache-Control','private, no-store');
+  if(!res.locals.appearance?.compare)return res.status(404).json({error:'Comparison disabled'});
+  const raw=req.query.slug;
+  const requested=typeof raw==='string'?[raw]:Array.isArray(raw)?raw:[];
+  if(!requested.length||requested.length>3||requested.some(slug=>typeof slug!=='string'||!/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,99}$/.test(slug)))
+    return res.status(400).json({error:'Choose up to three valid products.'});
+  const slugs=[...new Set(requested)];
+  const products=await Promise.all(slugs.map(slug=>getProductBySlug(slug)));
+  const currency=res.locals.currency||DEFAULT_STORE_CURRENCY;
+  const results=products.flatMap((p,index)=>p&&p.active&&p.slug===slugs[index]?[{
+    slug:p.slug,name:p.name,image:app.locals.safeImageUrl(p.image_url),
+    price:res.locals.formatPrice(app.locals.effectivePrice(p),currency)
+  }]:[]);
+  return res.json({results});
+});
+
 app.get('/product/:slug',async(req,res)=>{
   const product=await getProductBySlug(cleanText(req.params.slug,100));
   if(!product||!product.active) return res.status(404).render('error',{title:'Product not found',message:'This product is not available.'});
