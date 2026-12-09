@@ -245,8 +245,8 @@
       view.addEventListener('click',event=>{if(event.target===view)view.close();});
       view.addEventListener('close',()=>{++version;controller?.abort();controller=null;compareButton.focus();});
     }
-    // Normalize legacy saved records without retaining obsolete prices.
-    save();render();
+    // Legacy price snapshots are ignored. Persist only after explicit user action.
+    render();
   }
 
   // Retire only the former browsing-history key; never modify cart or comparison data.

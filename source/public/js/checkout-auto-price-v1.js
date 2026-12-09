@@ -68,7 +68,8 @@ function schedule(){
    const res=await fetch('/checkout-price',{method:'POST',body,credentials:'same-origin',cache:'no-store',signal:controller.signal,headers:{Accept:'application/json'}});
    if(!res.ok)throw Error('quote');
    const data=await res.json();
-   if(current!==version||snapshot!==key()||controller.signal.aborted)return;
+   if(current!==version||snapshot!==key())return;
+   if(controller.signal.aborted)throw Error('quote timeout');
    if(!data.quoteId||!data.total||typeof data.cartFingerprint!=='string')throw Error('quote');
    if(data.cartFingerprint!==fingerprint){reviewCart();return;}
    setAmount(subtotalRow,data.subtotal);

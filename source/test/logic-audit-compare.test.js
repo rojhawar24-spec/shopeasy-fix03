@@ -22,11 +22,12 @@ function fixture(locale='en',stored=[]){
 }
 test('comparison fetches current public prices and never uses cached prices',async()=>{
  const f=fixture('en',[{url:'/product/shirt',name:'Shirt',price:'€ 20',image:'/assets/old.png'}]);
- assert.equal(Object.hasOwn(f.saved[0],'price'),false);
+ assert.equal(f.saved[0].price,'€ 20'); // opening the page does not write storage
  f.respond({results:[{slug:'shirt',name:'Shirt',price:'€ 15',image:'/assets/new.png'}]});
  await f.open();assert.ok(f.requested.url.includes('slug=shirt'));
  assert.equal(f.requested.opts.cache,'no-store');
  assert.equal(f.get('columns').children[0].children[2].textContent,'€ 15');
+ f.get('dialog').close();f.add('another');assert.equal(Object.hasOwn(f.saved[0],'price'),false);
 });
 test('failed or missing products never show a stale price',async()=>{
  const f=fixture('en',[{url:'/product/shirt',name:'Shirt',price:'€ 20'}]);
@@ -44,4 +45,19 @@ test('removing a product clears the maximum-selection error in every locale',()=
 test('compare server route is bounded, rate-limited, no-store and filters archived products',()=>{
  const route=server.slice(server.indexOf("app.get('/api/compare'"),server.indexOf("app.get('/product/:slug'"));
  assert.match(route,/searchLimiter/);assert.match(route,/private, no-store/);assert.match(route,/requested.length>3/);assert.match(route,/p&&p.active&&p.slug===slugs\[index\]/);
+});
+
+test('compare route returns fresh public data, omits inactive records and rejects malformed requests',async()=>{
+ const route=server.slice(server.indexOf("app.get('/api/compare'"),server.indexOf("app.get('/product/:slug'"));
+ let handler,dbReads=[];
+ const products={shirt:{slug:'shirt',name:'Shirt',active:1,image_url:'/assets/shirt.png',price_cents:1500},old:{slug:'old',name:'Old',active:0,price_cents:100}};
+ const context={app:{get(path,limiter,fn){assert.equal(path,'/api/compare');handler=fn;},locals:{safeImageUrl:s=>s||'/assets/product-placeholder.svg',effectivePrice:p=>p.price_cents}},
+ searchLimiter:()=>{},getProductBySlug:async s=>{dbReads.push(s);return products[s];},DEFAULT_STORE_CURRENCY:'EUR'};
+ vm.runInNewContext(route,context);
+ const request=async(slug,enabled=true)=>{let code=200,body,cache;const res={locals:{appearance:{compare:enabled},currency:'EUR',formatPrice:(n,c)=>c+' '+n/100},set(k,v){cache=v;return this;},status(c){code=c;return this;},json(v){body=v;return this;}};await handler({query:{slug}},res);return {code,body,cache};};
+ for(const malformed of [undefined,[],['a','b','c','d'],['../shirt'],['shirt',{}]])assert.equal((await request(malformed)).code,400);
+ assert.equal((await request('shirt',false)).code,404);assert.equal(dbReads.length,0);
+ const result=await request(['shirt','old','shirt']);
+ assert.equal(result.code,200);assert.equal(result.cache,'private, no-store');
+ assert.equal(result.body.results.length,1);assert.equal(result.body.results[0].price,'EUR 15');assert.equal(dbReads.length,2);
 });
