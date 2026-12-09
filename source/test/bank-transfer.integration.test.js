@@ -127,3 +127,22 @@ test('non-bank checkout rejects injected bank-transfer configuration', async () 
   await assert.rejects(() => store.createOrderAtomic({ ...data, bankTransferDetails: { account: 'BE68539007547034' } }),
     /BANK_TRANSFER_DETAILS_UNEXPECTED/);
 });
+
+
+test('a current bank transfer or Mollie attempt cannot be reclassified as legacy COD before its provider reference exists',async()=>{
+  const productId=await createTestProduct('legacy-guard');
+  const bank=await store.createOrderAtomic(checkoutData(productId));
+  const card=await store.createOrderAtomic({...checkoutData(productId,'mollie'),paymentCredentialFingerprint:'a'.repeat(64)});
+  for(const [orderId,provider] of [[bank.orderId,'bank_transfer'],[card.orderId,'mollie']]){
+    const before=await store.getOrder(orderId);
+    assert.equal(before.status,'pending');
+    assert.ok(!before.payment_reference);
+    const attempt=await store.confirmLegacyPendingOrderAsCod(orderId,provider,managerId);
+    assert.equal(attempt.changed,false);
+    assert.equal(attempt.reason,'LEGACY_ORDER_NOT_CONFIRMABLE');
+    const after=await store.getOrder(orderId);
+    assert.equal(after.status,'pending');
+    assert.equal(after.payment_provider,provider);
+  }
+  assert.equal(Number((await store.getProductById(productId)).reserved_stock),2);
+});

@@ -3404,6 +3404,7 @@ app.post('/admin/orders/confirm-legacy-cod',requireManager,verifyCsrf,async(req,
   if(!id) return res.redirect(303,'/admin/orders');
   const order=await getOrder(id);
   if(!order) return res.redirect(303,'/admin/orders');
+  if(order.status!=='pending'||['cash_on_delivery','mollie','bank_transfer','gift_card'].includes(String(order.payment_provider||'').trim().toLowerCase())) return res.redirect(303,`/admin/orders/${id}?statusError=legacy`);
   const result=await confirmLegacyPendingOrderAsCod(id,order.payment_provider,req.user.id);
   if(!result.changed) return res.redirect(303,`/admin/orders/${id}?statusError=legacy`);
   await safeAudit(req.user.id,'legacy_order_verified_as_cod','order',id,{previousPaymentProvider:result.previousProvider});

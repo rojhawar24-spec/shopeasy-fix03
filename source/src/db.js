@@ -2521,7 +2521,9 @@ export async function createOrderReturnRequest({orderId,userId,orderItemId,quant
       const completedAt=(await getRow("SELECT created_at FROM order_status_history WHERE order_id=? AND to_status='completed' ORDER BY id DESC LIMIT 1",[orderId],tx))?.created_at||order.updated_at;
       const normalized=String(completedAt||'').includes('T')?String(completedAt):`${String(completedAt||'').replace(' ','T')}Z`;
       const completedMs=Date.parse(normalized);
-      if(Number.isFinite(completedMs)&&Date.now()>completedMs+days*86400000){await tx.rollback();throw new Error('RETURN_WINDOW_CLOSED');}
+      // A malformed historical timestamp must not silently bypass a configured return window.
+      if(!Number.isFinite(completedMs)){await tx.rollback();throw new Error('RETURN_DELIVERY_DATE_INVALID');}
+      if(Date.now()>completedMs+days*86400000){await tx.rollback();throw new Error('RETURN_WINDOW_CLOSED');}
     }
     const used=Number((await getRow("SELECT COALESCE(SUM(quantity),0) AS qty FROM order_returns WHERE order_item_id=? AND request_type IN ('return','refund','exchange') AND status NOT IN ('rejected','cancelled')",[itemId],tx))?.qty||0);
     if(used+qty>Number(item.quantity)){await tx.rollback();throw new Error('RETURN_QUANTITY_EXCEEDED');}
@@ -2552,8 +2554,8 @@ export async function processOrderReturn({returnId,action,managerUserId,note='',
         const quantity=Number(row.quantity);
         if(!Number.isSafeInteger(quantity)||quantity<1){await tx.rollback();return {changed:false,reason:'inventory-invalid'};}
         const stockChange=row.variant_id
-          ? await run("UPDATE product_variants SET stock=stock+?,updated_at=datetime('now') WHERE id=? AND product_id=? AND stock<=?",[quantity,row.variant_id,row.product_id,Number.MAX_SAFE_INTEGER-quantity],tx)
-          : await run("UPDATE products SET stock=stock+?,updated_at=datetime('now') WHERE id=? AND stock<=?",[quantity,row.product_id,Number.MAX_SAFE_INTEGER-quantity],tx);
+          ? await run("UPDATE product_variants SET stock=stock+?,updated_at=datetime('now') WHERE id=? AND product_id=? AND stock<=?",[quantity,row.variant_id,row.product_id,100000000-quantity],tx)
+          : await run("UPDATE products SET stock=stock+?,updated_at=datetime('now') WHERE id=? AND stock<=?",[quantity,row.product_id,100000000-quantity],tx);
         if(stockChange.changes!==1){await tx.rollback();return {changed:false,reason:'inventory-missing'};}
       }
       changed=(await run("UPDATE order_returns SET status='item_received',restocked_at=CASE WHEN ?=1 THEN datetime('now') ELSE restocked_at END,manager_note=?,processed_by_user_id=?,updated_at=datetime('now') WHERE id=? AND status='approved'",[restock?1:0,cleanedNote,managerUserId,returnId],tx)).changes===1;
@@ -2573,10 +2575,12 @@ export async function processOrderReturn({returnId,action,managerUserId,note='',
         });
         const netItemTotalCents=netLines?.find(line=>line.id===Number(row.order_item_id))?.netCents;
         if(!Number.isSafeInteger(netItemTotalCents)||netItemTotalCents<0){await tx.rollback();return {changed:false,reason:'refund-item-total-unavailable'};}
+        // Both the display and transactional writer must reject malformed ledger totals.
+        if([already,alreadyForItem,tenderRefunded,Number(row.total_cents)].some(value=>!Number.isSafeInteger(value)||value<0)||alreadyForItem>already){await tx.rollback();return {changed:false,reason:'refund-over-order-total'};}
         const maximumForThisRequest=maxRefundForRequestCents({itemTotalCents:netItemTotalCents,purchasedQuantity:Number(row.purchased_quantity||0),requestedQuantity:Number(row.quantity||0)});
         if(maximumForThisRequest<=0||amount>maximumForThisRequest){await tx.rollback();return {changed:false,reason:'refund-over-request-total'};}
         if(alreadyForItem+amount>netItemTotalCents){await tx.rollback();return {changed:false,reason:'refund-over-item-total'};}
-        if(!Number.isSafeInteger(tenderRefunded)||tenderRefunded<0||amount>Number(row.total_cents)-already-tenderRefunded){await tx.rollback();return {changed:false,reason:'refund-over-order-total'};}
+        if(amount>availableRefundMaximumCents({requestMaximumCents:maximumForThisRequest,itemNetTotalCents:netItemTotalCents,itemRefundedCents:alreadyForItem,orderTotalCents:Number(row.total_cents),orderRefundedCents:already,tenderRefundedCents:tenderRefunded})){await tx.rollback();return {changed:false,reason:'refund-over-order-total'};}
         changed=(await run("UPDATE order_returns SET status='refund_recorded',refund_amount_cents=?,refund_method=?,refund_reference=?,refund_recorded_at=datetime('now'),manager_note=?,processed_by_user_id=?,updated_at=datetime('now') WHERE id=? AND status=? AND refund_recorded_at IS NULL",[amount,method,reference,cleanedNote,managerUserId,returnId,row.status],tx)).changes===1;
       }
     } else if(action==='dispatch_exchange'&&row.request_type==='exchange'&&row.status==='item_received'){
@@ -2922,6 +2926,7 @@ async function completeCashOnDeliveryOrder(id, actorUserId=null) {
     const order=await getRow("SELECT * FROM orders WHERE id=? AND status='shipped' AND payment_provider='cash_on_delivery'",[id],tx);
     if(!order||isTestOrder(order)){await tx.rollback();return false;}
     const items=await getRows('SELECT * FROM order_items WHERE order_id=?',[id],tx);
+    if(!items.length) throw new Error('STOCK_INTEGRITY');
     for(const item of items){
       const changed = item.variant_id
         ? await run("UPDATE product_variants SET stock=stock-?,reserved_stock=reserved_stock-?,updated_at=datetime('now') WHERE id=? AND product_id=? AND stock>=? AND reserved_stock>=?",[item.quantity,item.quantity,item.variant_id,item.product_id,item.quantity,item.quantity],tx)
@@ -2932,7 +2937,7 @@ async function completeCashOnDeliveryOrder(id, actorUserId=null) {
     if((await run("UPDATE orders SET status='completed',last_status_actor_type='manager',last_status_actor_user_id=?,payment_reference=?,reservation_expires_at=NULL,updated_at=datetime('now') WHERE id=? AND status='shipped'",[Number.isInteger(Number(actorUserId))&&Number(actorUserId)>0?Number(actorUserId):null,paymentReference,id],tx)).changes!==1) throw new Error('ORDER_STATUS_CHANGED');
     await tx.commit();
     return true;
-  } catch(error) { await tx.rollback(); throw error; }
+  } catch(error) { try{await tx.rollback();}catch{} throw error; }
 }
 
 // A manager may explicitly verify an older pending order as COD, but only when
@@ -2942,7 +2947,9 @@ export async function confirmLegacyPendingOrderAsCod(id, expectedProvider, manag
   const tx=await db.transaction('write');
   try {
     const order=await getRow('SELECT id,status,payment_provider,payment_reference,payment_url,customer_note FROM orders WHERE id=?',[id],tx);
-    if(!order || isTestOrder(order) || order.status!=='pending' || order.payment_provider==='cash_on_delivery' || String(order.payment_provider||'')!==String(expectedProvider||'')) throw new Error('LEGACY_ORDER_NOT_CONFIRMABLE');
+    // Current payment methods are never legacy recovery candidates, even when
+    // their payment reference is still blank because an external payment is in flight.
+    if(!order || isTestOrder(order) || order.status!=='pending' || ['cash_on_delivery','mollie','bank_transfer','gift_card'].includes(String(order.payment_provider||'').trim().toLowerCase()) || String(order.payment_provider||'')!==String(expectedProvider||'')) throw new Error('LEGACY_ORDER_NOT_CONFIRMABLE');
     if(String(order.payment_reference||'').trim() || String(order.payment_url||'').trim()) throw new Error('LEGACY_ORDER_HAS_PAYMENT_DETAILS');
     const items=await getRows(`SELECT oi.product_id,oi.variant_id,SUM(oi.quantity) AS quantity,
       CASE WHEN oi.variant_id IS NULL THEN p.reserved_stock ELSE pv.reserved_stock END AS reserved_stock
