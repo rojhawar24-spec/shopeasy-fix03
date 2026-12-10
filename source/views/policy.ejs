@@ -4,25 +4,28 @@
   <%- include('partials/back-button', { fallback: '/' }) %>
   <span class="eyebrow"><%= customerText("INFORMATION") %></span>
   <h1><%= heading %></h1>
-  <p><%= customerText(locale==='nl'?'Lees deze informatie zorgvuldig door voordat je de winkel gebruikt.':locale==='fr'?'Veuillez lire attentivement ces informations avant d’utiliser la boutique.':locale==='ckb'?'تکایە پێش بەکارهێنانی فرۆشگا ئەم زانیارییانە بە وردی بخوێنەرەوە.':locale==='ar'?'يرجى قراءة هذه المعلومات بعناية قبل استخدام المتجر.':'Please read this information carefully before using the store.') %></p>
+  <p><%= customerText(locale==='nl'?'Lees deze informatie zorgvuldig door voordat je de winkel gebruikt.':locale==='fr'?'Veuillez lire attentivement ces informations avant d’utiliser la boutique.':locale==='ckb'?'تکایە پێش بەکارهێنانی فرۆشگا ئەم زانیارییانە بە وردی بخوێنەرەوە.':locale==='ar'?'يرجى قراءة هذه المعلومات بعناية قبل استخدام المتجر.':locale==='kmr'?'تکایە بەری بکارئینانا فرۆشگەیێ ڤان پێزانینان ب هۆری بخوینە.':'Please read this information carefully before using the store.') %></p>
 </section>
 
 <section class="container section policy-section">
   <% if(policyFallback){ %>
-    <div class="alert" role="status"><% if(locale==='ckb'){ %>ئەم دەقە بە زمانی ئینگلیزی پیشان دەدرێت، چونکە وەرگێڕانی پێداچوونەوەکراوی سۆرانی بۆ ئەم فرۆشگایە دانەنراوە.<% } else if(locale==='ar'){ %>يُعرض هذا النص باللغة الإنجليزية لأن المتجر لم يضف ترجمة عربية مُراجعة لهذه السياسة بعد.<% } else if(locale==='nl'){ %>Dit beleid wordt momenteel in het Engels getoond omdat de winkel nog geen nagekeken Nederlandse vertaling heeft toegevoegd.<% } else if(locale==='fr'){ %>Ce document est actuellement affiché en anglais, car la boutique n’a pas encore ajouté de traduction française vérifiée.<% } else { %><%= customerText("This policy is currently shown in English because a reviewed translation for the selected language has not been provided by the store.") %><% } %></div>
+    <div class="alert" role="status"><%= ({en:'Some or all of this information is shown in English because a reviewed translation is not available.',nl:'Een deel van of alle informatie wordt in het Engels getoond omdat een nagekeken vertaling ontbreekt.',fr:'Tout ou partie de ces informations est affiché en anglais faute de traduction vérifiée.',ckb:'هەندێک یان هەموو ئەم زانیارییانە بە ئینگلیزی پیشان دەدرێن، چونکە وەرگێڕانی پێداچوونەوەکراو بەردەست نییە.',ar:'تُعرض بعض هذه المعلومات أو كلها باللغة الإنجليزية لعدم توفر ترجمة مُراجعة.',kmr:'هندەک یان هەمی ڤان پێزانینان ب ئینگلیزی دهێنە پیشاندان، چونکی وەرگێڕانا پێداچوونەوەکری بەردەست نینە.'})[locale]||'A reviewed translation is not available for some or all of this information.' %></div>
   <% } %>
   <article
     class="panel policy-copy"
     data-no-translate
     aria-label="<%= heading %>"
+    lang="<%= body&&body.trim()&&typeof policyFallbackLocale==='string'?(policyFallbackLocale==='kmr'?'kmr-Arab':policyFallbackLocale):(locale==='kmr'?'kmr-Arab':locale) %>"
   >
-    <% if (body && body.trim()) { %>
+    <% if (typeof policyParts!=='undefined' && Array.isArray(policyParts) && policyParts.some(part=>part.body&&part.body.trim())) { %>
+      <% policyParts.filter(part=>part.body&&part.body.trim()).forEach((part,index)=>{ %><%= index?'\n\n':'' %><span lang="<%= part.actualLocale==='kmr'?'kmr-Arab':part.actualLocale %>" dir="<%= ['ckb','ar','kmr'].includes(part.actualLocale)?'rtl':'ltr' %>"><%= part.body %></span><% }) %>
+    <% } else if (body && body.trim()) { %>
 
       <%= body %>
 
     <% } else { %>
 
-      <p class="policy-empty"><%= customerText(locale==='nl'?'Deze informatie is nog niet toegevoegd.':locale==='fr'?'Ces informations n’ont pas encore été ajoutées.':locale==='ckb'?'ئەم زانیارییە هێشتا زیاد نەکراوە.':locale==='ar'?'لم تتم إضافة هذه المعلومات بعد.':'This information has not been added yet.') %></p>
+      <p class="policy-empty"><%= customerText(locale==='nl'?'Deze informatie is nog niet toegevoegd.':locale==='fr'?'Ces informations n’ont pas encore été ajoutées.':locale==='ckb'?'ئەم زانیارییە هێشتا زیاد نەکراوە.':locale==='ar'?'لم تتم إضافة هذه المعلومات بعد.':locale==='kmr'?'ئەڤ پێزانینە هێشتا نەهاتینە زێدەکرن.':'This information has not been added yet.') %></p>
 
     <% } %>
   </article>

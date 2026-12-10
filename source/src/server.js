@@ -128,7 +128,7 @@ async function safeAudit(userId, action, targetType, targetId, meta={}) {
 }
 function emailLocaleFor(requestLocale='en') {
   const override=String(process.env.EMAIL_LOCALE||'').trim().toLowerCase().split('-')[0];
-  if(['nl','en','ckb','ar','fr'].includes(override)) return override;
+  if(SUPPORTED_UI_LOCALES.includes(override)) return override;
   return requestLocale;
 }
 
@@ -804,9 +804,12 @@ app.post('/language',async(req,res)=>{
     getSetting('ui_enabled_locales',JSON.stringify(SUPPORTED_UI_LOCALES))
   ]);
   const preferences=getUiLanguagePreferences(defaultSetting,enabledSetting,process.env.DEFAULT_LOCALE);
-  const requested=String(req.body.language||'').trim().toLowerCase();
-  const locale=preferences.enabledLocales.includes(requested)?requested:preferences.defaultLocale;
-  const target=cleanText(req.body.returnTo,500);
+  const requested=typeof req.body?.language==='string'?req.body.language.trim().toLowerCase():'';
+  const current=preferences.enabledLocales.includes(res.locals.locale)?res.locals.locale:preferences.defaultLocale;
+  // A malformed or disabled selection must not silently change the current language.
+  const locale=preferences.enabledLocales.includes(requested)?requested:current;
+  const submittedTarget=req.body?.returnTo;
+  const target=typeof submittedTarget==='string'&&submittedTarget.length<=2048?submittedTarget:'';
   res.cookie('shop_lang',locale,{httpOnly:false,sameSite:'lax',secure:isProd,path:'/',maxAge:1000*60*60*24*365});
   return res.redirect(303,withSelectedPublicLanguage(isSafeLocalPath(target)?target:'/',locale,preferences.defaultLocale));
 });
@@ -977,6 +980,7 @@ const POLICY_LABELS = Object.freeze({
   ckb: { privacy:'سیاسەتی تایبەتمەندی', terms:'مەرج و ڕێساکان', shipping:'سیاسەتی گەیاندن', returns:'سیاسەتی گەڕاندنەوە و گەڕاندنەوەی پارە', shippingReturns:'گەیاندن و گەڕاندنەوە' },
   ar: { privacy:'سياسة الخصوصية', terms:'الشروط والأحكام', shipping:'سياسة الشحن', returns:'سياسة الإرجاع والاسترداد', shippingReturns:'الشحن والإرجاع' },
   nl: { privacy:'Privacybeleid', terms:'Algemene voorwaarden', shipping:'Verzendbeleid', returns:'Retour- en terugbetalingsbeleid', shippingReturns:'Verzending & retouren' },
+  kmr: { privacy:'سیاسەتا تایبەتمەندیێ', terms:'مەرج و ڕێسا', shipping:'سیاسەتا گەهاندنێ', returns:'سیاسەتا ڤەگەڕاندن و ڤەدانا پارەی', shippingReturns:'گەهاندن و ڤەگەڕاندن' },
   fr: { privacy:'Politique de confidentialité', terms:'Conditions générales', shipping:'Politique de livraison', returns:'Politique de retour et de remboursement', shippingReturns:'Livraison et retours' }
 });
 async function resolvePolicy(field, locale='en') {
@@ -2689,7 +2693,7 @@ app.get('/cookies',(req,res)=>render(res,'cookies',{title:res.locals.locale==='c
 app.get('/terms',async(req,res)=>{const policy=await resolvePolicy('terms',res.locals.locale||'en');render(res,'policy',{title:POLICY_LABELS[res.locals.locale]?.terms||POLICY_LABELS.en.terms,heading:POLICY_LABELS[res.locals.locale]?.terms||POLICY_LABELS.en.terms,body:policy.body,policyFallback:policy.fallback,policyFallbackLocale:policy.actualLocale});});
 app.get('/imprint',(req,res)=>render(res,'imprint',{title:'Business information'}));
 app.get('/withdrawal-form',(req,res)=>render(res,'withdrawal-form',{title:'Withdrawal form'}));
-app.get('/shipping-returns',async(req,res)=>{const locale=res.locals.locale||'en';const [shipping,returns]=await Promise.all([resolvePolicy('shipping',locale),resolvePolicy('returns',locale)]);render(res,'policy',{title:POLICY_LABELS[locale]?.shippingReturns||POLICY_LABELS.en.shippingReturns,heading:POLICY_LABELS[locale]?.shippingReturns||POLICY_LABELS.en.shippingReturns,body:`${shipping.body}\n\n${returns.body}`,policyFallback:shipping.fallback||returns.fallback,policyFallbackLocale:(shipping.fallback||returns.fallback)?'en':locale});});
+app.get('/shipping-returns',async(req,res)=>{const locale=res.locals.locale||'en';const [shipping,returns]=await Promise.all([resolvePolicy('shipping',locale),resolvePolicy('returns',locale)]);render(res,'policy',{title:POLICY_LABELS[locale]?.shippingReturns||POLICY_LABELS.en.shippingReturns,heading:POLICY_LABELS[locale]?.shippingReturns||POLICY_LABELS.en.shippingReturns,body:`${shipping.body}\n\n${returns.body}`,policyFallback:shipping.fallback||returns.fallback,policyFallbackLocale:locale,policyParts:[shipping,returns]});});
 
 // Opt-in features are disabled by default and independently enforced server-side.
 // The verification pages do not change state on GET; email scanners cannot consent.

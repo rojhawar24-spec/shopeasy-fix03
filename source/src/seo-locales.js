@@ -77,7 +77,7 @@ export function withSelectedPublicLanguage(returnTo, locale, defaultLocale) {
       if (locale === defaultLocale) u.searchParams.delete('lang');
       else if (SUPPORTED_UI_LOCALES.includes(locale)) u.searchParams.set('lang', locale);
     }
-    return u.pathname + u.search;
+    return u.pathname + u.search + u.hash;
   } catch { return '/'; }
 }
 
