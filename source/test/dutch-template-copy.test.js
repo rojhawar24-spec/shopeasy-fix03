@@ -35,7 +35,7 @@ test('cookie policy has complete, dedicated Belgian Dutch copy and disclosure', 
 
 test('policy fallback and missing policy content are disclosed in Dutch', () => {
   const source = read('views/policy.ejs');
-  assert.match(source, /locale==='nl'[\s\S]*Dit beleid wordt momenteel in het Engels getoond/);
+  assert.match(source, /nl:'Een deel van of alle informatie wordt in het Engels getoond omdat een nagekeken vertaling ontbreekt\.'/);
   assert.match(source, /locale==='nl'\?'Lees deze informatie zorgvuldig door/);
   assert.match(source, /locale==='nl'\?'Deze informatie is nog niet toegevoegd\.'/);
 });

@@ -47,7 +47,7 @@ test('manager country validation supports global shipping coverage and settings 
   const server = read('../src/server.js');
   const settings = read('../views/admin/settings.ejs');
   const routeStart = server.indexOf("app.post('/admin/settings',requireManager,async(req,res)=>{");
-  const routeEnd = server.indexOf("\n\napp.use((req,res)=>res.status(404).render('error'", routeStart);
+  const routeEnd = server.indexOf("\n\nfunction isJsonRequestPath(req)", routeStart);
   const route = server.slice(routeStart, routeEnd);
   assert.ok(routeStart >= 0 && routeEnd > routeStart);
   assert.doesNotMatch(route, /shippingFeeValid&&\s*submittedShippingFee\.valid&&deliveryCountriesValid&&/, 'invalid country list alone must not block saving every other valid setting');

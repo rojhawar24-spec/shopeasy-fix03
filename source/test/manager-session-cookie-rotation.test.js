@@ -13,7 +13,7 @@ test('login and Manager MFA replace the anonymous sid cookie rather than append 
   const integration = read('scripts/manager-dashboard-integration.mjs');
   assert.match(auth, /export function setSessionCookie\(res, sid, options = cookieOptions\(\)\)/);
   assert.match(auth, /function removeQueuedSessionCookie\(res\)[\s\S]*?res\.setHeader\('Set-Cookie', values\)/);
-  assert.match(auth, /setSessionCookie\(res, sid, cookieOptions\(\)\)/);
+  assert.match(auth, /const options=cookieOptions\(\);[\s\S]*?options\.maxAge=Math\.max\(0,Math\.min\(options\.maxAge,remaining\)\);[\s\S]*?setSessionCookie\(res, sid, options\)/);
   assert.match(auth, /setSessionCookie\(res, newSid, cookieOptions\(rememberMe\)\)/);
   assert.match(server, /import \{[^}]*\bsetSessionCookie\b[^}]*\} from '\.\/auth\.js'/);
   assert.match(server, /setSessionCookie\(res,nextSid,\{\.\.\.cookieOptions\(false\),maxAge:MFA_CHALLENGE_TTL_MS\}\)/);

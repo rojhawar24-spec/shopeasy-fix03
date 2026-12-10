@@ -12,8 +12,7 @@ test('FIX8: French cookie-policy content exists rather than silently falling bac
 test('FIX8: French legal-policy fallback is clearly explained in French', () => {
   const source = read('views/policy.ejs');
   assert.match(source, /locale==='fr'\?'Veuillez lire attentivement/);
-  assert.match(source, /else if\(locale==='fr'\)/);
-  assert.match(source, /traduction française vérifiée/);
+  assert.match(source, /fr:'Tout ou partie de ces informations est affiché en anglais faute de traduction vérifiée\.'/);
 });
 
 test('FIX8: French order-payment banner translates cash/card and bank-transfer availability', () => {

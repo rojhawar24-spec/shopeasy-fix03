@@ -91,7 +91,8 @@ test('public category lookup refuses an active category with an inactive ancesto
 test('navigation and sitemap filter inactive categories and inactive ancestors', () => {
   const server = fs.readFileSync(new URL('../src/server.js', import.meta.url), 'utf8');
   assert.match(server,/function onlyCategoriesWithActiveAncestors\(rows\)/);
-  assert.match(server,/const visible=onlyCategoriesWithActiveAncestors\(await listNavigationCategories\(\)\);/);
+  assert.match(server,/if\(isPostgresPreview\)return onlyCategoriesWithActiveAncestors\(await listNavigationCategories\(\)\);/);
+  assert.match(server,/listNavigationCategories\(\)\)\.then\(rows=>\{[\s\S]*?const visible=onlyCategoriesWithActiveAncestors\(rows\);/);
   const db=fs.readFileSync(new URL('../src/db.js',import.meta.url),'utf8');
   const navigation=db.slice(db.indexOf('export async function listNavigationCategories('),db.indexOf('export async function listCategories('));
   assert.match(navigation,/c\.id,c\.parent_id,c\.active/);
