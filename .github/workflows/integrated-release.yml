@@ -1,7 +1,7 @@
 name: ShopEasy integrated release checks
 on:
   push:
-    branches: ['release-integration-fixes-20261127', 'vercel-preview']
+    branches: ['release-integration-fixes-20261127', 'vercel-preview', 'fix/logic-audit-20261209']
   workflow_dispatch:
 permissions:
   contents: read
