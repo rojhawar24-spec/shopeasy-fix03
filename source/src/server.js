@@ -270,6 +270,7 @@ const upload=multer({
   }
 });
 let categoryNavCache={expiresAt:0,items:[]};
+let categoryNavGeneration=0,categoryNavLoad=null;
 function onlyCategoriesWithActiveAncestors(rows){
   const byId=new Map(rows.map(c=>[Number(c.id),c]));
   const hasActiveAncestors=category=>{
@@ -287,12 +288,27 @@ function onlyCategoriesWithActiveAncestors(rows){
   return rows.filter(c=>Number(c.active)===1 && hasActiveAncestors(c));
 }
 async function getCategoryNav(){
-  if(!isPostgresPreview && categoryNavCache.expiresAt>Date.now()) return categoryNavCache.items;
-  const visible=onlyCategoriesWithActiveAncestors(await listNavigationCategories());
-  categoryNavCache={expiresAt:Date.now()+10_000,items:visible};
-  return visible;
+  // Preview requests deliberately read current data rather than caching across requests.
+  if(isPostgresPreview)return onlyCategoriesWithActiveAncestors(await listNavigationCategories());
+  if(categoryNavCache.expiresAt>Date.now())return categoryNavCache.items;
+  if(categoryNavLoad)return categoryNavLoad;
+  const generation=categoryNavGeneration;
+  // Share an in-flight local read. A pre-invalidation query must not repopulate
+  // the cache after an admin changes the catalogue.
+  const loading=Promise.resolve().then(()=>listNavigationCategories()).then(rows=>{
+    if(generation!==categoryNavGeneration)return getCategoryNav();
+    const visible=onlyCategoriesWithActiveAncestors(rows);
+    categoryNavCache={expiresAt:Date.now()+10_000,items:visible};
+    return visible;
+  }).finally(()=>{if(categoryNavLoad===loading)categoryNavLoad=null;});
+  categoryNavLoad=loading;
+  return loading;
 }
-function invalidateCategoryNav(){ categoryNavCache={expiresAt:0,items:[]}; }
+function invalidateCategoryNav(){
+  categoryNavGeneration++;
+  categoryNavCache={expiresAt:0,items:[]};
+  categoryNavLoad=null;
+}
 function categoryTree(rows){
   const byId=new Map(rows.map(c=>[Number(c.id),{...c,children:[]} ]));
   const roots=[];
@@ -411,6 +427,7 @@ if(isPostgresPreview) app.get('/api/search',searchLimiter,async(req,res)=>{
   res.set('Cache-Control','private, no-store');
   const enabled=await getSetting('feature_autocomplete_enabled','1');
   if(enabled==='0')return res.status(404).json({error:'Autocomplete disabled'});
+  if(req.query.q!==undefined&&typeof req.query.q!=='string')return res.status(400).json({error:'Enter one search query.'});
   const q=cleanText(req.query.q,80);
   if(!q) return res.json({results:[]});
   const [results,currency]=await Promise.all([listProducts({search:q,onlyActive:true,limit:6,offset:0}),getSetting('currency',DEFAULT_STORE_CURRENCY)]);
@@ -1386,7 +1403,9 @@ app.get('/shop',async(req,res)=>{
   render(res,'shop',{products,categories,search,category,sort,...filters,page,pageSize,hasNext,hasPrev:page>1,resultCount,categoryInfo:null,childCategories:[],categoryPath:[],cartError:safeCartError(req.query.cartError),added:req.query.added==='1',securityNotice:req.query.notice==='security-refresh'});
 });
 app.get('/api/search',searchLimiter,async(req,res)=>{
+  res.set('Cache-Control','private, no-store');
   if(!res.locals.featureAutocompleteEnabled)return res.status(404).json({error:'Autocomplete disabled'});
+  if(req.query.q!==undefined&&typeof req.query.q!=='string')return res.status(400).json({error:'Enter one search query.'});
   const q=cleanText(req.query.q,80);
   if(!q) return res.json({results:[]});
   const [results,currency]=await Promise.all([listProducts({search:q,onlyActive:true,limit:6,offset:0}),getSetting('currency',DEFAULT_STORE_CURRENCY)]);
@@ -2296,6 +2315,8 @@ function checkoutAccess(req,launch){
 const checkoutPriceLimiter=makeRateLimiter('checkout-price',{windowMs:10*60*1000,max:120,standardHeaders:true,legacyHeaders:false,message:'Too many price requests. Please try again later.'});
 app.post('/checkout-price',checkoutPriceLimiter,async(req,res)=>{
   res.set('Cache-Control','private, no-store');
+  const body=req.body||{};
+  if(typeof body.shippingCountry!=='string'||typeof body.shippingCity!=='string'||(body.shippingPostalCode!==undefined&&typeof body.shippingPostalCode!=='string'))return res.status(400).json({error:'Complete your delivery destination.'});
   const launch=await storeLaunchConfig();
   const country=matchDeliveryCountry(cleanText(req.body.shippingCountry,80),launch.deliveryCountries);
   const city=cleanText(req.body.shippingCity,100);
@@ -3824,7 +3845,9 @@ app.post('/admin/appearance',requireManager,upload.single('shopLogo'),verifyCsrf
   for(const key of Object.keys(APPEARANCE_SWITCHES)) values[`appearance_${key}`]=body[key]==='on'?'1':'0';
   try{
     await setSettings(Object.entries(values));
-    for(const [key,value] of Object.entries(values))if(String(await getSetting(key,''))!==value)throw new Error('APPEARANCE_READBACK_MISMATCH');
+    await Promise.all(Object.entries(values).map(async ([key,value])=>{
+      if(String(await getSetting(key,''))!==value)throw new Error('APPEARANCE_READBACK_MISMATCH');
+    }));
   }catch(error){
     logOperationalFailure('Store appearance persistence',error);
     if(req.file&&logo&&logo!==appearance.logo)await deleteUploadedAsset(logo).catch(()=>{});
@@ -3966,10 +3989,10 @@ app.post('/admin/branding',requireManager,upload.single('heroImage'),verifyCsrf,
   for(const code of BRANDING_LOCALES) for(const field of BRANDING_FIELDS) entries.push([`hero_${field}_${code}`,locales[code][field]]);
   try{
     await setSettings(entries);
-    for(const [key,expectedValue] of entries){
+    await Promise.all(entries.map(async ([key,expectedValue])=>{
       const persistedValue=await getSetting(key,null);
       if(String(persistedValue??'')!==String(expectedValue??'')) throw new Error('BRANDING_READBACK_MISMATCH');
-    }
+    }));
   }catch(error){
     logOperationalFailure('Storefront branding save/readback',error);
     if(uploadedHeroImage) await deleteUploadedAsset(uploadedHeroImage).catch(cleanupError=>logOperationalFailure('Uncommitted hero image cleanup',cleanupError));
@@ -4270,12 +4293,14 @@ app.post('/admin/settings',requireManager,async(req,res)=>{
     // adapter after commit; only show the success redirect if the persisted values
     // match what the manager submitted (including the guarded currency-review flag).
     failureStage='verify-settings-readback';
-    for(const [key,expectedValue] of settingsEntries){
+    // Concurrent reads allow the PostgreSQL settings batcher to combine them.
+    // Success still requires every key to match the committed value.
+    await Promise.all(settingsEntries.map(async ([key,expectedValue])=>{
       const persistedValue=await getSetting(key,null);
       if(String(persistedValue??'')!==String(expectedValue??'')){
         throw new Error('SETTINGS_READBACK_MISMATCH');
       }
-    }
+    }));
     failureStage='write-audit-event';
     await safeAudit(req.user.id,'settings_updated','store',null,{storeName,currency,paymentMode,paymentProvider,paymentMerchantCountry,deliveryCountryCount:effectiveDeliveryCountries.length,shippingRuleCount:shippingRulesValidation.rules.length,taxRuleCount:taxRulesValidation.rules.length,policyLocales:SUPPORTED_UI_LOCALES,uiDefaultLocale,uiEnabledLocales,currencyAmountReviewRequired:currencyChangedWithAmounts,currencyOrdersPreserved:currencyOrdersCount, currencyProductsRescaled:currencyProductsCount, currencyCouponsRescaled:currencyCouponsCount});
     return res.redirect(303,`/admin/settings?saved=1${currencyChangedWithAmounts?'&currencyChanged=1':''}${deliveryCountriesValid?'':'&deliveryCountriesWarning=1'}${currency!==oldCurrency&&String(storedShippingZoneRulesSetting||'').trim()?'&shippingRulesReset=1':''}`);
@@ -4313,8 +4338,26 @@ app.post('/admin/settings',requireManager,async(req,res)=>{
   }
 });
 
+function isJsonRequestPath(req){
+  const requestPath=String(req.path||'').replace(/\/+$/,'').toLowerCase();
+  return requestPath==='/api'||requestPath.startsWith('/api/')||requestPath==='/checkout-price';
+}
+app.use((req,res,next)=>{
+  if(isJsonRequestPath(req))return res.status(404).set('Cache-Control','private, no-store').json({error:'Endpoint not found.'});
+  return next();
+});
 app.use((req,res)=>res.status(404).render('error',{title:'Page not found',message:'The page you requested does not exist.'}));
 app.use((err,req,res,next)=>{
+  // Express must finish or close an already-started response; never send twice.
+  if(res.headersSent)return next(err);
+  // Public APIs can fail before the storefront view locals are available.
+  // Return a bounded, machine-readable error without exception details.
+  if(isJsonRequestPath(req)){
+    const status=err?.type==='entity.too.large'||err?.status===413?413:err?.type==='entity.parse.failed'?400:Number.isInteger(err?.status)&&err.status>=400&&err.status<=599?err.status:500;
+    if(status>=500)logOperationalFailure('API request',err);
+    const message=status===413?'Request body too large.':status>=500?'The request could not be completed. Please try again later.':'The request could not be accepted.';
+    return res.status(status).set('Cache-Control','private, no-store').json({error:message});
+  }
   // Body parser errors — 413 Payload Too Large (raised limits still allow a clean response).
   if(err?.type === 'entity.too.large' || err?.status === 413) {
     return res.status(413).render('error',{title:'Form too large',message:'Your submitted form is too large. Please shorten the policy texts and try again.'});
