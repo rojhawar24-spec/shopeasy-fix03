@@ -152,7 +152,7 @@ The installed alias `promise-limit` links to newly authored `@shopeasy/task-limi
 | `unpipe` | `node_modules/unpipe` | `1.0.0` | MIT | no | [https://registry.npmjs.org/unpipe/-/unpipe-1.0.0.tgz](https://registry.npmjs.org/unpipe/-/unpipe-1.0.0.tgz) |
 | `vary` | `node_modules/vary` | `1.1.2` | MIT | no | [https://registry.npmjs.org/vary/-/vary-1.1.2.tgz](https://registry.npmjs.org/vary/-/vary-1.1.2.tgz) |
 | `wrappy` | `node_modules/wrappy` | `1.0.2` | ISC | no | [https://registry.npmjs.org/wrappy/-/wrappy-1.0.2.tgz](https://registry.npmjs.org/wrappy/-/wrappy-1.0.2.tgz) |
-| `ws` | `node_modules/ws` | `8.22.0` | MIT | no | [https://registry.npmjs.org/ws/-/ws-8.22.0.tgz](https://registry.npmjs.org/ws/-/ws-8.22.0.tgz) |
+| `ws` | `node_modules/ws` | `8.22.0` | MIT | no | [https://registry.npmjs.org/ws/-/ws-8.23.0.tgz](https://registry.npmjs.org/ws/-/ws-8.23.0.tgz) |
 
 | `pg` | `node_modules/pg` | `8.16.3` | MIT (version-matched notice captured) | no | [https://registry.npmjs.org/pg/-/pg-8.16.3.tgz](https://registry.npmjs.org/pg/-/pg-8.16.3.tgz) |
 | `pg-cloudflare` | `node_modules/pg-cloudflare` | `1.4.1` | MIT (version-matched notice captured) | yes | [https://registry.npmjs.org/pg-cloudflare/-/pg-cloudflare-1.4.1.tgz](https://registry.npmjs.org/pg-cloudflare/-/pg-cloudflare-1.4.1.tgz) |
