@@ -39,7 +39,10 @@ export async function attachAuth(req, res, next) {
     let session = sid ? await getSession(sid) : null;
     if (!session) { sid = await createSession(); session = await getSession(sid); }
     if (!session.csrf) { session.csrf = crypto.randomBytes(24).toString('base64url'); await setSessionCsrf(sid, session.csrf); }
-    setSessionCookie(res, sid, cookieOptions());
+    const options=cookieOptions();
+    const remaining=Number(session.absolute_expires_at)-Date.now();
+    if(Number.isFinite(remaining))options.maxAge=Math.max(0,Math.min(options.maxAge,remaining));
+    setSessionCookie(res, sid, options);
     req.sessionId = sid;
     req.session = session;
     req.user = session.user_id ? await getUserById(session.user_id) : null;

@@ -43,7 +43,9 @@ function verifyLegacyScryptOnNode(password, stored) {
 }
 
 export async function verifyPassword(password, stored) {
-  const value = String(password ?? '');
+  // Never coerce repeated form fields or arbitrary objects into credentials.
+  if(typeof password!=='string'||password.length>200)return false;
+  const value = password;
   const encoded = String(stored || '');
   if (encoded.startsWith('scrypt$')) {
     if (process.env.CLOUDFLARE_WORKER === '1') {

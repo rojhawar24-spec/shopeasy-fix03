@@ -937,7 +937,9 @@ export async function setSessionExpiresAt(id, expiresAt) {
   const sessionId = String(id || '');
   const expiry = Number(expiresAt);
   if (!sessionId || !Number.isSafeInteger(expiry) || expiry <= Date.now()) return false;
-  return (await run('UPDATE sessions SET expires_at=? WHERE id=?',[expiry,sessionId])).changes === 1;
+  // This helper establishes the anonymous MFA challenge's hard deadline.
+  // Refreshes and cart helpers must not extend it beyond that deadline.
+  return (await run('UPDATE sessions SET expires_at=MIN(absolute_expires_at,?),absolute_expires_at=MIN(absolute_expires_at,?) WHERE id=? AND user_id IS NULL AND expires_at>?',[expiry,expiry,sessionId,Date.now()])).changes === 1;
 }
 export async function getSession(id) {
   if (!id) return null;
@@ -1325,8 +1327,7 @@ export async function resetPasswordWithCode(email, submittedHash, passwordHash) 
     const changed=(await run('UPDATE users SET password_hash=? WHERE id=?',[passwordHash,token.user_id],tx)).changes;
     if(changed!==1) { await tx.rollback(); return {ok:false,attemptsRemaining:0}; }
     await run('DELETE FROM password_reset_tokens WHERE user_id=?',[token.user_id],tx);
-    await run('DELETE FROM sessions WHERE user_id=?',[token.user_id],tx);
-    await run('DELETE FROM mfa_login_challenges WHERE user_id=?',[token.user_id],tx);
+    await revokeCredentialSessions(token.user_id,'',tx);
     await tx.commit(); return {ok:true,userId:Number(token.user_id)};
   } catch(error) { await tx.rollback(); throw error; }
 }

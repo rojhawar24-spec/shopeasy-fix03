@@ -1663,8 +1663,8 @@ async function dbCreateMfaChallengeSession(oldSession,oldSessionId,userId,{mode,
     await saveSessionCart(sid,Array.isArray(oldSession.cart)?oldSession.cart:[]);
     await saveSessionWishlist(sid,Array.isArray(oldSession.wishlist)?oldSession.wishlist:[]);
     await saveSessionCoupon(sid,oldSession.coupon||null);
-    // These cart helpers normally extend sessions to 14 days. Restore the intended
-    // five-minute MFA challenge expiry after copying anonymous session state.
+    // Cart helpers refresh the ordinary idle expiry. Establish a hard five-minute
+    // MFA session deadline after copying anonymous session state.
     if (!await setSessionExpiresAt(sid,expiresAt)) throw new Error('MFA_CHALLENGE_SESSION_EXPIRY_FAILED');
     await createMfaLoginChallenge(sid,{userId,mode,rememberMe,nextPath:safeNavigationTarget(nextPath,'/admin'),expiresAtMs:expiresAt,credentialProof});
     await destroySession(oldSessionId);
@@ -1799,8 +1799,10 @@ app.post('/login',loginLimiter,async(req,res)=>{
   if(req.user&&!managerMustCompleteMfa(req.user))return res.redirect(303,authDestination(req.user.role,req.body?.next));
   const requestId=crypto.randomUUID();
   res.set('X-Request-ID',requestId);
-  const email=cleanText(req.body.email,120).toLowerCase(),password=String(req.body.password||'');
+  const email=typeof req.body.email==='string'&&req.body.email.trim().length<=120?cleanText(req.body.email,120).toLowerCase():'';
+  const password=typeof req.body.password==='string'?req.body.password:'';
   const next=cleanText(req.body.next,200);
+  if(!email||typeof req.body.password!=='string'||password.length>200)return res.status(400).render('login',{error:'Email or password does not match. New here? Create an account.',next,mode:'login',email});
   const emailHash=crypto.createHash('sha256').update(email).digest('hex');
   try { if(await isAccountLoginBlocked(emailHash)) return render(res,'login',{error:'Email or password does not match. New here? Create an account.',next,mode:'login',email}); }
   catch(error){logOperationalFailure('Account login limit lookup',error);return res.status(503).render('login',{error:'Sign in is temporarily unavailable. Please try again shortly.',next,mode:'login',email});}
@@ -1882,7 +1884,7 @@ app.post('/mfa/verify',verifyCsrf,async(req,res)=>{
   if(!challenge) return res.redirect(303,'/login?mfa=expired');
   const attempt=await recordMfaAttempt(challenge,req);
   if(!attempt.allowed) return res.status(429).render('mfa-verify',{title:'Too many attempts',email:challenge.email,mode:challenge.mode,error:'Too many MFA attempts. Try again after 15 minutes.'});
-  const code=String(req.body.code||'').trim();
+  const code=typeof req.body.code==='string'&&req.body.code.length<=64?req.body.code.trim():'';
 
   if(challenge.mode==='setup') {
     const row=await getUserMfaById(challenge.user_id);
@@ -1972,8 +1974,9 @@ app.post('/register',registerLimiter,async(req,res)=>{
   // A signed-in visitor cannot silently replace the active account by posting
   // a second registration form. Require an explicit logout first.
   if(req.user)return res.redirect(303,managerMustCompleteMfa(req.user)?'/login?mfa=required':authDestination(req.user.role,req.body?.next));
-  const email=cleanText(req.body.email,120).toLowerCase(),password=String(req.body.password||'');
-  const fullName=cleanText(req.body.fullName,120),confirmPassword=String(req.body.confirmPassword||''),termsAccepted=req.body.termsAccepted==='on';
+  const email=typeof req.body.email==='string'&&req.body.email.trim().length<=120?cleanText(req.body.email,120).toLowerCase():'';
+  const password=typeof req.body.password==='string'?req.body.password:'';
+  const fullName=typeof req.body.fullName==='string'&&req.body.fullName.trim().length<=120?cleanText(req.body.fullName,120):'',confirmPassword=typeof req.body.confirmPassword==='string'?req.body.confirmPassword:'',termsAccepted=req.body.termsAccepted==='on';
   const registrationLocals={mode:'register',next:authDestination('customer',req.body.next),email,fullName};
   const notice=registrationNotice(res.locals.locale,emailEnabled());
   if(!fullName) return render(res,'login',{...registrationLocals,error:'Enter your full name.'});
@@ -2087,12 +2090,13 @@ function resetCodeDigest(email,code) {
 app.get('/forgot-password',(req,res)=>render(res,'forgot-password',{sent:req.query.sent==='1',email:'',error:null,next:safeNavigationTarget(req.query.next)}));
 app.post('/forgot-password',passwordResetLimiter,async(req,res)=>{
   const next=safeNavigationTarget(req.body.next);
-  const email=cleanText(req.body.email,120).toLowerCase();
-  const action=String(req.body.action||'send');
+  const email=typeof req.body.email==='string'&&req.body.email.trim().length<=120?cleanText(req.body.email,120).toLowerCase():'';
+  const action=req.body.action===undefined?'send':req.body.action;
+  if(!['send','reset'].includes(action))return res.status(400).render('forgot-password',{sent:false,email,next,error:'Choose a valid password reset action.'});
   if(action==='reset') {
-    const code=String(req.body.code||'').trim();
-    const password=String(req.body.password||'');
-    const confirm=String(req.body.confirmPassword||'');
+    const code=typeof req.body.code==='string'?req.body.code.trim():'';
+    const password=typeof req.body.password==='string'?req.body.password:'';
+    const confirm=typeof req.body.confirmPassword==='string'?req.body.confirmPassword:'';
     if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return res.status(400).render('forgot-password',{sent:true,email,next,error:'Enter the same email address you requested the code for.'});
     if(!/^\d{6}$/.test(code)) return res.status(400).render('forgot-password',{sent:true,email,next,error:'Enter the six-digit code from your email.'});
     if(!isStrongEnoughPassword(password)||password!==confirm) return res.status(400).render('forgot-password',{sent:true,email,next,error:password!==confirm?'The passwords do not match.':'Use a password with 15–200 characters that is not common or repeated.'});
@@ -2157,7 +2161,7 @@ app.get('/account',requireAuth,async(req,res)=>{
 });
 app.get('/account/security',requireAuth,async(req,res)=>render(res,'account-security',{error:null,changed:req.query.changed==='1'}));
 app.post('/account/security',loginLimiter,requireAuth,async(req,res)=>{
-  const current=String(req.body.currentPassword||''),nextPassword=String(req.body.newPassword||''),confirm=String(req.body.confirmPassword||'');
+  const current=typeof req.body.currentPassword==='string'?req.body.currentPassword:'',nextPassword=typeof req.body.newPassword==='string'?req.body.newPassword:'',confirm=typeof req.body.confirmPassword==='string'?req.body.confirmPassword:'';
   const auth=await getUserAuthByEmail(req.user.email);
   if(!auth || !await verifyPassword(current,auth.password_hash) || !isStrongEnoughPassword(nextPassword) || nextPassword!==confirm) return res.status(400).render('account-security',{error:'Check your current password and use a new password with 15–200 characters that is not common or repeated.',changed:false});
   if(!await updateUserPassword(req.user.id,await hashPassword(nextPassword),{keepSessionId:req.sessionId,expectedPasswordHash:auth.password_hash})) return res.status(500).render('account-security',{error:'The password could not be changed. Please try again.',changed:false});
