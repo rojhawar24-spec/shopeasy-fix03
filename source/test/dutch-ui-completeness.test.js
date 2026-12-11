@@ -1,3 +1,4 @@
+import { readPolicyForm } from '../src/settings-inputs.js';
 import { customerText } from '../src/customer-page-copy.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -71,10 +72,9 @@ test('Dutch locale is exposed as Dutch (Belgium), LTR, and has localized storefr
   assert.match(config, /code: 'nl'.*nativeLabel: 'Nederlands'.*dir: 'ltr'/);
   assert.match(config, /if \(locale === 'nl'\) return 'nl-BE'/);
   assert.match(server, /BRANDING_LOCALES = Object\.freeze\(\['en','ckb','ar','nl','fr',\.\.\.\(SUPPORTED_UI_LOCALES\.includes\('kmr'\)\?\['kmr'\]:\[\]\)\]\)/);
-  assert.match(server, /privacyPolicyNl/);
-  assert.match(server, /termsPolicyNl/);
-  assert.match(server, /shippingPolicyNl/);
-  assert.match(server, /returnsPolicyNl/);
+  const policies=readPolicyForm({privacyPolicyNl:'Privacy',termsPolicyNl:'Voorwaarden',shippingPolicyNl:'Verzending',returnsPolicyNl:'Retouren'},{privacy:'privacy_policy',terms:'terms_policy',shipping:'shipping_policy',returns:'returns_policy'});
+  assert.equal(policies.valid,true);
+  assert.deepEqual(policies.entries,[['privacy_policy_nl','Privacy'],['terms_policy_nl','Voorwaarden'],['shipping_policy_nl','Verzending'],['returns_policy_nl','Retouren']]);
   assert.match(header, /<option value="nl"[\s\S]*Nederlands/);
   assert.match(header, /locale==='nl'\?'nl-BE':locale==='fr'\?'fr-BE':'en-GB'/);
   assert.match(header, /nl_BE/);
@@ -84,7 +84,7 @@ test('Dutch locale is exposed as Dutch (Belgium), LTR, and has localized storefr
   assert.match(footer, /locale===\'nl\'[\s\S]*Noodzakelijke opslag ondersteunt je account/);
   assert.match(footer, /Noodzakelijke opslag ondersteunt je account/);
   assert.match(footer, /locale===\'nl\'[\s\S]*De browseropslag is niet beschikbaar/);
-  assert.match(settings, /locale.code==='nl'\?'Nl'/);
+  assert.match(settings, /def\.base\+locale\.code\[0\]\.toUpperCase\(\)\+locale\.code\.slice\(1\)/);
   assert.match(settings, /Engelse beleidsteksten zijn vereist om de winkel volledig te kunnen activeren/);
   assert.match(settings, /Dutch, Sorani and Arabic translations are optional/);
   assert.match(home, /Er komt iets moois aan/);

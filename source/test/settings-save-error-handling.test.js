@@ -10,7 +10,7 @@ const read=relative=>fs.readFileSync(path.join(root,relative),'utf8');
 test('settings POST contains unexpected failures and preserves submitted legal-policy text',()=>{
   const server=read('src/server.js');
   const start=server.indexOf("app.post('/admin/settings',requireManager,async(req,res)=>{");
-  const end=server.indexOf("\n\napp.use((req,res)=>res.status(404).render('error'",start);
+  const end=server.indexOf("\n\nfunction isJsonRequestPath(req)",start);
   assert.ok(start>=0&&end>start,'settings POST route must be located');
   const route=server.slice(start,end);
   assert.match(route,/let failureStage='normalize-submitted-form'/);
@@ -29,7 +29,7 @@ test('settings POST contains unexpected failures and preserves submitted legal-p
 test('settings input is validated before a database write and invalid text is not saved',()=>{
   const server=read('src/server.js');
   const start=server.indexOf("app.post('/admin/settings',requireManager,async(req,res)=>{");
-  const end=server.indexOf("\n\napp.use((req,res)=>res.status(404).render('error'",start);
+  const end=server.indexOf("\n\nfunction isJsonRequestPath(req)",start);
   const route=server.slice(start,end);
   assert.ok(route.indexOf('if(!inputIsValid)')<route.indexOf("failureStage='write-settings-batch'"));
   assert.match(route,/return res\.status\(400\)\.render\('admin\/settings',data\)/);
@@ -92,7 +92,7 @@ test('settings form permits saving incomplete drafts while launch checklist keep
   assert.match(server,/Policy completeness belongs to the launch gate, not draft persistence/);
   assert.match(server,/return res\.redirect\(303,`\/admin\/settings\?saved=1/);
   const routeStart=server.indexOf("app.post('/admin/settings',requireManager,async(req,res)=>{");
-  const routeEnd=server.indexOf("\n\napp.use((req,res)=>res.status(404).render('error'",routeStart);
+  const routeEnd=server.indexOf("\n\nfunction isJsonRequestPath(req)",routeStart);
   const block=server.slice(routeStart,routeEnd);
   assert.doesNotMatch(block,/sellableProductCount.*inputIsValid|storeReady.*inputIsValid/,'draft saving must not depend on the launch gate');
   const launchGate=read('src/launch-gate.js');
@@ -117,7 +117,7 @@ test('currency saves with products and coupons while historical order snapshots 
   const settings=read('views/admin/settings.ejs');
   const db=read('src/db.js');
   const routeStart=server.indexOf("app.post('/admin/settings',requireManager,async(req,res)=>{");
-  const routeEnd=server.indexOf("\n\napp.use((req,res)=>res.status(404).render('error'",routeStart);
+  const routeEnd=server.indexOf("\n\nfunction isJsonRequestPath(req)",routeStart);
   const route=server.slice(routeStart,routeEnd);
   assert.match(server,/const currencyCouponCount=Number\(couponsCount\?\.c\|\|0\)/);
   assert.match(server,/currencyOrdersCount=currencyOrderCurrencies\.reduce\(\(sum,row\)=>sum\+row\.count,0\)/);

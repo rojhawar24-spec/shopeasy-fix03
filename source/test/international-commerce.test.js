@@ -1,3 +1,5 @@
+import { readPolicyForm } from '../src/settings-inputs.js';
+import { SUPPORTED_UI_LOCALES } from '../src/store-config.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -77,13 +79,16 @@ test('policy content is stored separately per locale and fallback is disclosed t
   const settings = read('views/admin/settings.ejs');
   const policy = read('views/policy.ejs');
   const checkout = read('views/checkout.ejs');
-  for (const code of ['privacy','terms','shipping','returns']) {
-    assert.match(server, new RegExp(`${code}:\\{en:cleanText`));
+  const fields={privacy:'privacy_policy',terms:'terms_policy',shipping:'shipping_policy',returns:'returns_policy'};
+  const body={};for(const field of Object.keys(fields))for(const code of SUPPORTED_UI_LOCALES)body[field+'Policy'+(code==='en'?'':code[0].toUpperCase()+code.slice(1))]=field+' '+code;
+  const result=readPolicyForm(body,fields);
+  assert.equal(result.valid,true);assert.equal(result.entries.length,24);
+  for(const [field,base] of Object.entries(fields))for(const code of SUPPORTED_UI_LOCALES){
+    assert.equal(result.policies[field][code],field+' '+code);
+    assert.ok(result.entries.some(([key,value])=>key===(code==='en'?base:base+'_'+code)&&value===field+' '+code));
   }
-  assert.match(server, /entries\[`\$\{baseKey\}_ckb`\]/);
-  assert.match(server, /entries\[`\$\{baseKey\}_ar`\]/);
-  assert.match(server, /entries\[`\$\{baseKey\}_nl`\]/);
-  assert.match(settings, /def\.base\+\(locale\.code==='ckb'\?'Ckb':locale\.code==='nl'\?'Nl':locale\.code==='fr'\?'Fr':'Ar'\)/);
+  assert.match(server,/for\(const \[key,value\] of policyForm.entries\)entries\[key\]=value/);
+  assert.match(settings, /def\.base\+locale\.code\[0\]\.toUpperCase\(\)\+locale\.code\.slice\(1\)/);
   assert.match(settings, /policyLocales\.forEach/);
   assert.match(policy, /policyFallback/);
   assert.match(checkout, /termsFallback/);
