@@ -684,7 +684,7 @@ test('manager product list reports variant reservations and uses them to guard a
   const dbSource=read('src/db.js');
   const template=read('views/admin/products.ejs');
   assert.match(dbSource,/AS reserved_inventory_total/);
-  assert.match(dbSource,/SUM\(pv\.reserved_stock\)[\s\S]*?ELSE COALESCE\(p\.reserved_stock,0\) END AS reserved_inventory_total/);
+  assert.match(dbSource,/COALESCE\(p\.reserved_stock,0\)\+\(SELECT COALESCE\(SUM\(pv\.reserved_stock\),0\) FROM product_variants pv WHERE pv\.product_id=p\.id\) AS reserved_inventory_total/);
   assert.match(template,/p\.reserved_inventory_total/);
   assert.match(template,/Finish or cancel the reserved checkout before archiving this product/);
   assert.match(template,/<button[^>]*type="submit" <% if\(productHasReservations\)\{ %>disabled aria-disabled="true"/);

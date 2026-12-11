@@ -77,7 +77,7 @@ test('display dates use the selected English, Sorani or Arabic locale', () => {
 test('manager legal/settings form persists all settings atomically and does not claim save on failure', () => {
   const server = read('src/server.js');
   const start = server.indexOf("app.post('/admin/settings'");
-  const end = server.indexOf('\n\napp.use((req,res)=>', start);
+  const end = server.indexOf('\n\nfunction isJsonRequestPath(req)', start);
   assert.ok(start >= 0 && end > start, 'settings route block should be found');
   const block = server.slice(start, end);
   assert.match(block, /await saveStoreSettingsWithCurrency\(settingsEntries/);
@@ -105,7 +105,7 @@ test('manager legal/settings form persists all settings atomically and does not 
 test('manager settings can be saved as a draft without satisfying the launch gate', () => {
   const server = read('src/server.js');
   const start = server.indexOf("app.post('/admin/settings'");
-  const end = server.indexOf('\n\napp.use((req,res)=>', start);
+  const end = server.indexOf('\n\nfunction isJsonRequestPath(req)', start);
   const block = server.slice(start, end);
   assert.match(block, /Settings are editable configuration, not the launch gate/);
   assert.match(block, /const inputIsValid=Boolean\(/);
@@ -134,7 +134,7 @@ test('completed manager mutations do not become false failures when secondary au
 test('manager business phone uses the same real international phone validation as checkout', () => {
   const server = read('src/server.js');
   const start = server.indexOf("app.post('/admin/settings'");
-  const end = server.indexOf('\n\napp.use((req,res)=>', start);
+  const end = server.indexOf('\n\nfunction isJsonRequestPath(req)', start);
   const block = server.slice(start, end);
   assert.match(block, /isValidPhone\(businessPhone\)/);
   assert.doesNotMatch(block, /businessPhone\.length>=7/);

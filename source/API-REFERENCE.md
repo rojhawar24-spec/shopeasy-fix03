@@ -37,6 +37,7 @@
 | `GET` | `/category/:slug` | Public | Category landing page and category/product navigation. |
 | `GET` | `/product/:slug` | Public | Active product detail, image gallery and available two-option variant combinations; inactive or missing products return 404. Optional query parameter: `variant`. |
 | `GET` | `/api/search` | Public JSON, rate-limited | Query parameter `q` (cleaned and capped at 80 characters). Returns `{ results: [] }` for an empty query; otherwise up to six active products, each with `id`, `name`, `slug`, `image`, formatted `price`, and `discount`. |
+| `GET` | `/api/compare` | Public JSON, rate-limited | Repeated `slug` parameters; at most three validated product slugs. Returns current active product information and formatted prices when enabled. Duplicate slugs are deduplicated; responses use no-store. |
 | `POST` | `/language` | Session + CSRF | Selects an enabled locale from `en`, `nl`, `fr`, `ckb` or `ar` and redirects to a safe local return path. Form fields: `language`, `returnTo`. Seller-authored content is preserved; translation completeness and linguistic quality require separate review. |
 | `GET` | `/stories` | Public | Active stories. |
 | `GET` | `/faq` | Public | Frequently asked questions and links to current configured merchant policies. |

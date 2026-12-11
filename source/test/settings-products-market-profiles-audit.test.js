@@ -62,7 +62,9 @@ test('product deletion is direct only with no order history/reservation; history
   assert.match(db, /export async function permanentlyDeleteProduct\(id\)/);
   assert.match(db, /PRODUCT_HAS_RESERVED_STOCK/);
   assert.match(db, /PRODUCT_HAS_ORDER_HISTORY/);
-  assert.match(db, /SELECT id,cart_json,wishlist_json FROM sessions/);
+  assert.match(db, /SELECT id,cart_json,wishlist_json,cart_revision FROM sessions/);
+  assert.match(db, /cart_revision=cart_revision\+1,checkout_quote_json=''/);
+  assert.match(db, /WHERE id=\? AND cart_revision=\? AND cart_json=\? AND wishlist_json=\?/);
   assert.match(db, /const nextCart = cart\.filter/);
   assert.match(db, /const nextWishlist = wishlist\.filter/);
   assert.match(db, /NOT EXISTS\(SELECT 1 FROM order_items oi WHERE oi\.product_id=products\.id\)/);
