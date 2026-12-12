@@ -297,3 +297,14 @@ test('Mollie API response parsing is bounded to 64 KiB', async () => {
     globalThis.fetch = originalFetch;
   }
 });
+
+test('deployment restriction overrides otherwise valid live card configuration', () => {
+  const valid={mode:'cash_and_card',provider:'mollie',merchantCountry:'BE',currency:'EUR',apiKey:'live_fixture123',baseUrl:'https://shop.example.com',nodeEnv:'production',liveMerchantApproved:true};
+  assert.equal(getPaymentProviderStatus(valid).checkoutCardEnabled,true);
+  const blocked=getPaymentProviderStatus({...valid,deploymentAllowsCardCheckout:false});
+  assert.equal(blocked.checkoutCardEnabled,false);
+  assert.equal(blocked.status,'deployment_card_checkout_disabled');
+  assert.equal(blocked.checks.deploymentAllowsCardCheckout,false);
+  assert.match(blocked.message,/cash on delivery only/);
+  assert.equal(getPaymentProviderStatus({...valid,mode:'cash_on_delivery',deploymentAllowsCardCheckout:false}).status,'cod_only');
+});

@@ -96,7 +96,7 @@ export function isPublicHttpsBaseUrl(value) {
 }
 
 export function getPaymentProviderStatus({
-  mode='cash_on_delivery', provider='none', merchantCountry='', currency='EUR', apiKey='', baseUrl='', nodeEnv='development', testCheckoutEnabled=false, liveMerchantApproved=false
+  mode='cash_on_delivery', provider='none', merchantCountry='', currency='EUR', apiKey='', baseUrl='', nodeEnv='development', testCheckoutEnabled=false, liveMerchantApproved=false, deploymentAllowsCardCheckout=true
 }={}) {
   const normalizedMode = normalizePaymentMode(mode);
   const normalizedProvider = normalizePaymentProvider(provider);
@@ -116,6 +116,7 @@ export function getPaymentProviderStatus({
   const liveCheckoutAllowed = explicitlyApprovedLiveMerchant;
   const checks = {
     modeEnabled: normalizedMode === PAYMENT_MODES.CASH_AND_CARD,
+    deploymentAllowsCardCheckout: deploymentAllowsCardCheckout === true,
     supportedMerchantCountry: normalizedProvider === 'mollie' && MOLLIE_MERCHANT_COUNTRIES.has(country),
     supportedCurrency: normalizedProvider === 'mollie' && isValidCurrency(currencyCode) && MOLLIE_CARD_CURRENCIES.has(currencyCode),
     apiKeyConfigured: keyAllowedForEnvironment,
@@ -128,6 +129,7 @@ export function getPaymentProviderStatus({
   const checkoutCardEnabled = Boolean(integrated && Object.values(checks).every(Boolean));
   let status;
   if (!checks.modeEnabled) status = 'cod_only';
+  else if (!checks.deploymentAllowsCardCheckout) status = 'deployment_card_checkout_disabled';
   else if (normalizedProvider === 'none') status = 'provider_not_selected';
   else if (!integrated) status = 'onboarding_only';
   else if (!checks.supportedMerchantCountry) status = 'merchant_country_not_supported';
@@ -143,6 +145,7 @@ export function getPaymentProviderStatus({
     status, checkoutCardEnabled, providerKnown, integrated, checks, directoryEntry,
     message: status === 'ready' ? (production ? 'Live card-checkout configuration checks passed. Confirm your merchant account and card method are fully approved by Mollie; complete a controlled live transaction and verify settlement before opening checkout to all customers.' : 'Staging card checkout is enabled with a test API key. Use provider test cards only; test payments must not be treated as real receipts.')
       : status === 'cod_only' ? 'Cash on delivery is active. Card checkout is kept off.'
+      : status === 'deployment_card_checkout_disabled' ? 'This database deployment currently accepts cash on delivery only. Selecting a card provider or adding credentials does not activate card checkout.'
       : status === 'provider_not_selected' ? 'Choose a payment provider. Checkout remains cash on delivery until a supported adapter is ready.'
       : status === 'onboarding_only' ? 'This provider is listed for onboarding/contact only. Its payment API is not integrated in this build; checkout remains cash on delivery.'
       : status === 'merchant_country_not_supported' ? 'The selected legal merchant country is not in Mollie’s published merchant-country list. Use a provider that explicitly onboards your real business country.'
