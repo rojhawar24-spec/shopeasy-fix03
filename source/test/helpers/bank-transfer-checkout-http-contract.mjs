@@ -127,4 +127,137 @@ export async function verifyBankTransferCheckoutHttp(store,run){
     for(const key of Object.keys(process.env))if(!Object.hasOwn(previous,key))delete process.env[key];
     Object.assign(process.env,previous);
   }
+  await verifyGiftCardCheckoutHttp(store,run);
+}
+
+// Real HTTP requests against a disposable store, with no external provider.
+// A fresh Express instance gives this fixture its own genuine rate-limit window;
+// the previous bank/Mollie contracts and production limits are not weakened.
+async function verifyGiftCardCheckoutHttp(store,run){
+  assert.equal(process.env.NODE_ENV,'test');
+  assert.ok(!process.env.VERCEL&&!process.env.MOLLIE_API_KEY);
+  assert.ok(process.env.SHOP_DB_BACKEND==='postgres-staging'||(process.env.SHOPEASY_TEST_ROOT&&process.env.DATABASE_URL?.startsWith('file:')));
+  const previous={...process.env},originalFetch=globalThis.fetch;
+  const previousEnabled=await store.getSetting('feature_gift_cards_enabled','0');
+  let server,externalCalls=0;
+  try{
+    Object.assign(process.env,{CLOUDFLARE_WORKER:'0',RATE_LIMIT_BACKEND:'memory-single-instance',TRUST_PROXY:'0',BASE_URL:'https://gift-checkout-fixture.example.invalid'});
+    for(const key of ['RESEND_API_KEY','EMAIL_FROM','MANAGER_EMAIL','MANAGER_PASSWORD'])delete process.env[key];
+    globalThis.fetch=async()=>{externalCalls++;throw Error('GIFT_CHECKOUT_EXTERNAL_NETWORK_FORBIDDEN');};
+    await store.setSetting('feature_gift_cards_enabled','0');
+    const product=await run('INSERT INTO products(name,slug,sku,price_cents,stock,active) VALUES(?,?,?,?,?,?)',
+      ['Gift checkout HTTP fixture','gift-checkout-http-fixture','GIFT-CHECKOUT-HTTP-FIXTURE',1200,3,1]);
+    const productId=product.lastInsertRowid;
+    const managerId=await store.createUser('gift-checkout-http-manager@example.invalid','synthetic-hash','manager','Fixture Manager');
+    const customerId=await store.createUser('gift-checkout-http-customer@example.invalid','synthetic-hash','customer','Fixture Customer');
+    const unenrolledId=await store.createUser('gift-checkout-http-unenrolled@example.invalid','synthetic-hash','manager','Unenrolled Fixture Manager');
+    await run('UPDATE users SET mfa_enabled=1 WHERE id=?',[managerId]);
+    async function actor(userId=null,cart=false){
+      const sid=await store.createSession(userId),csrf=crypto.randomBytes(24).toString('base64url');
+      await store.setSessionCsrf(sid,csrf);
+      if(cart)await store.saveSessionCart(sid,[{productId,quantity:1}]);
+      return {sid,csrf,keys:await store.getSessionCheckoutCredentials(sid),cookie:'sid='+sid};
+    }
+    const manager=await actor(managerId),customer=await actor(customerId),unenrolled=await actor(unenrolledId),buyer=await actor(null,true),stranger=await actor();
+    const {default:app}=await import('../../src/server.js?gift-card-http-contract');
+    server=app.listen(0,'127.0.0.1');await once(server,'listening');
+    const base='http://127.0.0.1:'+server.address().port;
+    async function request(route,who,{fields=null,extraCookie=''}={}){
+      const headers={cookie:who.cookie+(extraCookie?'; '+extraCookie:'')};
+      if(fields)headers['content-type']='application/x-www-form-urlencoded';
+      const response=await originalFetch(base+route,{method:fields?'POST':'GET',headers,body:fields?new URLSearchParams({_csrf:who.csrf,...fields}):undefined,redirect:'manual',signal:AbortSignal.timeout(15000)});
+      return {status:response.status,html:await response.text(),location:response.headers.get('location'),cache:response.headers.get('cache-control')||''};
+    }
+    const route='/admin/gift-cards';
+    const post=(path,who,fields)=>request(route+path,who,{fields});
+    const stock=async()=>{const p=await store.getProductById(productId);return [Number(p.stock),Number(p.reserved_stock)];};
+    const cardsBefore=(await store.listGiftCards()).length;
+    assert.equal((await request(route,customer)).status,403);
+    assert.equal((await request(route,unenrolled)).status,303);
+    assert.equal((await post('/toggle',customer,{enabled:'on'})).status,403);
+    assert.equal((await post('/toggle',manager,{enabled:'on',_csrf:'wrong'})).status,403);
+    assert.equal((await post('/toggle',manager,{enabled:'yes'})).status,400);
+    assert.equal(await store.getSetting('feature_gift_cards_enabled','0'),'0');
+    assert.equal((await post('/issue',manager,{amount:'24.00',confirmPayment:'yes'})).status,400);
+    assert.doesNotMatch((await request('/checkout',buyer)).html,/name="paymentMethod" value="gift_card"/);
+    assert.equal((await post('/toggle',manager,{enabled:'on'})).location,route);
+    assert.equal((await request('/checkout',buyer)).status,200);
+    assert.match((await request('/checkout',buyer)).html,/name="paymentMethod" value="gift_card"/);
+    for(const fields of [{amount:'24.00'},{amount:'0.99',confirmPayment:'yes'},{amount:'-24.00',confirmPayment:'yes'}]){
+      assert.equal((await post('/issue',manager,fields)).status,400);
+    }
+    assert.equal((await post('/issue',customer,{amount:'24.00',confirmPayment:'yes'})).status,403);
+    assert.equal((await store.listGiftCards()).length,cardsBefore);
+    // This confirmation represents fictional funds in an isolated test database.
+    const issued=await post('/issue',manager,{amount:'24.00',confirmPayment:'yes'});
+    assert.equal(issued.status,200);
+    assert.match(issued.cache,/no-store/);
+    const code=issued.html.match(/SEGC-[A-F0-9]{48}/)?.[0];assert.ok(code,'one-time issuance code');
+    const cards=await store.listGiftCards(),card=cards[0];
+    assert.equal(cards.length,cardsBefore+1);
+    assert.equal(Number(card.balance_cents),2400);
+    assert.equal(card.currency,'EUR');
+    assert.ok(!JSON.stringify(cards).includes(code));
+    assert.ok(!(await request(route,manager)).html.includes(code));
+    const ledger=await request(route+'?card='+card.id,manager);
+    assert.equal(ledger.status,200);assert.match(ledger.cache,/no-store/);
+    assert.ok(!ledger.html.includes(code));
+    const fields={idempotencyKey:buyer.keys.checkout_idempotency_key,guestAccessToken:buyer.keys.checkout_guest_token,
+      paymentMethod:'gift_card',giftCardCode:code,customerEmail:'gift-checkout-http-buyer@example.invalid',customerPhone:'+32412345678',
+      shippingName:'Fixture Buyer',shippingAddress:'Fixture street 1',shippingCity:'Brussels',shippingPostalCode:'1000',shippingCountry:'Belgium',termsAccepted:'on'};
+    const balance=async()=>Number((await store.listGiftCards()).find(row=>Number(row.id)===Number(card.id)).balance_cents);
+    const checkout=changes=>request('/checkout',buyer,{fields:{...fields,...changes}});
+    for(const invalid of ['invalid','SEGC-'+'0'.repeat(48)]){
+      const refused=await checkout({giftCardCode:invalid});
+      assert.equal(refused.status,400);
+      assert.ok(!refused.html.includes(invalid)||invalid==='invalid');
+      assert.equal(await store.getOrderByClientToken(fields.idempotencyKey),undefined);
+      assert.equal(await balance(),2400);
+      assert.deepEqual(await stock(),[3,0]);
+      assert.equal(JSON.parse((await store.getSession(buyer.sid)).cart_json).length,1);
+    }
+    const paid=await checkout({});
+    assert.equal(paid.status,303);
+    assert.match(paid.location,/^\/checkout\/success\?order=\d+$/);
+    const order=await store.getOrderByClientToken(fields.idempotencyKey),id=Number(order.id);
+    assert.equal(order.status,'paid');
+    assert.equal(order.payment_provider,'gift_card');
+    assert.equal(order.payment_reference,'gift_card:'+id);
+    assert.equal(Number(order.total_cents),1200);
+    assert.equal(await balance(),1200);
+    assert.deepEqual(await stock(),[3,1]);
+    assert.deepEqual(JSON.parse((await store.getSession(buyer.sid)).cart_json),[]);
+    assert.equal((await request(paid.location,stranger)).status,404);
+    const success=await request(paid.location,buyer,{extraCookie:'guest_order_'+id+'='+buyer.keys.checkout_guest_token});
+    assert.equal(success.status,200);assert.ok(!success.html.includes(code));
+    const refundFields={orderId:String(id),reason:'Synthetic customer refund entitlement',confirmRefund:'yes'};
+    assert.equal((await post('/refund',manager,refundFields)).status,400);
+    assert.equal(await balance(),1200);
+    for(const status of ['processing','shipped','completed']){
+      const response=await request('/admin/orders/status',manager,{fields:{id:String(id),status}});
+      assert.equal(response.location,'/admin/orders/'+id);
+      assert.equal((await store.getOrder(id)).status,status);
+    }
+    assert.deepEqual(await stock(),[2,0]);
+    assert.equal((await post('/refund',customer,refundFields)).status,403);
+    assert.equal((await post('/refund',manager,{...refundFields,_csrf:'wrong'})).status,403);
+    assert.equal((await post('/refund',manager,{...refundFields,confirmRefund:''})).status,400);
+    assert.equal(await balance(),1200);
+    assert.equal((await post('/refund',manager,refundFields)).location,route+'?refunded=1');
+    assert.equal(await balance(),2400);
+    assert.equal((await post('/refund',manager,refundFields)).location,route+'?refunded=already');
+    assert.equal(await balance(),2400);
+    const history=await store.getGiftCardLedger(card.id);
+    assert.equal(history.filter(row=>row.event==='issue').length,1);
+    assert.equal(history.filter(row=>row.event==='redeem').length,1);
+    assert.equal(history.filter(row=>row.event==='refund').length,1);
+    assert.deepEqual(await stock(),[2,0]);
+    assert.equal(externalCalls,0);
+  }finally{
+    if(server){server.closeAllConnections();if(server.listening)await new Promise(resolve=>server.close(resolve));}
+    await store.setSetting('feature_gift_cards_enabled',previousEnabled);
+    globalThis.fetch=originalFetch;
+    for(const key of Object.keys(process.env))if(!Object.hasOwn(previous,key))delete process.env[key];
+    Object.assign(process.env,previous);
+  }
 }
