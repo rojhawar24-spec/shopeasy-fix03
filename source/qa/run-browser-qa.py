@@ -946,12 +946,18 @@ class Audit:
             def nojs_arrivals():
                 page.set_viewport_size({"width": min(self.args.widths), "height": 900})
                 require(self.goto(page, "/product/qa-product-11").status == 200, "arrival-nojs-http200")
+                # Inspect the loaded document rather than a potentially unstyled
+                # intermediate DOMContentLoaded state. Do not retry failed assertions.
+                page.wait_for_load_state("load")
                 rail = page.locator("[data-product-news]")
                 viewport = rail.locator("[data-news-viewport]")
                 require(rail.locator("[data-news-group] [data-news-card]").count() == 6, "arrival-nojs-original-links")
                 require(rail.get_attribute("data-news-ready") is None, "arrival-nojs-not-enhanced")
                 require(rail.locator("[data-news-controls]").is_hidden(), "arrival-nojs-controls-hidden")
-                require(viewport.evaluate("e=>getComputedStyle(e).scrollbarWidth!=='none'&&getComputedStyle(e).overflowX==='auto'&&e.scrollWidth>e.clientWidth"), "arrival-nojs-native-scroll")
+                scroll = viewport.evaluate("e=>({visible:getComputedStyle(e).scrollbarWidth!=='none',overflow:getComputedStyle(e).overflowX==='auto',scrollable:e.scrollWidth>e.clientWidth})")
+                require(scroll["visible"], "arrival-nojs-native-scrollbar-visible")
+                require(scroll["overflow"], "arrival-nojs-native-scroll-overflow-auto")
+                require(scroll["scrollable"], "arrival-nojs-native-scroll-content-width")
                 self.record("No-JavaScript product arrival rail", locale=locale, native_scroll=True, original_links=True)
             self.run(f"No-JavaScript product arrival rail {locale}", nojs_arrivals)
             context.close()
