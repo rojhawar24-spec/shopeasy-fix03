@@ -65,3 +65,19 @@ test('Mollie financial amounts are persisted only after order/payment validation
   assert.match(view,/does not automatically change the order status/);
   assert.match(providers,/export function parseMollieFinancialSnapshot/);
 });
+
+test('Manager fulfilment re-verifies Mollie and the database guards preparation and dispatch',()=>{
+  const server=read('../src/server.js'),db=read('../src/db.js'),view=read('../views/admin/order.ejs');
+  const route=server.slice(server.indexOf("app.post('/admin/orders/status'"),server.indexOf("app.get('/admin/returns'"));
+  const verification=route.indexOf('await getMolliePayment(order.payment_reference');
+  const snapshot=route.indexOf('await refreshMollieFinancialSnapshot(order,payment,req.user.id)');
+  const mutation=route.indexOf('await setOrderStatus(id,status,req.user.id)');
+  assert.ok(verification>=0&&snapshot>verification&&mutation>snapshot);
+  assert.match(route,/payment\.status!=='paid'/);
+  assert.match(route,/financials\.refundedCents!==0/);
+  assert.match(route,/financials\.chargedBackCents!==0/);
+  assert.match(route,/statusError=mollie-financials/);
+  assert.match(db,/provider_amount_refunded_cents=0 AND provider_amount_charged_back_cents=0/);
+  assert.match(db,/shipmentGuard\+financialGuard/);
+  assert.match(view,/Preparation and shipment blocked/);
+});

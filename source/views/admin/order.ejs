@@ -187,6 +187,8 @@
         <form method="post" action="/admin/orders/status"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="id" value="<%= order.id %>"><input type="hidden" name="status" value="reject_cancel_request"><button type="submit" class="btn btn-light">Reject request &amp; keep order open</button></form>
       <% } %>
       <p class="field-note">Shipment remains paused while this request is awaiting a decision.</p>
+    <% } else if (order.payment_provider === 'mollie' && ['paid','processing'].includes(order.status) && (Number(order.provider_amount_refunded_cents || 0) > 0 || Number(order.provider_amount_charged_back_cents || 0) > 0)) { %>
+      <div class="alert" role="alert"><strong>Preparation and shipment blocked</strong><p>A refund or chargeback is recorded. Reconcile this order with Mollie before any further fulfilment. Reserved stock has not been released.</p></div>
     <% } else if (order.status === 'completed' || order.status === 'cancelled') { %>
       <p><span class="status status-<%= order.status %>"><%= order.status %></span></p>
     <% } else { %>

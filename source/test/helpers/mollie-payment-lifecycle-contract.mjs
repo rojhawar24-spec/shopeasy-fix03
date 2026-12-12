@@ -55,6 +55,8 @@ export async function verifyMolliePaymentLifecycleContract(store,run){
   assert.deepEqual(await stock(),[3,2]);
   assert.equal(await store.setOrderStatus(id,'processing',managerId),true);
   assert.equal(await store.setOrderStatus(id,'shipped',managerId),true);
+  // A dispute after actual dispatch must not stop recording physical delivery.
+  await store.recordMolliePaymentFinancialSnapshot({orderId:id,paymentId:reference,currency:'EUR',refundedCents:0,chargedBackCents:100});
   assert.equal(await store.setOrderStatus(id,'completed',managerId),true);
   assert.equal(await store.setOrderStatus(id,'completed',managerId),false);
   assert.deepEqual(await stock(),[2,1]);
@@ -71,4 +73,22 @@ export async function verifyMolliePaymentLifecycleContract(store,run){
   assert.equal(await store.markProviderOrderPaid(otherId,'mollie',otherReference,1500,'EUR'),false);
   assert.equal((await store.getOrder(otherId)).status,'cancelled');
   assert.deepEqual(await stock(),[2,0]);
+  // Use two more synthetic payments to verify both forbidden pre-shipment transitions.
+  const third=await store.createOrderAtomic({...base,clientToken:'mollie-lifecycle-ci-order-third'});
+  const fourth=await store.createOrderAtomic({...base,clientToken:'mollie-lifecycle-ci-order-fourth'});
+  const thirdRef='tr_mollieLifecycleThird',fourthRef='tr_mollieLifecycleFourth';
+  for(const [fixture,ref] of [[third,thirdRef],[fourth,fourthRef]]){
+    assert.equal(await store.attachReconciledMolliePaymentReference(fixture.orderId,ref,null),true);
+    assert.equal(await store.markProviderOrderPaid(fixture.orderId,'mollie',ref,1500,'EUR'),true);
+  }
+  await store.recordMolliePaymentFinancialSnapshot({orderId:third.orderId,paymentId:thirdRef,currency:'EUR',refundedCents:200,chargedBackCents:0});
+  assert.equal(await store.setOrderStatus(third.orderId,'processing',managerId),false,'even a partial provider refund requires reconciliation before preparing');
+  assert.equal((await store.getOrder(third.orderId)).status,'paid');
+  assert.equal((await store.listOrderStatusHistory(third.orderId)).filter(event=>event.to_status==='processing').length,0);
+  assert.equal(await store.setOrderStatus(fourth.orderId,'processing',managerId),true);
+  await store.recordMolliePaymentFinancialSnapshot({orderId:fourth.orderId,paymentId:fourthRef,currency:'EUR',refundedCents:0,chargedBackCents:1500});
+  assert.equal(await store.setOrderStatus(fourth.orderId,'shipped',managerId),false,'a chargeback arriving before the dispatch write must block it');
+  assert.equal((await store.getOrder(fourth.orderId)).status,'processing');
+  assert.equal((await store.listOrderStatusHistory(fourth.orderId)).filter(event=>event.to_status==='shipped').length,0);
+  assert.deepEqual(await stock(),[2,2],'the financial hold must not mutate inventory');
 }

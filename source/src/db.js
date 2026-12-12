@@ -3078,7 +3078,11 @@ export async function setOrderStatus(id,status,actorUserId=null) {
   // A cancellation request can arrive after the Manager opened the page.
   // Evaluate the condition in the same statement as the shipment mutation.
   const shipmentGuard=status==='shipped'?" AND NOT (cancellation_requested_at IS NOT NULL AND COALESCE(cancellation_request_decision,'')='pending')":"";
-  const changed = (await run("UPDATE orders SET status=?,last_status_actor_type='manager',last_status_actor_user_id=?,updated_at=datetime('now') WHERE id=? AND status=?"+shipmentGuard,[status,Number.isInteger(Number(actorUserId))&&Number(actorUserId)>0?Number(actorUserId):null,id,current]));
+  // A verified refund/chargeback may arrive after the Manager opened the page.
+  // Stop preparation and dispatch in the actual conditional database write.
+  // Do not block recording delivery for items that were already shipped.
+  const financialGuard=['processing','shipped'].includes(status)?" AND (payment_provider<>'mollie' OR (provider_amount_refunded_cents=0 AND provider_amount_charged_back_cents=0))":"";
+  const changed = (await run("UPDATE orders SET status=?,last_status_actor_type='manager',last_status_actor_user_id=?,updated_at=datetime('now') WHERE id=? AND status=?"+shipmentGuard+financialGuard,[status,Number.isInteger(Number(actorUserId))&&Number(actorUserId)>0?Number(actorUserId):null,id,current]));
   return changed.changes === 1;
 }
 
