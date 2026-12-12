@@ -2,6 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {db as connection, run} from '../src/database.js';
 import {verifyCheckoutSessionContract} from '../test/helpers/checkout-session-contract.mjs';
+import {verifyMolliePaymentLifecycleContract} from '../test/helpers/mollie-payment-lifecycle-contract.mjs';
 import {verifyCheckoutFulfillmentContract} from '../test/helpers/checkout-fulfillment-contract.mjs';
 import {verifyCartProductReadContract} from '../test/helpers/cart-product-read-contract.mjs';
 import {measureCartReads} from '../test/helpers/cart-read-benchmark.mjs';
@@ -110,4 +111,5 @@ test('real PostgreSQL: combined read transaction is read-only with local schema 
   }finally{await tx.close();}
 });
 test('real PostgreSQL: measured old and batched 20-line cart reads produce identical sale inputs',()=>measureCartReads(core,run,connection,'postgres'));
+test('real PostgreSQL: Mollie pending recovery, exact paid transition, financial snapshots, and failed payment release',()=>verifyMolliePaymentLifecycleContract(core,run));
 test.after(async()=>{await connection.close();});

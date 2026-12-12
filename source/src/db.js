@@ -2230,7 +2230,7 @@ export async function attachReconciledMolliePaymentReference(id, reference, chec
     if(parsedUrl.protocol!=='https:'||parsedUrl.username||parsedUrl.password||parsedUrl.port||!(parsedUrl.hostname==='mollie.com'||parsedUrl.hostname.endsWith('.mollie.com'))) return false;
     safeUrl=parsedUrl.toString();
   }
-  const changed=await run("UPDATE orders SET payment_reference=?,payment_url=COALESCE(NULLIF(payment_url,''),?),updated_at=datetime('now') WHERE id=? AND status='pending' AND payment_provider='mollie' AND (payment_reference IS NULL OR payment_reference='' OR payment_reference=?) AND (payment_url IS NULL OR payment_url='' OR ? IS NULL OR payment_url=?)",[safeReference,safeUrl,orderId,safeReference,safeUrl,safeUrl]);
+  const changed=await run("UPDATE orders SET payment_reference=?,payment_url=COALESCE(NULLIF(payment_url,''),?),updated_at=datetime('now') WHERE id=? AND status='pending' AND payment_provider='mollie' AND (payment_reference IS NULL OR payment_reference='' OR payment_reference=?) AND (payment_url IS NULL OR payment_url='' OR CAST(? AS TEXT) IS NULL OR payment_url=?)",[safeReference,safeUrl,orderId,safeReference,safeUrl,safeUrl]);
   if(changed.changes===1) return true;
   const existing=await getRow('SELECT status,payment_provider,payment_reference,payment_url FROM orders WHERE id=?',[orderId]);
   return Boolean(existing&&existing.status==='pending'&&existing.payment_provider==='mollie'&&existing.payment_reference===safeReference&&(!safeUrl||existing.payment_url===safeUrl));

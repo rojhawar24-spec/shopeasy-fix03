@@ -1,6 +1,7 @@
 import test,{after} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {verifyMolliePaymentLifecycleContract} from './helpers/mollie-payment-lifecycle-contract.mjs';
 import {verifyCheckoutFulfillmentContract} from './helpers/checkout-fulfillment-contract.mjs';
 import {isTestOrder,testOrderNote} from '../src/services/checkout-access.js';
 import ejs from 'ejs';
@@ -51,3 +52,5 @@ test('actual cash order detail blocks test fulfillment and exposes only legal ac
   assert.match(render('completed','Ordinary'),/receipt reference is missing or invalid/);
   assert.match(render('completed','Ordinary',{payment_reference:'cash_received:3'}),/cash recorded as received/);
 });
+
+test('SQLite: Mollie pending recovery, exact paid transition, financial snapshots, and failed payment release',()=>verifyMolliePaymentLifecycleContract(store,run));
