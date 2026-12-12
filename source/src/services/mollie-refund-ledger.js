@@ -1,4 +1,4 @@
-import {db,getRow,run,isLocalSqliteDatabase,isPostgresStaging,isPostgresPreview} from '../database.js';
+import {db,getRow,getRows,run,isLocalSqliteDatabase,isPostgresStaging,isPostgresPreview} from '../database.js';
 import {buildMollieCredentialFingerprint,buildMollieRefundIdempotencyKey,formatProviderAmount} from './payment-providers.js';
 
 // Foundation only: no HTTP endpoint, scheduled worker or real-money submission.
@@ -113,5 +113,24 @@ export async function getMollieRefundIntent({intentId,managerId}={}){
   return transaction(managerId,async tx=>{
     const row=await getRow('SELECT * FROM mollie_refund_intents WHERE id=?',[intentId],tx);
     return row?publicIntent(row):null;
+  });
+}
+
+export async function listMollieRefundIntentsForOrder({orderId,managerId}={}){
+  if(!Number.isSafeInteger(orderId)||orderId<1)throw new Error('REFUND_ORDER_INVALID');
+  return transaction(managerId,async tx=>{
+    const order=await getRow("SELECT id,payment_provider,total_cents,provider_amount_refunded_cents,provider_amount_charged_back_cents FROM orders WHERE id=?",[orderId],tx);
+    if(!order||order.payment_provider!=='mollie')throw new Error('REFUND_ORDER_INVALID');
+    // Keep an active intent visible even if the order has many historical refunds.
+    const rows=await getRows("SELECT * FROM mollie_refund_intents WHERE order_id=? ORDER BY CASE WHEN "+activeSql+" THEN 0 ELSE 1 END,created_at DESC,id DESC LIMIT 50",[orderId],tx);
+    const totals=await getRow("SELECT COUNT(*) AS count,COALESCE(SUM(CASE WHEN status='refunded' THEN amount_cents ELSE 0 END),0) AS completed FROM mollie_refund_intents WHERE order_id=?",[orderId],tx);
+    const recorded=Number((await getRow("SELECT COALESCE(SUM(refund_amount_cents),0) AS amount FROM order_returns WHERE order_id=? AND refund_recorded_at IS NOT NULL",[orderId],tx))?.amount);
+    const total=Number(order.total_cents),reported=Number(order.provider_amount_refunded_cents),chargeback=Number(order.provider_amount_charged_back_cents),completed=Number(totals.completed);
+    const valid=[total,reported,chargeback,completed,recorded].every(value=>Number.isSafeInteger(value)&&value>=0);
+    const active=rows.some(row=>!terminalStates.has(row.status));
+    const remaining=valid&&chargeback===0&&recorded===0&&!active?Math.max(0,total-Math.max(reported,completed)):0;
+    // Do not hand credential fingerprints to a view or browser.
+    const intents=rows.map(({id,amount_cents,currency,status,provider_refund_id,created_at,updated_at})=>({id,amountCents:Number(amount_cents),currency,status,refundId:provider_refund_id,createdAt:created_at,updatedAt:updated_at}));
+    return {intents,count:Number(totals.count),completedCents:completed,localRemainingCents:remaining,hasActive:active};
   });
 }

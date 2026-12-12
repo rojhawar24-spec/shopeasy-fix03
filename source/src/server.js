@@ -24,7 +24,9 @@ import { buildStoreOrganizationStructuredData, serializeJsonLdSafely } from './o
 import { buildProductDeleteRedirect } from './product-list-navigation.js';
 import { managerWorkspaceText } from './manager-workspace-copy.js';
 import db, { cleanupSessions, getSetting, setSetting, setSettings, saveStoreSettingsWithCurrency, baseEffectivePrice, effectivePrice as dbEffectivePrice, listCategories, listNavigationCategories, listHomepageCategories, listStorefrontCategories, countSellableProducts, createCategory, updateCategory, deleteCategory, listProducts, countProducts, getProductBySlug, getProductById, getSpotlightProducts, getCartProductData, getCategoryBySlug, listProductVariants, listProductImages, getProductVariantById, getActiveStories, listStories, getStory, listCoupons, getCoupon, getCouponById, createAudit, listAuditLogs, listOrders, countOrders, getOrder, findOrderByPaymentReference, updatePendingOrderPaymentDetails, attachReconciledMolliePaymentReference, recordMolliePaymentFinancialSnapshot, markProviderOrderPaid, cancelProviderPendingOrder, listOrderStatusHistory, listOrderReturns, getOrderReturn, listOrderReturnRequests, claimOrderEmailDelivery, finishOrderEmailDelivery, createOrderReturnRequest, processOrderReturn, listLowStockInventory, listUserOrders, countUserOrders, getOrderByClientToken, createOrderAtomic, confirmBankTransferOrderPaid, cancelPendingOrder, requestOrderCancellation, decideOrderCancellationRequest, confirmLegacyPendingOrderAsCod, saveSessionCart, mutateSessionCart, saveSessionCoupon, saveSessionCheckoutQuote, clearSessionCartAfterOrder, getSessionCheckoutCredentials, rotateSessionCheckoutCredentials, createUser, deleteAdminUser, updateUserEmail, promoteBootstrapAdminToManager, setOrderStatus, saveSessionWishlist, adminCreateOrUpdateProduct, archiveProduct, restoreProduct, permanentlyDeleteProduct, restockProduct, restockProductVariant, adminCreateOrUpdateStory, deleteStory, adminCreateOrUpdateCoupon, deleteCoupon, listCustomers, countCustomers, getDashboardStats, getUserAuthByEmail, getUserMfaById, setManagerMfaSecret, createMfaLoginChallenge, getMfaLoginChallenge, activateManagerMfa, updateManagerTotpStep, replaceManagerRecoveryHashes, disableManagerMfa, consumeMfaAttempt, clearMfaAttempts, createSession, setSessionCsrf, setSessionExpiresAt, destroySession, updateUserPassword, createPasswordResetToken, resetPasswordWithCode, createEmailVerificationToken, verifyEmailToken, getCustomerForVerification, isAccountLoginBlocked, recordAccountLoginFailure, clearAccountLoginFailures, findOrderForLookup, exportGdprCustomerData, deleteGdprCustomerData, listGdprAuditLogs, deleteProductImage } from './db.js';
-import { getRow, getRows, run, isPostgresPreview } from './database.js';
+import { getRow, getRows, run, isPostgresPreview, isLocalSqliteDatabase } from './database.js';
+import { prepareMollieRefundIntent, getMollieRefundIntent, listMollieRefundIntentsForOrder } from './services/mollie-refund-ledger.js';
+import { submitPreparedMollieTestRefund, reconcileMollieTestRefund } from './services/mollie-refund-workflow.js';
 import { validatePeppolInvoiceForm, peppolPayloadHash, requestRecommand } from './services/peppol-recommand.js';
 import { claimPeppolSubmission, finishPeppolSubmission, listPeppolSubmissions } from './db.js';
 import { issueGiftCard, listGiftCards, getGiftCardLedger, refundGiftCardOrderCredit } from './db.js';
@@ -3360,7 +3362,64 @@ app.get('/admin/orders',requireManager,async(req,res)=>{
   const orders=await listOrders({search,status,limit:pageSize,offset});
   render(res,'admin/orders',{orders,search,status,page,pageSize,total,hasNext:offset+orders.length<total,hasPrev:page>1});
 });
-app.get('/admin/orders/:id',requireManager,async(req,res)=>{const orderId=validId(req.params.id)?Number(req.params.id):null;const order=orderId?await getOrder(orderId):null;if(!order)return res.status(404).render('error',{title:'Order not found',message:'Order does not exist.'});const statusError=req.query.statusError==='cash-confirmation'?'Confirm actual delivery and receipt of the full cash amount before completing the order. No cash receipt has been recorded.':req.query.statusError==='order'?'The order status was not changed. It may already have changed, or its payment/reserved inventory state is invalid. Refresh and verify before retrying.':req.query.statusError==='cancel-request'?'The cancellation request could not be rejected. Refresh the order and check whether the request is still pending.':req.query.statusError==='legacy'?'This older order could not be confirmed as cash on delivery. Check its payment details and reserved stock before trying again.':req.query.statusError==='mollie-reconcile'?'Payment reconciliation failed. Confirm the exact payment ID in Mollie Dashboard and verify that its order number, amount, currency and test/live mode match before retrying. No order was marked paid based on the browser form.':req.query.statusError==='mollie-fulfilment'?'Preparation or shipment is blocked because Mollie did not confirm an undisputed, fully paid payment. Reconcile this order with the payment provider.':req.query.statusError==='mollie-financials'?'Mollie financial status could not be refreshed. No order status was changed. Verify the payment reference and provider response, then retry.':req.query.statusError==='bank-transfer'?'Bank transfer was not confirmed. Verify the actual bank statement, exact order total and unique transaction reference. No order status was changed.':null;const reconciled=['paid','pending','authorized','canceled','expired','failed'].includes(String(req.query.reconciled||''))?String(req.query.reconciled):null;const [orderHistory,returns,emailDeliveries]=await Promise.all([listOrderStatusHistory(order.id),listOrderReturns(order.id),getOrderEmailDeliveries(order.id)]);const emailResult=['sent','retry-unavailable','reconciled','error'].includes(req.query.email)?req.query.email:'';const financialsRefreshed=req.query.financials==='checked';render(res,order.payment_provider==='cash_on_delivery'?'admin/order-cash':'admin/order',{order,bankTransferInfo:parseBankTransferSnapshot(order.payment_instructions_snapshot),orderHistory,returns,emailDeliveries,emailResult,statusError,reconciled,financialsRefreshed});});
+// The new Manager UI is available only in the isolated local test launcher.
+// An environment flag or a test key alone must never expose refund submission
+// on a deployed store, including a Vercel Preview.
+function managerRefundTestUiEnabled(){
+  return process.env.NODE_ENV==='test'&&process.env.MOLLIE_REFUND_TEST_UI_ENABLED==='true'&&
+    Boolean(process.env.SHOPEASY_TEST_ROOT)&&isLocalSqliteDatabase&&!isPostgresPreview&&
+    process.env.VERCEL!=='1'&&!isCloudflareWorker&&/^test_[A-Za-z0-9]+$/.test(process.env.MOLLIE_API_KEY||'');
+}
+function managerRefundTestOrder(order){
+  return order?.payment_provider==='mollie'&&order.status==='completed'&&
+    typeof order.payment_reference==='string'&&/^tr_[A-Za-z0-9]+$/.test(order.payment_reference)&&order.payment_reference.length<=80;
+}
+function managerRefundCredentialMatches(order){
+  return order.payment_credential_fingerprint===buildMollieCredentialFingerprint(process.env.MOLLIE_API_KEY);
+}
+const managerRefundNotices=Object.freeze({
+  prepared:'Refund prepared. No refund request has been sent to Mollie.',
+  submitted:'Test refund request recorded. Check its current provider status below.',
+  reconciled:'Test refund status checked. No new refund was submitted.',
+  missing:'No matching refund was found. The existing intent remains locked; do not send another refund.',
+  error:'Refund action could not be completed. Review the saved intent and provider status. An uncertain request must not be submitted again.'
+});
+app.get('/admin/orders/:id',requireManager,async(req,res)=>{const orderId=validId(req.params.id)?Number(req.params.id):null;const order=orderId?await getOrder(orderId):null;if(!order)return res.status(404).render('error',{title:'Order not found',message:'Order does not exist.'});const statusError=req.query.statusError==='cash-confirmation'?'Confirm actual delivery and receipt of the full cash amount before completing the order. No cash receipt has been recorded.':req.query.statusError==='order'?'The order status was not changed. It may already have changed, or its payment/reserved inventory state is invalid. Refresh and verify before retrying.':req.query.statusError==='cancel-request'?'The cancellation request could not be rejected. Refresh the order and check whether the request is still pending.':req.query.statusError==='legacy'?'This older order could not be confirmed as cash on delivery. Check its payment details and reserved stock before trying again.':req.query.statusError==='mollie-reconcile'?'Payment reconciliation failed. Confirm the exact payment ID in Mollie Dashboard and verify that its order number, amount, currency and test/live mode match before retrying. No order was marked paid based on the browser form.':req.query.statusError==='mollie-fulfilment'?'Preparation or shipment is blocked because Mollie did not confirm an undisputed, fully paid payment. Reconcile this order with the payment provider.':req.query.statusError==='mollie-financials'?'Mollie financial status could not be refreshed. No order status was changed. Verify the payment reference and provider response, then retry.':req.query.statusError==='bank-transfer'?'Bank transfer was not confirmed. Verify the actual bank statement, exact order total and unique transaction reference. No order status was changed.':null;const reconciled=['paid','pending','authorized','canceled','expired','failed'].includes(String(req.query.reconciled||''))?String(req.query.reconciled):null;const [orderHistory,returns,emailDeliveries]=await Promise.all([listOrderStatusHistory(order.id),listOrderReturns(order.id),getOrderEmailDeliveries(order.id)]);const emailResult=['sent','retry-unavailable','reconciled','error'].includes(req.query.email)?req.query.email:'';const financialsRefreshed=req.query.financials==='checked';let refundTestUi=null;if(managerRefundTestUiEnabled()&&managerRefundTestOrder(order)){const history=await listMollieRefundIntentsForOrder({orderId:order.id,managerId:req.user.id});refundTestUi={...history,draftId:crypto.randomUUID(),credentialMatches:managerRefundCredentialMatches(order),notice:typeof req.query.refundTest==='string'&&Object.hasOwn(managerRefundNotices,req.query.refundTest)?managerRefundNotices[req.query.refundTest]:null};}render(res,order.payment_provider==='cash_on_delivery'?'admin/order-cash':'admin/order',{order,refundTestUi,bankTransferInfo:parseBankTransferSnapshot(order.payment_instructions_snapshot),orderHistory,returns,emailDeliveries,emailResult,statusError,reconciled,financialsRefreshed});});
+app.post('/admin/orders/:id/test-refund',requireManager,verifyCsrf,async(req,res)=>{
+  if(!managerRefundTestUiEnabled())return res.sendStatus(404);
+  const orderId=validId(req.params.id)?Number(req.params.id):null;
+  if(!orderId)return res.sendStatus(404);
+  const order=await getOrder(orderId);
+  if(!managerRefundTestOrder(order))return res.sendStatus(404);
+  const back=result=>res.redirect(303,`/admin/orders/${orderId}?refundTest=${result}#manager-test-refund`);
+  if(!managerRefundCredentialMatches(order))return back('error');
+  const {action,intentId,amount,confirmRefund}=req.body||{};
+  if(typeof action!=='string'||!['prepare','submit','recover'].includes(action)||
+    typeof intentId!=='string'||!/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(intentId))return back('error');
+  const managerId=req.user.id,apiKey=process.env.MOLLIE_API_KEY;
+  try{
+    if(action==='prepare'){
+      const amountCents=typeof amount==='string'?moneyCents(amount,order.currency):null;
+      if(!Number.isSafeInteger(amountCents)||amountCents<1)return back('error');
+      await prepareMollieRefundIntent({intentId,orderId,managerId,amountCents,apiKey});
+      return back('prepared');
+    }
+    const intent=await getMollieRefundIntent({intentId,managerId});
+    // A valid UUID from another order is not authority to refund that order.
+    if(!intent||intent.orderId!==orderId)return back('error');
+    if(action==='submit'){
+      if(confirmRefund!=='yes'||intent.status!=='prepared')return back('error');
+      await submitPreparedMollieTestRefund({intentId,managerId,apiKey,testRefundEnabled:true});
+      return back('submitted');
+    }
+    if(intent.status==='prepared')return back('error');
+    const result=await reconcileMollieTestRefund({intentId,managerId,apiKey,testRefundEnabled:true});
+    return back(result.found?'reconciled':'missing');
+  }catch(error){
+    logOperationalFailure('Manager isolated test refund action',error);
+    return back('error');
+  }
+});
 app.post('/admin/orders/:id/email/retry',requireManager,verifyCsrf,async(req,res)=>{
   const id=validId(req.params.id)?Number(req.params.id):null;
   if(!id)return res.redirect(303,'/admin/orders');

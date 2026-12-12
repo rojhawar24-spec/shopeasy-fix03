@@ -22,6 +22,64 @@
 <% } %>
 
 <%- include('../partials/manager-order-summary',{order,orderHistory:typeof orderHistory!=='undefined'?orderHistory:[],returns:typeof returns!=='undefined'?returns:[]}) %>
+<% if(typeof refundTestUi!=='undefined'&&refundTestUi){ const history=refundTestUi; const refundAction='/admin/orders/'+order.id+'/test-refund'; %>
+<section class="container section" id="manager-test-refund" aria-labelledby="manager-test-refund-heading">
+  <div class="panel">
+    <div class="panel-head"><div><span class="eyebrow">TEST MODE ONLY</span><h2 id="manager-test-refund-heading">Mollie test refunds</h2></div></div>
+    <p class="field-note">Isolated test environment. No live refund is enabled. Refund records below are separate from return accounting and do not change stock or order fulfilment.</p>
+    <% if(history.notice){ %><div class="alert" role="status"><%= history.notice %></div><% } %>
+    <div class="summary-row"><span>Original payment total</span><strong><%= formatPrice(order.total_cents,order.currency) %></strong></div>
+    <div class="summary-row"><span>Confirmed test refunds in ledger</span><strong><%= formatPrice(history.completedCents,order.currency) %></strong></div>
+    <div class="summary-row"><span>Local remaining limit</span><strong><%= formatPrice(history.localRemainingCents,order.currency) %></strong></div>
+    <% if(!history.credentialMatches){ %>
+      <div class="alert" role="alert">The payment credential has changed. Refund actions are locked.</div>
+    <% } else if(!history.hasActive&&history.localRemainingCents>0){ %>
+      <form method="post" action="<%= refundAction %>" class="form-stack">
+        <input type="hidden" name="_csrf" value="<%= csrf %>">
+        <input type="hidden" name="action" value="prepare">
+        <input type="hidden" name="intentId" value="<%= history.draftId %>">
+        <label for="test-refund-amount">Refund amount (full remaining amount or partial)</label>
+        <input id="test-refund-amount" type="text" inputmode="decimal" maxlength="24" name="amount" value="<%= formatMoneyInput(history.localRemainingCents,order.currency) %>" required>
+        <p class="field-note">Currency: <%= order.currency %>. Edit the amount for a partial refund. The provider balance will be verified again before submission.</p>
+        <button type="submit" class="btn btn-dark">Prepare test refund</button>
+      </form>
+    <% } else { %>
+      <p class="field-note"><%= history.hasActive?'A refund is already open. Resolve it before preparing another.':'No locally eligible refund amount remains.' %></p>
+    <% } %>
+    <div class="rule"></div>
+    <h3>Refund history</h3>
+    <p class="field-note">Showing <%= history.intents.length %> of <%= history.count %> refund records. Open records appear first.</p>
+    <% if(!history.intents.length){ %><p>No test refunds recorded.</p><% } %>
+    <% history.intents.forEach(intent=>{ %>
+      <div class="order-item">
+        <div>
+          <strong><%= formatPrice(intent.amountCents,intent.currency) %></strong>
+          <p>Refund status: <strong data-no-translate><%= intent.status %></strong></p>
+          <small data-no-translate>Intent: <%= intent.id %></small>
+          <% if(intent.refundId){ %><p data-no-translate>Provider: <%= intent.refundId %></p><% } %>
+        </div>
+      </div>
+      <% if(history.credentialMatches&&intent.status==='prepared'){ %>
+        <form method="post" action="<%= refundAction %>" class="form-stack">
+          <input type="hidden" name="_csrf" value="<%= csrf %>">
+          <input type="hidden" name="action" value="submit">
+          <input type="hidden" name="intentId" value="<%= intent.id %>">
+          <label><input type="checkbox" name="confirmRefund" value="yes" required> I confirm this test refund for <%= formatPrice(intent.amountCents,intent.currency) %>.</label>
+          <button type="submit" class="btn btn-dark">Submit test refund once</button>
+        </form>
+      <% } else if(history.credentialMatches&&['submitting','reconciliation_required','queued','pending','processing'].includes(intent.status)){ %>
+        <form method="post" action="<%= refundAction %>" class="form-stack">
+          <input type="hidden" name="_csrf" value="<%= csrf %>">
+          <input type="hidden" name="action" value="recover">
+          <input type="hidden" name="intentId" value="<%= intent.id %>">
+          <button type="submit" class="btn btn-outline">Check existing refund status</button>
+          <p class="field-note">Read only: this action cannot submit a new refund.</p>
+        </form>
+      <% } %>
+    <% }) %>
+  </div>
+</section>
+<% } %>
 <section class="container order-layout manager-order-layout">
   <div class="panel">
     <div class="panel-head"><div><span class="eyebrow">PURCHASE</span><h2>Items</h2></div></div>
