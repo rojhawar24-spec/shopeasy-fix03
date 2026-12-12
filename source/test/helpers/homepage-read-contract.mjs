@@ -47,3 +47,33 @@ export async function verifyHomepageReadContract(store,run){
   assert.equal(Number(counted.product_count),60);
   assert.equal(Number(counted.child_count),1);
 }
+
+export async function verifyStorefrontCategoryReadContract(store,run){
+  const root=await store.createCategory('Storefront read root','storefront-read-root');
+  const child=await store.createCategory('Storefront read child','storefront-read-child',{parentId:root,imageUrl:'/assets/category-placeholder.svg'});
+  const grandchild=await store.createCategory('Storefront read grandchild','storefront-read-grandchild',{parentId:child});
+  const hidden=await store.createCategory('Storefront read inactive','storefront-read-inactive',{active:false});
+  const hiddenChild=await store.createCategory('Storefront read inactive ancestor child','storefront-read-inactive-child',{parentId:hidden});
+  for(const [i,categoryId,active] of [[1,child,1],[2,child,1],[3,child,0],[4,grandchild,1]]){
+    await run('INSERT INTO products(name,slug,sku,price_cents,stock,active,category_id) VALUES(?,?,?,?,?,?,?)',
+      ['Storefront read product '+i,'storefront-read-product-'+i,'STOREFRONT-READ-'+i,1000,3,active,categoryId]);
+  }
+  const shop=await store.listStorefrontCategories();
+  const map=new Map(shop.map(row=>[Number(row.id),row]));
+  assert.ok([root,child,grandchild,hidden,hiddenChild].every(id=>map.has(id)));
+  assert.equal(Number(map.get(hidden).active),0);
+  assert.equal(Number(map.get(hiddenChild).parent_id),hidden);
+  assert.ok(shop.every(row=>Number(row.product_count)===0));
+  const category=await store.listStorefrontCategories({parentId:root});
+  const detail=new Map(category.map(row=>[Number(row.id),row]));
+  assert.equal(Number(detail.get(child).product_count),2);
+  assert.equal(detail.get(child).image_url,'/assets/category-placeholder.svg');
+  assert.equal(Number(detail.get(grandchild).product_count),0);
+  const full=(await store.listCategories({activeOnly:true})).find(row=>Number(row.id)===child);
+  assert.equal(Number(full.product_count),2);
+  assert.equal(Number(full.child_count),1);
+  assert.ok(category.every(row=>!Object.hasOwn(row,'child_count')));
+  assert.equal(Number((await store.listStorefrontCategories({parentId:child})).find(row=>Number(row.id)===grandchild).product_count),1);
+  await run('UPDATE products SET active=0 WHERE sku=?',['STOREFRONT-READ-1']);
+  assert.equal(Number((await store.listStorefrontCategories({parentId:root})).find(row=>Number(row.id)===child).product_count),1);
+}

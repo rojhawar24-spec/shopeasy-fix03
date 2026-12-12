@@ -23,7 +23,7 @@ import { registrationNotice } from './registration-copy.js';
 import { buildStoreOrganizationStructuredData, serializeJsonLdSafely } from './organization-structured-data.js';
 import { buildProductDeleteRedirect } from './product-list-navigation.js';
 import { managerWorkspaceText } from './manager-workspace-copy.js';
-import db, { cleanupSessions, getSetting, setSetting, setSettings, saveStoreSettingsWithCurrency, baseEffectivePrice, effectivePrice as dbEffectivePrice, listCategories, listNavigationCategories, listHomepageCategories, countSellableProducts, createCategory, updateCategory, deleteCategory, listProducts, countProducts, getProductBySlug, getProductById, getSpotlightProducts, getCartProductData, getCategoryBySlug, listProductVariants, listProductImages, getProductVariantById, getActiveStories, listStories, getStory, listCoupons, getCoupon, getCouponById, createAudit, listAuditLogs, listOrders, countOrders, getOrder, findOrderByPaymentReference, updatePendingOrderPaymentDetails, attachReconciledMolliePaymentReference, recordMolliePaymentFinancialSnapshot, markProviderOrderPaid, cancelProviderPendingOrder, listOrderStatusHistory, listOrderReturns, getOrderReturn, listOrderReturnRequests, claimOrderEmailDelivery, finishOrderEmailDelivery, createOrderReturnRequest, processOrderReturn, listLowStockInventory, listUserOrders, countUserOrders, getOrderByClientToken, createOrderAtomic, confirmBankTransferOrderPaid, cancelPendingOrder, requestOrderCancellation, decideOrderCancellationRequest, confirmLegacyPendingOrderAsCod, saveSessionCart, mutateSessionCart, saveSessionCoupon, saveSessionCheckoutQuote, clearSessionCartAfterOrder, getSessionCheckoutCredentials, rotateSessionCheckoutCredentials, createUser, deleteAdminUser, updateUserEmail, promoteBootstrapAdminToManager, setOrderStatus, saveSessionWishlist, adminCreateOrUpdateProduct, archiveProduct, restoreProduct, permanentlyDeleteProduct, restockProduct, restockProductVariant, adminCreateOrUpdateStory, deleteStory, adminCreateOrUpdateCoupon, deleteCoupon, listCustomers, countCustomers, getDashboardStats, getUserAuthByEmail, getUserMfaById, setManagerMfaSecret, createMfaLoginChallenge, getMfaLoginChallenge, activateManagerMfa, updateManagerTotpStep, replaceManagerRecoveryHashes, disableManagerMfa, consumeMfaAttempt, clearMfaAttempts, createSession, setSessionCsrf, setSessionExpiresAt, destroySession, updateUserPassword, createPasswordResetToken, resetPasswordWithCode, createEmailVerificationToken, verifyEmailToken, getCustomerForVerification, isAccountLoginBlocked, recordAccountLoginFailure, clearAccountLoginFailures, findOrderForLookup, exportGdprCustomerData, deleteGdprCustomerData, listGdprAuditLogs, deleteProductImage } from './db.js';
+import db, { cleanupSessions, getSetting, setSetting, setSettings, saveStoreSettingsWithCurrency, baseEffectivePrice, effectivePrice as dbEffectivePrice, listCategories, listNavigationCategories, listHomepageCategories, listStorefrontCategories, countSellableProducts, createCategory, updateCategory, deleteCategory, listProducts, countProducts, getProductBySlug, getProductById, getSpotlightProducts, getCartProductData, getCategoryBySlug, listProductVariants, listProductImages, getProductVariantById, getActiveStories, listStories, getStory, listCoupons, getCoupon, getCouponById, createAudit, listAuditLogs, listOrders, countOrders, getOrder, findOrderByPaymentReference, updatePendingOrderPaymentDetails, attachReconciledMolliePaymentReference, recordMolliePaymentFinancialSnapshot, markProviderOrderPaid, cancelProviderPendingOrder, listOrderStatusHistory, listOrderReturns, getOrderReturn, listOrderReturnRequests, claimOrderEmailDelivery, finishOrderEmailDelivery, createOrderReturnRequest, processOrderReturn, listLowStockInventory, listUserOrders, countUserOrders, getOrderByClientToken, createOrderAtomic, confirmBankTransferOrderPaid, cancelPendingOrder, requestOrderCancellation, decideOrderCancellationRequest, confirmLegacyPendingOrderAsCod, saveSessionCart, mutateSessionCart, saveSessionCoupon, saveSessionCheckoutQuote, clearSessionCartAfterOrder, getSessionCheckoutCredentials, rotateSessionCheckoutCredentials, createUser, deleteAdminUser, updateUserEmail, promoteBootstrapAdminToManager, setOrderStatus, saveSessionWishlist, adminCreateOrUpdateProduct, archiveProduct, restoreProduct, permanentlyDeleteProduct, restockProduct, restockProductVariant, adminCreateOrUpdateStory, deleteStory, adminCreateOrUpdateCoupon, deleteCoupon, listCustomers, countCustomers, getDashboardStats, getUserAuthByEmail, getUserMfaById, setManagerMfaSecret, createMfaLoginChallenge, getMfaLoginChallenge, activateManagerMfa, updateManagerTotpStep, replaceManagerRecoveryHashes, disableManagerMfa, consumeMfaAttempt, clearMfaAttempts, createSession, setSessionCsrf, setSessionExpiresAt, destroySession, updateUserPassword, createPasswordResetToken, resetPasswordWithCode, createEmailVerificationToken, verifyEmailToken, getCustomerForVerification, isAccountLoginBlocked, recordAccountLoginFailure, clearAccountLoginFailures, findOrderForLookup, exportGdprCustomerData, deleteGdprCustomerData, listGdprAuditLogs, deleteProductImage } from './db.js';
 import { getRow, getRows, run, isPostgresPreview } from './database.js';
 import { validatePeppolInvoiceForm, peppolPayloadHash, requestRecommand } from './services/peppol-recommand.js';
 import { claimPeppolSubmission, finishPeppolSubmission, listPeppolSubmissions } from './db.js';
@@ -1377,15 +1377,14 @@ app.get('/category/:slug',async(req,res)=>{
   if(!categoryInfo) return res.status(404).render('error',{title:'Category not found',message:'This category is not available.'});
   const search=cleanText(req.query.search,80),sort=normalizeCatalogSort(req.query.sort),pageSize=24;
   const filters=readShopFilters(req.query,res.locals.currency||DEFAULT_STORE_CURRENCY);
-  const productQuery={search,category:categorySlug,sort,onlyActive:true,minPriceCents:filters.minPriceCents,maxPriceCents:filters.maxPriceCents,inStockOnly:filters.inStockOnly};
-  const resultCount=await countProducts(productQuery);
+  const productQuery={search,category:categorySlug,sort,onlyActive:true,minPriceCents:filters.minPriceCents,maxPriceCents:filters.maxPriceCents,inStockOnly:filters.inStockOnly,now:new Date()};
+  const [resultCount,categoryRows]=await Promise.all([countProducts(productQuery),listStorefrontCategories({parentId:Number(categoryInfo.id)})]);
+  const categories=onlyCategoriesWithActiveAncestors(categoryRows);
   const page=boundedPage(req.query.page,resultCount,pageSize),offset=(page-1)*pageSize;
   const resolvedSeo=resolveCatalogueSeoPagination({canonical:res.locals.seoCanonicalUrl,alternates:res.locals.seoAlternateLinks,pageNumber:page});
   res.locals.seoCanonicalUrl=resolvedSeo.canonical;
   res.locals.seoAlternateLinks=resolvedSeo.alternates;
-  const [pageRows,categories]=await Promise.all([
-    listProducts({...productQuery,limit:pageSize+1,offset}),listCategories({activeOnly:true})
-  ]);
+  const pageRows=await listProducts({...productQuery,limit:pageSize+1,offset});
   const products=pageRows.slice(0,pageSize), allCategories=categories;
   const hasNext=pageRows.length>pageSize;
   const childCategories=allCategories.filter(c=>Number(c.parent_id)===Number(categoryInfo.id));
@@ -1395,15 +1394,14 @@ app.get('/category/:slug',async(req,res)=>{
 app.get('/shop',async(req,res)=>{
   const search=cleanText(req.query.search,80),category=cleanText(req.query.category,80),sort=normalizeCatalogSort(req.query.sort),pageSize=24;
   const filters=readShopFilters(req.query,res.locals.currency||DEFAULT_STORE_CURRENCY);
-  const productQuery={search,category,sort,onlyActive:true,minPriceCents:filters.minPriceCents,maxPriceCents:filters.maxPriceCents,inStockOnly:filters.inStockOnly};
-  const resultCount=await countProducts(productQuery);
+  const productQuery={search,category,sort,onlyActive:true,minPriceCents:filters.minPriceCents,maxPriceCents:filters.maxPriceCents,inStockOnly:filters.inStockOnly,now:new Date()};
+  const [resultCount,categoryRows]=await Promise.all([countProducts(productQuery),listStorefrontCategories()]);
+  const categories=onlyCategoriesWithActiveAncestors(categoryRows);
   const page=boundedPage(req.query.page,resultCount,pageSize),offset=(page-1)*pageSize;
   const resolvedSeo=resolveCatalogueSeoPagination({canonical:res.locals.seoCanonicalUrl,alternates:res.locals.seoAlternateLinks,pageNumber:page});
   res.locals.seoCanonicalUrl=resolvedSeo.canonical;
   res.locals.seoAlternateLinks=resolvedSeo.alternates;
-  const [pageRows,categories]=await Promise.all([
-    listProducts({...productQuery,limit:pageSize+1,offset}),listCategories({activeOnly:true})
-  ]);
+  const pageRows=await listProducts({...productQuery,limit:pageSize+1,offset});
   const products=pageRows.slice(0,pageSize),hasNext=pageRows.length>pageSize;
   render(res,'shop',{products,categories,search,category,sort,...filters,page,pageSize,hasNext,hasPrev:page>1,resultCount,categoryInfo:null,childCategories:[],categoryPath:[],cartError:safeCartError(req.query.cartError),added:req.query.added==='1',securityNotice:req.query.notice==='security-refresh'});
 });
@@ -1413,7 +1411,8 @@ app.get('/api/search',searchLimiter,async(req,res)=>{
   if(req.query.q!==undefined&&typeof req.query.q!=='string')return res.status(400).json({error:'Enter one search query.'});
   const q=cleanText(req.query.q,80);
   if(!q) return res.json({results:[]});
-  const [results,currency]=await Promise.all([listProducts({search:q,onlyActive:true,limit:6,offset:0}),getSetting('currency',DEFAULT_STORE_CURRENCY)]);
+  const currency=res.locals.currency||DEFAULT_STORE_CURRENCY;
+  const results=await listProducts({search:q,onlyActive:true,limit:6,offset:0});
   return res.json({results:results.map(p=>({id:p.id,name:p.name,slug:p.slug,image:app.locals.safeImageUrl(p.image_url),price:app.locals.formatPrice(app.locals.effectivePrice(p),currency),discount:app.locals.discountPercent(p)}))});
 });
 
@@ -1442,8 +1441,9 @@ app.get('/product/:slug',async(req,res)=>{
   const isManager=String(req.user?.role||'').trim().toLowerCase()==='manager';
   // Fetch persisted history/reservation facts only for managers so the customer
   // page can show safe lifecycle controls without adding cost to normal browsing.
-  const [currency,variants,images,relatedCandidates,shippingFeeSetting,shippingZoneRulesText,deliveryCountriesSetting,managerProduct,arrivalCandidates]=await Promise.all([
-    getSetting('currency',DEFAULT_STORE_CURRENCY),
+  // Use the currency already resolved for this request, including its header.
+  const currency=res.locals.currency||DEFAULT_STORE_CURRENCY;
+  const [variants,images,relatedCandidates,shippingFeeSetting,shippingZoneRulesText,deliveryCountriesSetting,managerProduct,arrivalCandidates]=await Promise.all([
     listProductVariants(product.id),
     listProductImages(product.id),
     res.locals.featureRelatedProductsEnabled?listProducts({category:product.category_slug||'',onlyActive:true,limit:12,offset:0,sort:'featured'}):Promise.resolve([]),

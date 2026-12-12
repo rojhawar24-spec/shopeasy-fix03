@@ -11,7 +11,11 @@ test('catalogue pagination reads one extra row in the same query',()=>{
   assert.match(code,/pageRows\.slice\(0,pageSize\)/);
   assert.match(code,/hasNext=pageRows\.length>pageSize/);
   assert.equal((code.match(/listProducts\(/g)||[]).length,1);
-  assert.equal((code.match(/listCategories\(/g)||[]).length,1);
+  assert.equal((code.match(/listStorefrontCategories\(/g)||[]).length,1);
+  assert.match(code,/Promise\.all\(\[countProducts\(productQuery\),listStorefrontCategories\(/);
+  assert.match(code,/onlyCategoriesWithActiveAncestors\(categoryRows\)/);
+  assert.match(code,/inStockOnly:filters\.inStockOnly,now:new Date\(\)/);
+  assert.doesNotMatch(code,/listCategories\(/);
  }
 });
 test('homepage and product data fetches overlap without caching private data',()=>{
@@ -64,4 +68,23 @@ test('only the homepage collection uses the existing wrapping catalogue grid ins
  assert.match(home,/data-home-category-rail/);
  assert.match(home,/id="new-arrivals"/);
  assert.match(read('public/js/category-scroll.js'),/querySelectorAll\('\.shop-category-rail>\.chips,\.home-product-rail'\)/);
+});
+
+test('catalogue category reads only count direct children and keep the ancestor graph',()=>{
+ const db=read('src/db.js');
+ const readCategories=db.slice(db.indexOf('export async function listStorefrontCategories('),db.indexOf('export async function listHomepageCategories('));
+ assert.match(readCategories,/c\.active=1 AND c\.parent_id=\?/);
+ assert.match(readCategories,/pr\.category_id=c\.id AND pr\.active=1/);
+ assert.doesNotMatch(readCategories,/child_count|parent_name/);
+ assert.match(readCategories,/FROM categories c ORDER BY/);
+});
+test('product detail and autocomplete reuse the request currency without extra settings reads',()=>{
+ const s=read('src/server.js');
+ const catalogue=s.indexOf("app.get('/category/:slug'");
+ for(const [begin,end] of [["app.get('/api/search'","app.get('/api/compare'"],["app.get('/product/:slug'","app.get('/wishlist'"]]){
+   const start=s.indexOf(begin,catalogue);
+   const route=s.slice(start,s.indexOf(end,start+1));
+   assert.match(route,/const currency=res\.locals\.currency\|\|DEFAULT_STORE_CURRENCY/);
+   assert.doesNotMatch(route,/getSetting\('currency'/);
+ }
 });

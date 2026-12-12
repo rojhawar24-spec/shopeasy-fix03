@@ -6,7 +6,7 @@ import {verifyMolliePaymentLifecycleContract} from '../test/helpers/mollie-payme
 import {verifyCheckoutFulfillmentContract} from '../test/helpers/checkout-fulfillment-contract.mjs';
 import {verifyCartProductReadContract} from '../test/helpers/cart-product-read-contract.mjs';
 import {measureCartReads} from '../test/helpers/cart-read-benchmark.mjs';
-import {verifyHomepageReadContract} from '../test/helpers/homepage-read-contract.mjs';
+import {verifyHomepageReadContract,verifyStorefrontCategoryReadContract} from '../test/helpers/homepage-read-contract.mjs';
 const core = await import('../src/db.js');
 test('real PostgreSQL: settings, account, session, category, catalog', async () => {
   assert.equal(await core.getSetting('currency'), 'EUR');
@@ -203,4 +203,5 @@ test('real PostgreSQL: Manager-only gift credit, return workflow and cross-ledge
   }finally{await core.setSetting('feature_gift_cards_enabled','0');}
 });
 test('real PostgreSQL: lean homepage reads preserve visible categories and collection order',()=>verifyHomepageReadContract(core,run));
+test('real PostgreSQL: lean storefront categories keep direct counts and live visibility data',()=>verifyStorefrontCategoryReadContract(core,run));
 test.after(async()=>{await connection.close();});

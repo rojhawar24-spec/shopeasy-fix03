@@ -1537,6 +1537,16 @@ export async function listCategories({activeOnly=false}={}) {
     FROM categories c LEFT JOIN categories p ON p.id=c.parent_id ${where}
     ORDER BY CASE WHEN c.parent_id IS NULL THEN 0 ELSE 1 END, c.sort_order, c.name COLLATE NOCASE`);
 }
+// Catalogue filters need the category graph (including inactive ancestors),
+// but only direct subcategory tiles on a category page display product counts.
+export async function listStorefrontCategories({parentId=null}={}) {
+  const countChildren=Number.isSafeInteger(parentId)&&parentId>0;
+  const countSql=countChildren
+    ? 'CASE WHEN c.active=1 AND c.parent_id=? THEN (SELECT COUNT(*) FROM products pr WHERE pr.category_id=c.id AND pr.active=1) ELSE 0 END'
+    : '0';
+  return getRows(`SELECT c.id,c.parent_id,c.active,c.name,c.slug,c.image_url,c.sort_order,${countSql} AS product_count
+    FROM categories c ORDER BY CASE WHEN c.parent_id IS NULL THEN 0 ELSE 1 END,c.sort_order,c.name COLLATE NOCASE`,countChildren?[parentId]:[]);
+}
 // The homepage only renders active root tiles. Avoid computing management
 // product/child counts or reading hidden descendants for this particular view.
 export async function listHomepageCategories() {
