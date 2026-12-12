@@ -101,25 +101,27 @@ export async function verifyMollieRefundRecoveryContract(store,run){
     assert.equal(Number((await store.getProductById(product.lastInsertRowid)).stock),2);
   }finally{globalThis.fetch=original;}
   await verifyBancontactRefunds(store,run,managerId,apiKey);
+  await verifyBancontactRefunds(store,run,managerId,apiKey,'creditcard');
 }
 
 // Explicit persisted Bancontact payments, with provider balances reflecting
 // each confirmed refund. Keep the existing legacy-order recovery test above.
-async function verifyBancontactRefunds(store,run,managerId,apiKey){
+async function verifyBancontactRefunds(store,run,managerId,apiKey,method='bancontact'){
+  const card=method==='creditcard',label=card?'Visa':'Bancontact',slug=label.toLowerCase(),idPrefix=card?'e80a43bf':'c80a43bf',overPrefix=card?'f90a43bf':'d90a43bf';
   const origin='https://bancontact-refund-fixture.example.invalid';
   const product=await run('INSERT INTO products(name,slug,sku,price_cents,stock,active) VALUES(?,?,?,?,?,?)',
-    ['Bancontact refund fixture','bancontact-refund-fixture','BANCONTACT-REFUND-FIXTURE',1200,3,1]);
+    [label+' refund fixture',slug+'-refund-fixture',label.toUpperCase()+'-REFUND-FIXTURE',1200,3,1]);
   const stock=async()=>{const p=await store.getProductById(product.lastInsertRowid);return [Number(p.stock),Number(p.reserved_stock)];};
   const original=globalThis.fetch;
   try{
     for(const [index,amounts] of [[1200],[400,800]].entries()){
-      const clientToken='bancontact-refund-contract-order-'+index;
-      const plan=buildMollieCheckoutPlan({currency:'EUR',totalMinorUnits:1200,baseUrl:origin,locale:'nl',bancontactEnabled:true});
-      const created=await store.createOrderAtomic({userId:null,email:'bancontact-refund-buyer-'+index+'@example.invalid',customerPhone:'+32412345678',items:[{productId:product.lastInsertRowid,quantity:1}],
+      const clientToken=slug+'-refund-contract-order-'+index;
+      const plan=buildMollieCheckoutPlan({currency:'EUR',totalMinorUnits:1200,baseUrl:origin,locale:'nl',bancontactEnabled:!card});
+      const created=await store.createOrderAtomic({userId:null,email:slug+'-refund-buyer-'+index+'@example.invalid',customerPhone:'+32412345678',items:[{productId:product.lastInsertRowid,quantity:1}],
         shipping:{name:'Fixture',address:'Fixture street 1',city:'Brussels',postalCode:'1000',country:'BE'},currency:'EUR',paymentProvider:'mollie',
         paymentCredentialFingerprint:buildMollieCredentialFingerprint(apiKey),clientToken,mollieCheckoutPlan:plan,termsAcceptedAt:new Date().toISOString()});
-      const orderId=created.orderId,paymentId='tr_bancontactRefund'+index;
-      assert.equal(parseMollieCheckoutPlan((await store.getOrder(orderId)).payment_instructions_snapshot,'EUR',1200).method,'creditcard_bancontact');
+      const orderId=created.orderId,paymentId='tr_'+slug+'Refund'+index;
+      assert.equal(parseMollieCheckoutPlan((await store.getOrder(orderId)).payment_instructions_snapshot,'EUR',1200).method,card?'creditcard':'creditcard_bancontact');
       assert.equal(await store.attachReconciledMolliePaymentReference(orderId,paymentId,null),true);
       assert.equal(await store.markProviderOrderPaid(orderId,'mollie',paymentId,1200,'EUR'),true);
       for(const status of ['processing','shipped','completed'])assert.equal(await store.setOrderStatus(orderId,status,managerId),true);
@@ -133,7 +135,7 @@ async function verifyBancontactRefunds(store,run,managerId,apiKey){
         assert.equal(u.origin,'https://api.mollie.com');
         assert.equal(init.headers.Authorization,'Bearer '+apiKey);
         calls.push({method:init.method,path:u.pathname});
-        if(init.method==='GET'&&u.pathname===paymentPath)return json({resource:'payment',id:paymentId,mode:'test',status:'paid',method:'bancontact',
+        if(init.method==='GET'&&u.pathname===paymentPath)return json({resource:'payment',id:paymentId,mode:'test',status:'paid',method,...(card?{details:{cardLabel:'Visa'}}:{}),
           metadata:{shopEasyOrderId:String(orderId),shopEasyCheckoutKey:buildMollieIdempotencyKey(clientToken)},amount:eur(1200),amountRefunded:eur(refunded),amountRemaining:eur(1200-refunded)});
         if(init.method==='POST'&&u.pathname===refundPath){
           const body=JSON.parse(init.body);
@@ -142,7 +144,7 @@ async function verifyBancontactRefunds(store,run,managerId,apiKey){
           assert.equal(body.metadata.shopEasyRefundKey,buildMollieRefundIdempotencyKey(expectedIntentId));
           assert.equal(init.headers['Idempotency-Key'],body.metadata.shopEasyRefundKey);
           assert.ok(refunded+expectedAmount<=1200);
-          const id='re_bancontactRefund'+index+'part'+refunds.size;
+          const id='re_'+slug+'Refund'+index+'part'+refunds.size;
           const response={resource:'refund',id,mode:'test',status:'pending',paymentId,amount:body.amount,metadata:body.metadata};
           refunds.set(id,response);
           return json(response,201);
@@ -155,7 +157,7 @@ async function verifyBancontactRefunds(store,run,managerId,apiKey){
       };
       for(const [part,amountCents] of amounts.entries()){
         expectedAmount=amountCents;
-        expectedIntentId='c80a43bf-7bf4-4ba2-832a-1e4e74c269'+index+part;
+        expectedIntentId=idPrefix+'-7bf4-4ba2-832a-1e4e74c269'+index+part;
         const {intent}=await prepareMollieRefundIntent({intentId:expectedIntentId,orderId,managerId,amountCents,apiKey});
         const opts={intentId:intent.id,managerId,apiKey,testRefundEnabled:true};
         const before=calls.length;
@@ -173,7 +175,7 @@ async function verifyBancontactRefunds(store,run,managerId,apiKey){
       }
       assert.equal(refunded,1200);
       assert.equal(calls.filter(call=>call.method==='POST').length,amounts.length);
-      await assert.rejects(()=>prepareMollieRefundIntent({intentId:'d90a43bf-7bf4-4ba2-832a-1e4e74c2691'+index,orderId,managerId,amountCents:1,apiKey}),/REFUND_EXCEEDS_REMAINING/);
+      await assert.rejects(()=>prepareMollieRefundIntent({intentId:overPrefix+'-7bf4-4ba2-832a-1e4e74c2691'+index,orderId,managerId,amountCents:1,apiKey}),/REFUND_EXCEEDS_REMAINING/);
       assert.deepEqual(await stock(),originalStock);
     }
     assert.deepEqual(await stock(),[1,0]);
