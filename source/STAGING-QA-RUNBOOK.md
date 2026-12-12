@@ -55,6 +55,48 @@ Required gate: install succeeds on a clean environment; all applicable tests exe
 
 If a persistent Node.js staging host is unavailable, mark live validation `BLOCKED`; source-only checks are not deployment certification.
 
+### C.1. Separate Bancontact provider acceptance (not the general production-mode smoke test)
+
+The production-mode staging instructions above apply to the production-shaped HTTP certification run. Do **not** put a Mollie test key into that production-mode process: the payment adapter deliberately rejects it. A green local/CI mock-provider contract is not evidence that Mollie received a real test transaction.
+
+**Prerequisites:** a separate persistent Node.js instance for payment QA, a disposable SQLite database, controlled synthetic Manager/customer/product data, and an HTTPS origin reachable by Mollie. Restrict access to the test storefront and Manager interface; the provider's payment webhook must be reachable without interactive authentication. Do not expose a test-mode Manager or development debug interface to the public. Do not use production credentials, data, domains, or settlement accounts for this exercise. Vercel's `postgres-preview` deployment explicitly disallows card checkout, even if a key is configured; do not remove that gate or switch the database backend merely to make this checklist green.
+
+For the dedicated non-production payment instance, configure the following server-side settings (place the test key in its private secret store, not in this file, a GitHub commit, browser, or chat):
+
+| Setting | Test acceptance value |
+| --- | --- |
+| `NODE_ENV` | `development` for the separate controlled checkout QA process; never for the public production service |
+| `BASE_URL` | Exact public HTTPS origin of that isolated QA instance |
+| `MOLLIE_API_KEY` | Merchant's actual `test_` API key |
+| `MOLLIE_TEST_CHECKOUT_ENABLED` | `true` only on the QA instance |
+| `MOLLIE_BANCONTACT_ENABLED` | `true` only after the method is available in the test profile |
+| `MOLLIE_LIVE_CHECKOUT_APPROVED` | `false` |
+| `MOLLIE_REFUND_TEST_UI_ENABLED` | `false` for the checkout QA process |
+
+Set the correct legal merchant country and EUR currency in Manager settings, select Mollie and enable cash/card checkout; supply complete synthetic storefront settings. Confirm both Bancontact and credit card availability for the actual checkout amount in the provider test profile (the current checkout offers the two methods together). Official references: https://docs.mollie.com/reference/testing and https://docs.mollie.com/docs/bancontact.
+
+Record the exact Git commit and sanitized evidence separately for each check; do not mark a check passed if the evidence is absent:
+
+| Provider acceptance check | Required evidence |
+| --- | --- |
+| Real provider test checkout | An actual Mollie test-mode payment created by the isolated store, method Bancontact, exact EUR amount, original order and checkout proof matched, successful provider-hosted redirect. |
+| Paid webhook | A real provider-originated callback to `/payments/mollie/webhook`, 2xx response, original order moves from pending to paid once, reservation remains until fulfilment. Capture sanitized host/provider delivery evidence before following the customer return URL; a manual POST or a paid return URL alone is not proof of provider delivery. |
+| Failed, canceled, expired | Separate actual test payments and observed provider status; each cancels only its own pending order, releases only its own reservation, and never records a paid transition. |
+| Full / partial refund | Separate isolated test payments; full refund on one, partial and remaining refund on another. Verify the provider refund identity, amount/currency, status, remaining refundable balance, no double submission, and local ledger. |
+| Live readiness | Merchant onboarding, actual payment-method approval, valid live credentials in the production secret store, HTTPS/webhook reachability, reviewed staging evidence, operator approval, then a controlled authorized live payment and settlement check. Do not set the live approval flag based on CI or staging alone. |
+
+For a read-only check of an existing Bancontact test payment, run the existing `scripts/verify-bancontact-test.mjs` tool from the source directory with the actual test key already provided privately in the process environment:
+
+```sh
+node scripts/verify-bancontact-test.mjs ORDER_ID PAYMENT_ID 12.00 paid --sqlite /path/to/isolated-test.sqlite
+```
+
+Replace the example IDs, amount, status and database path with the actual test evidence. The verifier performs a provider lookup and optionally verifies the local order transition; it does not create payments, trigger webhooks, or prove inventory reconciliation. Never use a production database or a live key for this command.
+
+The Manager refund writer and UI are intentionally test-only. The UI requires `NODE_ENV=test`, a private disposable local SQLite test root (`SHOPEASY_TEST_ROOT`), a test API key, explicit `MOLLIE_REFUND_TEST_UI_ENABLED=true`, and an authorized MFA-enrolled Manager; it is not supported on Vercel or the public checkout QA process. Perform actual refund acceptance only in a separate isolated local test runtime using a corresponding real test-mode order and private test credential, not on production. A refund created in the Mollie Dashboard alone does not prove the application's refund submission or ledger. Live refund writing is not enabled by this release.
+
+If an actual test account, safe isolated host/database, or approved merchant account is unavailable, record the respective provider check as `BLOCKED` rather than adding fake provider evidence or relaxing the safety gates.
+
 ## D. Live HTTP readiness and certification smoke
 
 From a machine that can reach staging:
