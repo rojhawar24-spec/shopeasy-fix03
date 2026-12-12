@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import { createSettingsBatcher } from '../postgres/settings-batcher.mjs';
 import { giftCardHash, generateGiftCardCode, validGiftCardCode, giftCardCanCover } from './gift-cards.js';
-import { db, execute, executeMultiple, getRow, getRows, run, isPostgresStaging, retryStartupDatabaseOperation } from './database.js';
+import { db, execute, executeMultiple, getRow, getRows, run, isPostgresStaging, isLocalSqliteDatabase, retryStartupDatabaseOperation } from './database.js';
 import { normalizeProductDiscountPercent, applyPercentDiscountCents, requirePurchaseCostCents, safeMinorUnitsAdd, safeMinorUnitsMultiply, safePercentOfMinorUnits } from './pricing.js';
 import { isValidPhone, isValidCurrency, currencyMinorUnitFactor, currencyMinorUnitDigits } from './security.js';
 import { CURRENCY_SENSITIVE_COUPON_WHERE } from './settings-inputs.js';
@@ -1879,7 +1879,9 @@ export async function adminCreateOrUpdateCoupon(data) {
 }
 export async function deleteCoupon(id) { return (await run('DELETE FROM coupons WHERE id=?',[id])).changes===1; }
 export async function getSetting(key, fallback='') {
-  if (isPostgresStaging && typeof key === 'string') return batchedSetting(key,fallback);
+  // Share the bounded, non-caching read batcher with local SQLite. Keep remote
+  // Worker/Turso requests on their own I/O context rather than coalescing them.
+  if ((isPostgresStaging || isLocalSqliteDatabase) && typeof key === 'string') return batchedSetting(key,fallback);
   return (await getRow('SELECT value FROM settings WHERE key=?',[key]))?.value ?? fallback;
 }
 export function getProductDiscountPercent(product) { return normalizeProductDiscountPercent(product?.automatic_discount_percent); }

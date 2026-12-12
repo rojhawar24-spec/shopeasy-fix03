@@ -83,6 +83,8 @@ if (isLocalFileDatabase) installLocalSqliteTransactionQueue(rawClient);
 }
 
 export const db = rawClient;
+// Local SQLite has no cross-request Worker I/O ownership restriction.
+export const isLocalSqliteDatabase = localStartupDatabase;
 
 // Only the audited startup schema/backfill operations may use this helper.
 // A transaction's individual statements and ordinary order/customer writes
