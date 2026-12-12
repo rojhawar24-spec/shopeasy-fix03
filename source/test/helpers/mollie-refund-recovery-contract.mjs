@@ -100,15 +100,19 @@ export async function verifyMollieRefundRecoveryContract(store,run){
     assert.equal((await store.getOrder(orderId)).status,'completed');
     assert.equal(Number((await store.getProductById(product.lastInsertRowid)).stock),2);
   }finally{globalThis.fetch=original;}
-  await verifyBancontactRefunds(store,run,managerId,apiKey);
-  await verifyBancontactRefunds(store,run,managerId,apiKey,'creditcard');
+  await verifyHostedPaymentRefunds(store,run,managerId,apiKey,'Bancontact');
+  await verifyHostedPaymentRefunds(store,run,managerId,apiKey,'Visa');
+  await verifyHostedPaymentRefunds(store,run,managerId,apiKey,'Mastercard');
 }
 
-// Explicit persisted Bancontact payments, with provider balances reflecting
-// each confirmed refund. Keep the existing legacy-order recovery test above.
-async function verifyBancontactRefunds(store,run,managerId,apiKey,method='bancontact'){
-  const card=method==='creditcard',label=card?'Visa':'Bancontact',slug=label.toLowerCase(),idPrefix=card?'e80a43bf':'c80a43bf',overPrefix=card?'f90a43bf':'d90a43bf';
-  const origin='https://bancontact-refund-fixture.example.invalid';
+// Persisted payment fixtures for Bancontact and both card brands. Card labels
+// are synthetic provider details, not card-network authentication evidence.
+// Provider balances reflect every confirmed refund. Preserve all prior cases.
+async function verifyHostedPaymentRefunds(store,run,managerId,apiKey,label){
+  const prefixes={Bancontact:['c80a43bf','d90a43bf'],Visa:['e80a43bf','f90a43bf'],Mastercard:['a81a43bf','b91a43bf']};
+  assert.ok(Object.hasOwn(prefixes,label));
+  const card=label!=='Bancontact',method=card?'creditcard':'bancontact',slug=label.toLowerCase(),[idPrefix,overPrefix]=prefixes[label];
+  const origin='https://'+slug+'-refund-fixture.example.invalid';
   const product=await run('INSERT INTO products(name,slug,sku,price_cents,stock,active) VALUES(?,?,?,?,?,?)',
     [label+' refund fixture',slug+'-refund-fixture',label.toUpperCase()+'-REFUND-FIXTURE',1200,3,1]);
   const stock=async()=>{const p=await store.getProductById(product.lastInsertRowid);return [Number(p.stock),Number(p.reserved_stock)];};
@@ -135,7 +139,7 @@ async function verifyBancontactRefunds(store,run,managerId,apiKey,method='bancon
         assert.equal(u.origin,'https://api.mollie.com');
         assert.equal(init.headers.Authorization,'Bearer '+apiKey);
         calls.push({method:init.method,path:u.pathname});
-        if(init.method==='GET'&&u.pathname===paymentPath)return json({resource:'payment',id:paymentId,mode:'test',status:'paid',method,...(card?{details:{cardLabel:'Visa'}}:{}),
+        if(init.method==='GET'&&u.pathname===paymentPath)return json({resource:'payment',id:paymentId,mode:'test',status:'paid',method,...(card?{details:{cardLabel:label}}:{}),
           metadata:{shopEasyOrderId:String(orderId),shopEasyCheckoutKey:buildMollieIdempotencyKey(clientToken)},amount:eur(1200),amountRefunded:eur(refunded),amountRemaining:eur(1200-refunded)});
         if(init.method==='POST'&&u.pathname===refundPath){
           const body=JSON.parse(init.body);
@@ -153,7 +157,7 @@ async function verifyBancontactRefunds(store,run,managerId,apiKey,method='bancon
           const response=refunds.get(u.pathname.slice(refundPath.length+1));assert.ok(response);
           return json(response);
         }
-        throw Error('unexpected Bancontact refund provider call');
+        throw Error('unexpected '+label+' refund provider call');
       };
       for(const [part,amountCents] of amounts.entries()){
         expectedAmount=amountCents;
@@ -166,7 +170,12 @@ async function verifyBancontactRefunds(store,run,managerId,apiKey,method='bancon
         assert.deepEqual(calls.slice(before),[{method:'GET',path:paymentPath},{method:'POST',path:refundPath}]);
         const response=refunds.get(submitted.refundId);assert.ok(response);
         response.status='refunded';refunded+=amountCents;
-        assert.equal((await reconcileMollieTestRefund(opts)).intent.status,'refunded');
+        const reconciled=await reconcileMollieTestRefund(opts);
+        assert.equal(reconciled.intent.status,'refunded');
+        const durable=await getMollieRefundIntent({intentId:intent.id,managerId});
+        assert.equal(durable.status,'refunded');
+        assert.equal(durable.amountCents,amountCents);
+        assert.equal(durable.refundId,submitted.refundId);
         const terminalCalls=calls.length;
         assert.equal((await reconcileMollieTestRefund(opts)).intent.status,'refunded');
         assert.equal(calls.length,terminalCalls);
