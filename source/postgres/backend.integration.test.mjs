@@ -6,6 +6,7 @@ import {verifyMolliePaymentLifecycleContract} from '../test/helpers/mollie-payme
 import {verifyMollieRefundLedgerContract} from '../test/helpers/mollie-refund-ledger-contract.mjs';
 import {verifyMollieRefundRecoveryContract} from '../test/helpers/mollie-refund-recovery-contract.mjs';
 import {verifyBankTransferCheckoutHttp} from '../test/helpers/bank-transfer-checkout-http-contract.mjs';
+import {verifyMollieCheckoutHttp} from '../test/helpers/mollie-checkout-http-contract.mjs';
 import {verifyCheckoutFulfillmentContract} from '../test/helpers/checkout-fulfillment-contract.mjs';
 import {verifyCartProductReadContract} from '../test/helpers/cart-product-read-contract.mjs';
 import {measureCartReads} from '../test/helpers/cart-read-benchmark.mjs';
@@ -210,4 +211,5 @@ test('real PostgreSQL: lean storefront categories keep direct counts and live vi
 test('real PostgreSQL: durable refund claims, concurrency, reconciliation, caps and privacy',()=>verifyMollieRefundLedgerContract(core,run));
 test('real PostgreSQL: one-shot refund submission and GET-only recovery after accepted POST loses response',()=>verifyMollieRefundRecoveryContract(core,run));
 test('real PostgreSQL HTTP bank checkout: disabled method, guest ownership, immutable instructions, exact manual verification and stock lifecycle',()=>verifyBankTransferCheckoutHttp(core,run));
+test('real PostgreSQL HTTP Mollie checkout: persisted Bancontact/card plan, provider validation, guest access, settlement, failure and chargeback',()=>verifyMollieCheckoutHttp(core,run));
 test.after(async()=>{await connection.close();});

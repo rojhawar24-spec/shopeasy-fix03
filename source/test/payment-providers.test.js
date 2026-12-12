@@ -422,3 +422,35 @@ test('a paid Mollie response must use a method allowed by the stored checkout pl
   assert.equal(validateMolliePaymentForOrder({...payment,status:'open',method:null},order),true);
   assert.equal(validateMolliePaymentForOrder(payment,{...order,payment_instructions_snapshot:JSON.stringify({...plan,method:'creditcard'})}),false);
 });
+
+test('provider JSON cannot coerce an array or number into a paid order, and a persisted plan always requires its checkout proof',()=>{
+  const token='abcdefgh12345678_abcdefgh12345678';
+  const plan=buildMollieCheckoutPlan({currency:'EUR',totalMinorUnits:1234,baseUrl:'https://shop.example.com',bancontactEnabled:true});
+  const order={id:41,client_token:token,payment_provider:'mollie',payment_reference:'tr_strictFixture',currency:'EUR',total_cents:1234,payment_instructions_snapshot:JSON.stringify(plan)};
+  const payment={id:order.payment_reference,status:'paid',method:'bancontact',amount:{currency:'EUR',value:'12.34'},metadata:{shopEasyOrderId:'41',shopEasyCheckoutKey:buildMollieIdempotencyKey(token)}};
+  assert.equal(validateMolliePaymentForOrder(payment,order),true);
+  for(const bad of [
+    {id:[payment.id]},{status:['paid']},{status:'unknown'},{metadata:{shopEasyOrderId:'41'}},
+    {metadata:{...payment.metadata,shopEasyOrderId:41}},{metadata:{...payment.metadata,shopEasyOrderId:['41']}},
+    {amount:{currency:['EUR'],value:'12.34'}},{amount:{currency:'EUR',value:12.34}},{amount:{currency:'EUR',value:['12.34']}}
+  ])assert.equal(validateMolliePaymentForOrder({...payment,...bad},order),false);
+  assert.equal(validateMolliePaymentForOrder({...payment,metadata:{shopEasyOrderId:'41'}},{...order,payment_instructions_snapshot:''}),true,'already-bound legacy payments remain readable');
+});
+test('Mollie create and lookup reject malformed response status, mode, amount, order metadata and checkout links',async()=>{
+  const original=globalThis.fetch;
+  const token='abcdefgh12345678_abcdefgh12345678';
+  const options={orderId:41,totalMinorUnits:1234,currency:'EUR',baseUrl:'https://shop.example.com',apiKey:'test_example123',clientToken:token};
+  const base={id:'tr_strictFixture',status:'open',mode:'test',amount:{currency:'EUR',value:'12.34'},metadata:{shopEasyOrderId:'41',shopEasyCheckoutKey:buildMollieIdempotencyKey(token)},_links:{checkout:{href:'https://checkout.mollie.com/fixture'}}};
+  try{
+    for(const bad of [{status:['open']},{amount:{currency:'EUR',value:12.34}},{amount:{currency:['EUR'],value:'12.34'}},{metadata:{...base.metadata,shopEasyOrderId:['41']}},{_links:{checkout:{href:['https://checkout.mollie.com/fixture']}}}]){
+      globalThis.fetch=async()=>new Response(JSON.stringify({...base,...bad}),{status:201});
+      await assert.rejects(()=>createMollieCardPayment(options),/PAYMENT_PROVIDER_INVALID_RESPONSE/);
+    }
+    for(const bad of [{status:['paid']},{status:'unknown'},{status:null}]){
+      globalThis.fetch=async()=>new Response(JSON.stringify({...base,...bad}),{status:200});
+      await assert.rejects(()=>getMolliePayment(base.id,{apiKey:options.apiKey}),/PAYMENT_PROVIDER_INVALID_RESPONSE/);
+    }
+    globalThis.fetch=async()=>new Response(JSON.stringify({...base,mode:['test']}),{status:200});
+    await assert.rejects(()=>getMolliePayment(base.id,{apiKey:options.apiKey}),/PAYMENT_PROVIDER_MODE_MISMATCH/);
+  }finally{globalThis.fetch=original;}
+});
