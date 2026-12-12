@@ -60,7 +60,7 @@ import { readShopFilters, normalizeCatalogSort } from './shop-filters.js';
 import { normalizeAppearance, appearanceCss, APPEARANCE_SWITCHES, validPrimary, safeHex, allowedFonts } from './store-appearance.js';
 import { emailAddress, validActionToken, subscribeNewsletter, confirmNewsletter, unsubscribeNewsletter, createStockAlert, confirmStockAlert, claimStockAlerts, finishStockAlert, userCanReview, submitVerifiedReview, visibleReviews, reviewSummary, pendingReviews, reviewModerationRevision, reviewModerationCounts, moderateReview, createNewsletterCampaign, listNewsletterCampaigns, newsletterSubscriberCount, newsletterSubscriberActive, claimNewsletterBatch, finishNewsletterDelivery } from './customer-engagement.js';
 import { parseShippingZoneRules, parseTaxRules, selectCommerceRule, calculateConfiguredTax, normalizeCommerceRuleText, normalizeCommerceDestinationValue, normalizeCommercePostalCode } from './commerce-rules.js';
-import { PAYMENT_MODES, PAYMENT_PROVIDER_IDS, PAYMENT_PROVIDER_DIRECTORY, MERCHANT_COUNTRY_OPTIONS, getPaymentProviderStatus, normalizePaymentMode, normalizePaymentProvider, createMollieCardPayment, getMolliePayment, validateMolliePaymentForOrder, parseProviderAmount, parseMollieFinancialSnapshot, buildMollieCredentialFingerprint, resolveMollieNodeEnvironment, validateMollieRecoveryForOrder, buildMollieCheckoutPlan, parseMollieCheckoutPlan, assertMolliePaymentCredentialMatchesOrder } from './services/payment-providers.js';
+import { PAYMENT_MODES, PAYMENT_PROVIDER_IDS, PAYMENT_PROVIDER_DIRECTORY, MERCHANT_COUNTRY_OPTIONS, getPaymentProviderStatus, normalizePaymentMode, normalizePaymentProvider, createMollieCardPayment, getMolliePayment, validateMolliePaymentForOrder, parseProviderAmount, parseMollieFinancialSnapshot, buildMollieCredentialFingerprint, resolveMollieNodeEnvironment, validateMollieRecoveryForOrder, buildMollieCheckoutPlan, parseMollieCheckoutPlan, assertMolliePaymentCredentialMatchesOrder, verifyMollieBancontactAvailability } from './services/payment-providers.js';
 import { normalizeBankTransferConfig, parseBankTransferSnapshot, normalizeBankTransactionReference } from './services/bank-transfer.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -2543,23 +2543,37 @@ app.post('/checkout',checkoutDiagnosticStage('checkout-rate-limit'),checkoutLimi
     const chosenLocale=SUPPORTED_UI_LOCALES.includes(requestedLocale)?requestedLocale:'en';
     let paymentLocale=chosenLocale;
     let mollieCheckoutPlan=null;
+    const mollieApiKey=process.env.MOLLIE_API_KEY;
+    const mollieNodeEnv=paymentNodeEnvironment();
     if(resumedExistingOrder){
       created={orderId:Number(resumedExistingOrder.id),total:Number(resumedExistingOrder.total_cents),items:resumedExistingOrder.items||[]};
       paymentLocale=SUPPORTED_UI_LOCALES.includes(String(resumedExistingOrder.terms_locale||''))?String(resumedExistingOrder.terms_locale):'en';
       mollieCheckoutPlan=parseMollieCheckoutPlan(resumedExistingOrder.payment_instructions_snapshot,String(resumedExistingOrder.currency),Number(resumedExistingOrder.total_cents));
-      if(!mollieCheckoutPlan)throw new Error('PAYMENT_RECONCILIATION_REQUIRED');
+      if(!mollieCheckoutPlan||resumedExistingOrder.payment_credential_fingerprint!==buildMollieCredentialFingerprint(mollieApiKey))throw new Error('PAYMENT_RECONCILIATION_REQUIRED');
     }else{
       const acceptedTerms=await resolvePolicy('terms',chosenLocale);
-      const paymentCredentialFingerprint=selectedPaymentProvider==='mollie'?buildMollieCredentialFingerprint(process.env.MOLLIE_API_KEY):'';
+      const paymentCredentialFingerprint=selectedPaymentProvider==='mollie'?buildMollieCredentialFingerprint(mollieApiKey):'';
       const minimumTermsLength=minimumCustomerTermsLength(launch.marketSetupMode);
       if(String(acceptedTerms.body||'').trim().length<minimumTermsLength) throw new Error('TERMS_NOT_CONFIGURED');
       const acceptedTermsHash=crypto.createHash('sha256').update(acceptedTerms.body).digest('hex');
       paymentLocale=SUPPORTED_UI_LOCALES.includes(String(acceptedTerms.actualLocale||''))?String(acceptedTerms.actualLocale):chosenLocale;
-      if(selectedPaymentProvider==='mollie')mollieCheckoutPlan=buildMollieCheckoutPlan({currency,totalMinorUnits:summary.total,baseUrl:process.env.BASE_URL,locale:paymentLocale,bancontactEnabled:process.env.MOLLIE_BANCONTACT_ENABLED==='true'});
+      if(selectedPaymentProvider==='mollie'){
+        mollieCheckoutPlan=buildMollieCheckoutPlan({currency,totalMinorUnits:summary.total,baseUrl:process.env.BASE_URL,locale:paymentLocale,bancontactEnabled:process.env.MOLLIE_BANCONTACT_ENABLED==='true'});
+        if(mollieCheckoutPlan.method==='creditcard_bancontact'){
+          try{
+            await verifyMollieBancontactAvailability({apiKey:mollieApiKey,nodeEnv:mollieNodeEnv,currency,totalMinorUnits:summary.total});
+          }catch(error){
+            logOperationalFailure('Checkout Bancontact method availability',error);
+            // No order or payment has been started by this attempt. Do not
+            // silently downgrade the advertised combined method or clear cart.
+            return res.status(503).render('checkout',{...checkoutView,error:'The configured card and Bancontact payment options could not be verified for this amount. No new order or payment was started by this request. Your cart is unchanged. Choose another available payment method or contact the store.',idempotencyKey:idem,guestAccessToken});
+          }
+        }
+      }
       created=await withBusyRetry(() => createOrderAtomic({userId:req.user?.id||null,guestAccessTokenHash,email,customerPhone,items:summary.items,coupon:summary.coupon?.code||null,currency,shipping,shippingCents:summary.shipping,taxCents:summary.taxCents,taxRateBps:summary.taxRateBps,taxIncluded:summary.taxIncluded,taxRuleSnapshot:summary.taxRuleSnapshot,shippingRuleSnapshot:summary.shippingRuleSnapshot,pricingConfiguration:summary.pricingConfiguration,expectedPricing:{items:summary.items.map(item=>({productId:item.productId,variantId:item.variantId||0,quantity:item.quantity,baseUnit:item.basePrice,unit:item.price,total:item.total})),subtotalBeforeAutomaticDiscount:summary.subtotalBeforeAutomaticDiscount,automaticDiscount:summary.automaticDiscount,bundleDiscount:summary.bundleDiscount,discount:summary.discount,shippingCents:summary.shipping,taxCents:summary.taxCents,taxRateBps:summary.taxRateBps,taxIncluded:summary.taxIncluded,total:summary.total},customerNote,paymentProvider:selectedPaymentProvider,paymentCredentialFingerprint,mollieCheckoutPlan,bankTransferDetails:selectedPaymentProvider==='bank_transfer'?payments.bankTransfer:null,clientToken:idem,termsAcceptedAt:new Date().toISOString(),termsLocale:acceptedTerms.actualLocale,termsPolicyHash:acceptedTermsHash,giftCardCode:selectedPaymentProvider==='gift_card'?giftCardCode:'',expectedCheckoutSession:{id:req.sessionId,revision:Number(req.session?.cart_revision)},testOrder:access.managerTest}),4);
     }
     if(selectedPaymentProvider==='mollie') {
-      const payment=await createMollieCardPayment({orderId:created.orderId,totalMinorUnits:created.total,currency,baseUrl:mollieCheckoutPlan.baseUrl,apiKey:process.env.MOLLIE_API_KEY,clientToken:idem,nodeEnv:paymentNodeEnvironment(),locale:mollieCheckoutPlan.locale,paymentMethodSet:mollieCheckoutPlan.method,liveMerchantApproved:process.env.MOLLIE_LIVE_CHECKOUT_APPROVED==='true'});
+      const payment=await createMollieCardPayment({orderId:created.orderId,totalMinorUnits:created.total,currency,baseUrl:mollieCheckoutPlan.baseUrl,apiKey:mollieApiKey,clientToken:idem,nodeEnv:mollieNodeEnv,locale:mollieCheckoutPlan.locale,paymentMethodSet:mollieCheckoutPlan.method,liveMerchantApproved:process.env.MOLLIE_LIVE_CHECKOUT_APPROVED==='true'});
       const stored=await updatePendingOrderPaymentDetails(created.orderId,'mollie',payment.id,payment.checkoutUrl);
       let paymentAlreadyResolved=false;
       if(!stored) {

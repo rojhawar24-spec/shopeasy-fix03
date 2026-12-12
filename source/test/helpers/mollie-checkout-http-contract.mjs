@@ -35,6 +35,7 @@ export async function verifyMollieCheckoutHttp(store,run){
     };
     const first=await actor(null,true),manager=await actor(managerId),stranger=await actor();
     const calls=[],payments=new Map();
+    let methodAvailability='both';
     const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{'content-type':'application/json'}});
     globalThis.fetch=async(url,init)=>{
       const u=new URL(String(url));
@@ -42,6 +43,13 @@ export async function verifyMollieCheckoutHttp(store,run){
       assert.equal(init.headers.Authorization,'Bearer '+process.env.MOLLIE_API_KEY);
       assert.equal(init.redirect,'error');
       calls.push({method:init.method,path:u.pathname});
+      if(init.method==='GET'&&u.pathname==='/v2/methods'){
+        assert.deepEqual(Object.fromEntries(u.searchParams),{resource:'payments',sequenceType:'oneoff','amount[value]':'12.00','amount[currency]':'EUR'});
+        assert.equal(await store.getOrderByClientToken(first.keys.checkout_idempotency_key),undefined,'preflight must precede order reservation');
+        if(methodAvailability==='outage')return json({},503);
+        const methods=['creditcard',...(methodAvailability==='both'?['bancontact']:[])].map(id=>({resource:'method',id,status:'activated',minimumAmount:{currency:'EUR',value:'0.02'},maximumAmount:null}));
+        return json({count:methods.length,_embedded:{methods}});
+      }
       if(init.method==='POST'&&u.pathname==='/v2/payments'){
         const body=JSON.parse(init.body),orderId=Number(body.metadata.shopEasyOrderId);
         const order=await store.getOrder(orderId);
@@ -95,6 +103,18 @@ export async function verifyMollieCheckoutHttp(store,run){
     const checkout=await request('/checkout',first);
     assert.equal(checkout.status,200);assert.match(checkout.html,/name="paymentMethod" value="card"/);
     assert.match(checkout.html,/Bancontact/);
+    for(const scenario of ['missing','outage']){
+      methodAvailability=scenario;
+      const blocked=await request('/checkout',first,{fields:firstFields});
+      assert.equal(blocked.status,503);
+      assert.match(blocked.html,/No new order or payment was started/);
+      assert.equal(await store.getOrderByClientToken(firstFields.idempotencyKey),undefined);
+      assert.deepEqual(await stock(),[5,0]);
+      const retained=JSON.parse((await store.getSession(first.sid)).cart_json);
+      assert.equal(retained.length,1);assert.equal(Number(retained[0].productId),productId);
+      assert.equal(calls.filter(call=>call.method==='POST').length,0);
+    }
+    methodAvailability='both';
     const start=await request('/checkout',first,{fields:firstFields});
     assert.equal(start.status,303);
     const order=await store.getOrderByClientToken(firstFields.idempotencyKey);
@@ -176,6 +196,7 @@ export async function verifyMollieCheckoutHttp(store,run){
     assert.equal(Number((await store.getOrder(thirdId)).provider_amount_charged_back_cents),1200);
     assert.deepEqual(await stock(),[4,1]);
     assert.equal(calls.filter(call=>call.method==='POST').length,3);
+    assert.equal(calls.filter(call=>call.path==='/v2/methods').length,3,'only new combined-method checkouts use the availability check');
   }finally{
     if(server){server.closeAllConnections();if(server.listening)await new Promise(resolve=>server.close(resolve));}
     globalThis.fetch=originalFetch;

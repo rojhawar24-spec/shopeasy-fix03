@@ -328,6 +328,40 @@ export function parseMollieCheckoutPlan(snapshot,currency,totalMinorUnits){
   }catch{return null;}
 }
 
+// A configured method flag is not evidence that the merchant profile supports
+// the exact charge. Check the provider before a new combined checkout reserves
+// stock. No new method lookup is required when replaying an immutable plan.
+export async function verifyMollieBancontactAvailability({apiKey,nodeEnv='development',currency,totalMinorUnits}={}){
+  if(currency!=='EUR'||!Number.isSafeInteger(totalMinorUnits)||totalMinorUnits<2)throw new Error('PAYMENT_METHOD_SET_INVALID');
+  const amount=formatProviderAmount(totalMinorUnits,currency);
+  const query=new URLSearchParams({resource:'payments',sequenceType:'oneoff','amount[value]':amount,'amount[currency]':currency});
+  const data=await mollieRequest('methods?'+query.toString(),{apiKey,nodeEnv});
+  const methods=data._embedded?.methods;
+  if(!Array.isArray(methods)||!Number.isSafeInteger(data.count)||data.count!==methods.length)throw new Error('PAYMENT_PROVIDER_INVALID_RESPONSE');
+  const ids=new Set(),available=new Map();
+  const testStatuses=new Set([null,'activated','pending-boarding','pending-review','pending-external']);
+  const knownStatuses=new Set([...testStatuses,'rejected']);
+  function bound(value){
+    if(!value||typeof value!=='object'||Array.isArray(value)||value.currency!==currency||typeof value.value!=='string')throw new Error('PAYMENT_PROVIDER_INVALID_RESPONSE');
+    try{return parseProviderAmount(value.value,currency);}catch{throw new Error('PAYMENT_PROVIDER_INVALID_RESPONSE');}
+  }
+  for(const method of methods){
+    if(!method||method.resource!=='method'||typeof method.id!=='string'||!method.id||method.id.length>100||ids.has(method.id))throw new Error('PAYMENT_PROVIDER_INVALID_RESPONSE');
+    ids.add(method.id);
+    if(!['bancontact','creditcard'].includes(method.id))continue;
+    if(!knownStatuses.has(method.status))throw new Error('PAYMENT_PROVIDER_INVALID_RESPONSE');
+    const min=bound(method.minimumAmount);
+    const max=method.maximumAmount===null?null:bound(method.maximumAmount);
+    if(max!==null&&max<min)throw new Error('PAYMENT_PROVIDER_INVALID_RESPONSE');
+    // In test mode Mollie can return pending or default (null status) methods.
+    // These are test availability only, never evidence of live activation.
+    const usable=nodeEnv==='production'?method.status==='activated':testStatuses.has(method.status);
+    available.set(method.id,usable&&totalMinorUnits>=min&&(max===null||totalMinorUnits<=max));
+  }
+  if(available.get('bancontact')!==true||available.get('creditcard')!==true)throw new Error('PAYMENT_METHODS_UNAVAILABLE');
+  return Object.freeze({currency,amountCents:totalMinorUnits,mode:nodeEnv==='production'?'live':'test',methods:['creditcard','bancontact']});
+}
+
 export async function createMollieCardPayment({ orderId, totalMinorUnits, currency, baseUrl, apiKey, clientToken, nodeEnv='development', locale='en', liveMerchantApproved=false, paymentMethodSet='creditcard' }={}) {
   if (nodeEnv === 'production' && liveMerchantApproved !== true) throw new Error('PAYMENT_LIVE_MERCHANT_APPROVAL_REQUIRED');
   if (!Number.isSafeInteger(Number(orderId)) || Number(orderId) < 1) throw new Error('PAYMENT_ORDER_INVALID');

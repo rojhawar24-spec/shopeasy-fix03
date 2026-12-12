@@ -5,7 +5,7 @@ import {
   PAYMENT_MODES, PAYMENT_PROVIDER_DIRECTORY, MOLLIE_MERCHANT_COUNTRIES,
   getPaymentProviderStatus, isPublicHttpsBaseUrl, normalizePaymentMode,
   normalizePaymentProvider, formatProviderAmount, parseProviderAmount,
-  createMollieCardPayment, getMolliePayment, validateMolliePaymentForOrder, buildMollieIdempotencyKey, buildMollieCredentialFingerprint, resolveMollieNodeEnvironment, validateMollieRecoveryForOrder, buildMollieCheckoutPlan, parseMollieCheckoutPlan, assertMolliePaymentCredentialMatchesOrder
+  createMollieCardPayment, getMolliePayment, validateMolliePaymentForOrder, buildMollieIdempotencyKey, buildMollieCredentialFingerprint, resolveMollieNodeEnvironment, validateMollieRecoveryForOrder, buildMollieCheckoutPlan, parseMollieCheckoutPlan, assertMolliePaymentCredentialMatchesOrder, verifyMollieBancontactAvailability
 } from '../src/services/payment-providers.js';
 
 const valid = {
@@ -475,5 +475,70 @@ test('provider lookup provenance binds the actual response to the original order
     assert.throws(()=>assertMolliePaymentCredentialMatchesOrder(other,order),/PAYMENT_CREDENTIAL_CHANGED/);
     assert.throws(()=>assertMolliePaymentCredentialMatchesOrder(verified,{...order,payment_credential_fingerprint:''}),/PAYMENT_CREDENTIAL_CHANGED/);
     assert.throws(()=>assertMolliePaymentCredentialMatchesOrder(verified,{...order,payment_provider:'cash_on_delivery'}),/PAYMENT_CREDENTIAL_CHANGED/);
+  }finally{globalThis.fetch=original;}
+});
+
+const availabilityOptions={apiKey:'test_availabilityFixture',nodeEnv:'test',currency:'EUR',totalMinorUnits:1234};
+const availabilityMethod=(id,status='activated',overrides={})=>({resource:'method',id,status,minimumAmount:{currency:'EUR',value:'0.02'},maximumAmount:null,...overrides});
+const availabilityList=(methods,overrides={})=>({count:methods.length,_embedded:{methods},...overrides});
+const availabilityResponse=(body,status=200)=>new Response(JSON.stringify(body),{status,headers:{'content-type':'application/json'}});
+test('Bancontact preflight uses one amount-filtered GET, accepts test availability and never creates a payment',async()=>{
+  const original=globalThis.fetch;
+  let calls=0;
+  try{
+    globalThis.fetch=async(url,init)=>{
+      calls++;
+      const u=new URL(String(url));
+      assert.equal(u.origin,'https://api.mollie.com');
+      assert.equal(u.pathname,'/v2/methods');
+      assert.deepEqual(Object.fromEntries(u.searchParams),{resource:'payments',sequenceType:'oneoff','amount[value]':'12.34','amount[currency]':'EUR'});
+      assert.equal(init.method,'GET');assert.equal(init.body,undefined);
+      assert.equal(init.redirect,'error');assert.equal(init.headers.Authorization,'Bearer '+availabilityOptions.apiKey);
+      return availabilityResponse(availabilityList([availabilityMethod('creditcard','pending-review'),availabilityMethod('bancontact',null),availabilityMethod('ideal')]));
+    };
+    assert.deepEqual(await verifyMollieBancontactAvailability(availabilityOptions),{currency:'EUR',amountCents:1234,mode:'test',methods:['creditcard','bancontact']});
+    assert.equal(calls,1);
+    for(const bad of [{currency:'USD'},{totalMinorUnits:1},{totalMinorUnits:1.5}])await assert.rejects(()=>verifyMollieBancontactAvailability({...availabilityOptions,...bad}),/PAYMENT_METHOD_SET_INVALID/);
+    await assert.rejects(()=>verifyMollieBancontactAvailability({...availabilityOptions,apiKey:'live_fixture'}),/PAYMENT_PROVIDER_NOT_CONFIGURED/);
+    assert.equal(calls,1);
+  }finally{globalThis.fetch=original;}
+});
+
+test('Bancontact preflight rejects absent or rejected methods, invalid limits, duplicates and malformed responses',async()=>{
+  const original=globalThis.fetch;
+  const card=availabilityMethod('creditcard'),ban=availabilityMethod('bancontact');
+  try{
+    const cases=[
+      [availabilityList([card]),/PAYMENT_METHODS_UNAVAILABLE/],
+      [availabilityList([ban]),/PAYMENT_METHODS_UNAVAILABLE/],
+      [availabilityList([card,availabilityMethod('bancontact','rejected')]),/PAYMENT_METHODS_UNAVAILABLE/],
+      [availabilityList([card,availabilityMethod('bancontact','activated',{minimumAmount:{currency:'EUR',value:'12.35'}})]),/PAYMENT_METHODS_UNAVAILABLE/],
+      [availabilityList([card,availabilityMethod('bancontact','activated',{maximumAmount:{currency:'EUR',value:'12.33'}})]),/PAYMENT_METHODS_UNAVAILABLE/],
+      [availabilityList([card,ban,ban]),/PAYMENT_PROVIDER_INVALID_RESPONSE/],
+      [availabilityList([card,ban],{count:1}),/PAYMENT_PROVIDER_INVALID_RESPONSE/],
+      [availabilityList([card,availabilityMethod('bancontact','unknown')]),/PAYMENT_PROVIDER_INVALID_RESPONSE/],
+      [availabilityList([card,availabilityMethod('bancontact','activated',{minimumAmount:{currency:'USD',value:'0.02'}})]),/PAYMENT_PROVIDER_INVALID_RESPONSE/],
+      [availabilityList([card,availabilityMethod('bancontact','activated',{minimumAmount:{currency:'EUR',value:0.02}})]),/PAYMENT_PROVIDER_INVALID_RESPONSE/],
+      [availabilityList([card,availabilityMethod('bancontact','activated',{maximumAmount:{currency:'EUR',value:'0.01'}})]),/PAYMENT_PROVIDER_INVALID_RESPONSE/]
+    ];
+    for(const [fixture,error] of cases){
+      globalThis.fetch=async(url,init)=>{assert.equal(init.method,'GET');return availabilityResponse(fixture);};
+      await assert.rejects(()=>verifyMollieBancontactAvailability(availabilityOptions),error);
+    }
+    globalThis.fetch=async()=>availabilityResponse({},503);
+    await assert.rejects(()=>verifyMollieBancontactAvailability(availabilityOptions),/PAYMENT_PROVIDER_UNAVAILABLE/);
+  }finally{globalThis.fetch=original;}
+});
+
+test('live capability evidence requires both methods activated, not a pending or default test-mode method',async()=>{
+  const original=globalThis.fetch;
+  try{
+    const opts={...availabilityOptions,nodeEnv:'production',apiKey:'live_availabilityFixture'};
+    for(const status of [null,'pending-boarding','pending-review','pending-external','rejected']){
+      globalThis.fetch=async()=>availabilityResponse(availabilityList([availabilityMethod('creditcard'),availabilityMethod('bancontact',status)]));
+      await assert.rejects(()=>verifyMollieBancontactAvailability(opts),/PAYMENT_METHODS_UNAVAILABLE/);
+    }
+    globalThis.fetch=async()=>availabilityResponse(availabilityList([availabilityMethod('creditcard'),availabilityMethod('bancontact','activated',{minimumAmount:{currency:'EUR',value:'12.34'},maximumAmount:{currency:'EUR',value:'12.34'}})]));
+    assert.equal((await verifyMollieBancontactAvailability(opts)).mode,'live');
   }finally{globalThis.fetch=original;}
 });
