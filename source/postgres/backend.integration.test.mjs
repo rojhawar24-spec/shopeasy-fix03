@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {db as connection, run} from '../src/database.js';
 import {verifyCheckoutSessionContract} from '../test/helpers/checkout-session-contract.mjs';
 import {verifyMolliePaymentLifecycleContract} from '../test/helpers/mollie-payment-lifecycle-contract.mjs';
+import {verifyMollieRefundLedgerContract} from '../test/helpers/mollie-refund-ledger-contract.mjs';
 import {verifyCheckoutFulfillmentContract} from '../test/helpers/checkout-fulfillment-contract.mjs';
 import {verifyCartProductReadContract} from '../test/helpers/cart-product-read-contract.mjs';
 import {measureCartReads} from '../test/helpers/cart-read-benchmark.mjs';
@@ -204,4 +205,5 @@ test('real PostgreSQL: Manager-only gift credit, return workflow and cross-ledge
 });
 test('real PostgreSQL: lean homepage reads preserve visible categories and collection order',()=>verifyHomepageReadContract(core,run));
 test('real PostgreSQL: lean storefront categories keep direct counts and live visibility data',()=>verifyStorefrontCategoryReadContract(core,run));
+test('real PostgreSQL: durable refund claims, concurrency, reconciliation, caps and privacy',()=>verifyMollieRefundLedgerContract(core,run));
 test.after(async()=>{await connection.close();});

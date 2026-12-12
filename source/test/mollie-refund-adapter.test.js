@@ -1,10 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {buildMollieRefundIdempotencyKey,createMollieTestRefund,getMollieRefund} from '../src/services/payment-providers.js';
+import {buildMollieRefundIdempotencyKey,createMollieTestRefund,getMollieRefund,buildMollieCredentialFingerprint} from '../src/services/payment-providers.js';
 
 const key='test_refundFixture';
-const order={id:41,status:'completed',payment_provider:'mollie',payment_reference:'tr_refundFixture',currency:'EUR',total_cents:1234,provider_amount_refunded_cents:0,provider_amount_charged_back_cents:0};
-const intent=(amountCents=1234)=>({id:'c80a43bf-7bf4-4ba2-832a-1e4e74c26918',orderId:41,paymentId:order.payment_reference,currency:'EUR',amountCents,firstAttemptAtMs:Date.now()-1000});
+const fingerprint=buildMollieCredentialFingerprint(key);
+const order={id:41,status:'completed',payment_provider:'mollie',payment_reference:'tr_refundFixture',currency:'EUR',total_cents:1234,provider_amount_refunded_cents:0,provider_amount_charged_back_cents:0,payment_credential_fingerprint:fingerprint};
+const intent=(amountCents=1234)=>({id:'c80a43bf-7bf4-4ba2-832a-1e4e74c26918',orderId:41,paymentId:order.payment_reference,currency:'EUR',amountCents,credentialFingerprint:fingerprint,firstAttemptAtMs:Date.now()-1000});
 const payment=(overrides={})=>({resource:'payment',id:order.payment_reference,mode:'test',status:'paid',metadata:{shopEasyOrderId:'41'},amount:{currency:'EUR',value:'12.34'},amountRefunded:{currency:'EUR',value:'0.00'},amountRemaining:{currency:'EUR',value:'12.34'},...overrides});
 const refund=(i,status='pending',overrides={})=>({resource:'refund',id:'re_refundFixture',mode:'test',paymentId:i.paymentId,amount:{currency:i.currency,value:(i.amountCents/100).toFixed(2)},status,metadata:{shopEasyRefundKey:buildMollieRefundIdempotencyKey(i.id),shopEasyOrderId:String(i.orderId)},...overrides});
 const json=(value,status=200)=>new Response(JSON.stringify(value),{status,headers:{'content-type':'application/json'}});
@@ -113,5 +114,17 @@ test('uncertain refund POST is never automatically repeated and provider respons
     assert.equal(posts,1);
     globalThis.fetch=async(url,init)=>init.method==='GET'?json(payment()):json(refund(i,'pending',{metadata:{}}),201);
     await assert.rejects(()=>createMollieTestRefund(opts(i)),/REFUND_PROVIDER_RESPONSE_INVALID/);
+  }finally{globalThis.fetch=original;}
+});
+
+test('a refund cannot use a different credential than its durable intent and original payment',async()=>{
+  const original=globalThis.fetch;
+  let calls=0;
+  globalThis.fetch=async()=>{calls++;throw Error('network must not be reached');};
+  try{
+    const i=intent(100);
+    await assert.rejects(()=>createMollieTestRefund({...opts(i),apiKey:'test_rotatedFixture'}),/REFUND_CREDENTIAL_CHANGED/);
+    await assert.rejects(()=>getMollieRefund({order,intent:i,refundId:'re_refundFixture',apiKey:'test_rotatedFixture',nodeEnv:'test'}),/REFUND_CREDENTIAL_CHANGED/);
+    assert.equal(calls,0);
   }finally{globalThis.fetch=original;}
 });

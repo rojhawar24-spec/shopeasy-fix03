@@ -281,6 +281,26 @@ CREATE TABLE IF NOT EXISTS orders (
 CREATE INDEX IF NOT EXISTS idx_orders_user_created ON orders(user_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_orders_status_created ON orders(status, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_orders_email_created ON orders(email, created_at DESC);
+CREATE TABLE IF NOT EXISTS mollie_refund_intents (
+  id TEXT PRIMARY KEY NOT NULL CHECK(length(id)=36),
+  order_id INTEGER NOT NULL REFERENCES orders(id) ON DELETE RESTRICT,
+  payment_id TEXT NOT NULL,
+  currency TEXT NOT NULL,
+  amount_cents INTEGER NOT NULL CHECK(amount_cents>0),
+  credential_fingerprint TEXT NOT NULL CHECK(length(credential_fingerprint)=64),
+  status TEXT NOT NULL CHECK(status IN ('prepared','submitting','reconciliation_required','queued','pending','processing','refunded','failed','canceled')),
+  provider_refund_id TEXT UNIQUE,
+  first_attempt_at_ms INTEGER,
+  created_by_user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+  CHECK((status='prepared' AND first_attempt_at_ms IS NULL AND provider_refund_id IS NULL) OR
+    (status IN ('submitting','reconciliation_required') AND first_attempt_at_ms IS NOT NULL AND first_attempt_at_ms>0 AND provider_refund_id IS NULL) OR
+    (status IN ('queued','pending','processing','refunded','failed','canceled') AND first_attempt_at_ms IS NOT NULL AND first_attempt_at_ms>0 AND provider_refund_id IS NOT NULL))
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_mollie_refund_active_order ON mollie_refund_intents(order_id) WHERE status NOT IN ('refunded','failed','canceled');
+CREATE INDEX IF NOT EXISTS idx_mollie_refund_order_status ON mollie_refund_intents(order_id,status);
+
 CREATE UNIQUE INDEX IF NOT EXISTS idx_orders_payment_reference ON orders(payment_reference) WHERE payment_reference IS NOT NULL;
 CREATE TABLE IF NOT EXISTS order_items (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -2088,6 +2108,12 @@ export async function deleteGdprCustomerData(identity,{actorUserId,mode='delete'
     const customer=exportedSelection.customer;
     const email=exportedSelection.identity.email;
     const orderIds=exportedSelection.orders.map(order=>Number(order.id));
+    // Never remove an unresolved provider refund or its original order proof.
+    for(const order of exportedSelection.orders.filter(order=>order.payment_provider==='mollie')){
+      const refundIntent=await getRow("SELECT id FROM mollie_refund_intents WHERE order_id=? AND status NOT IN ('refunded','failed','canceled') LIMIT 1",[order.id],tx);
+      if(refundIntent)throw new Error('GDPR_OPEN_REFUNDS');
+      if(!minimize&&await getRow('SELECT id FROM mollie_refund_intents WHERE order_id=? LIMIT 1',[order.id],tx))throw new Error('GDPR_FINANCIAL_RETENTION_REQUIRED');
+    }
     if(!minimize) {
       // Financial ledger entries must not be destroyed to make a privacy action
       // appear successful. The Manager must choose an explicit retention policy.
@@ -2382,7 +2408,7 @@ export async function listOrderReturnRequests({status='',limit=50,offset=0}={}) 
   const params={limit:Math.min(Math.max(Number(limit)||50,1),100),offset:Math.max(0,Math.floor(Number(offset)||0))};
   const where=[];
   if(['requested','approved','rejected','item_received','exchange_sent','refund_recorded','completed','cancelled'].includes(status)){where.push('r.status=@status');params.status=status;}
-  const requests=await getRows(`SELECT r.*,o.email AS customer_email,o.currency,o.total_cents,o.discount_cents,o.bundle_discount_cents,o.status AS order_status,oi.product_name,oi.sku,oi.variant_name,oi.variant_value,oi.variant_name_2,oi.variant_value_2,oi.unit_price_cents,oi.total_cents AS item_total_cents,oi.quantity AS purchased_quantity FROM order_returns r JOIN orders o ON o.id=r.order_id JOIN order_items oi ON oi.id=r.order_item_id ${where.length?`WHERE ${where.join(' AND ')}`:''} ORDER BY CASE r.status WHEN 'requested' THEN 0 WHEN 'approved' THEN 1 WHEN 'item_received' THEN 2 ELSE 3 END,r.created_at DESC,r.id DESC LIMIT @limit OFFSET @offset`,params);
+  const requests=await getRows(`SELECT r.*,o.email AS customer_email,o.currency,o.total_cents,o.discount_cents,o.bundle_discount_cents,o.payment_provider,o.status AS order_status,oi.product_name,oi.sku,oi.variant_name,oi.variant_value,oi.variant_name_2,oi.variant_value_2,oi.unit_price_cents,oi.total_cents AS item_total_cents,oi.quantity AS purchased_quantity FROM order_returns r JOIN orders o ON o.id=r.order_id JOIN order_items oi ON oi.id=r.order_item_id ${where.length?`WHERE ${where.join(' AND ')}`:''} ORDER BY CASE r.status WHEN 'requested' THEN 0 WHEN 'approved' THEN 1 WHEN 'item_received' THEN 2 ELSE 3 END,r.created_at DESC,r.id DESC LIMIT @limit OFFSET @offset`,params);
   if(!requests.length) return requests;
 
   // Show the Manager the same coupon-adjusted per-quantity ceiling that the write
@@ -2396,6 +2422,8 @@ export async function listOrderReturnRequests({status='',limit=50,offset=0}={}) 
     getRows(`SELECT order_id,order_item_id,COALESCE(SUM(refund_amount_cents),0) AS refunded_cents FROM order_returns WHERE order_id IN (${placeholders}) AND refund_recorded_at IS NOT NULL GROUP BY order_id,order_item_id`,orderIds),
     getRows(`SELECT order_id,COALESCE(SUM(amount_cents),0) AS refunded_cents FROM gift_card_ledger WHERE event='refund' AND order_id IN (${placeholders}) GROUP BY order_id`,orderIds)
   ]);
+  const mollieOrderIds=[...new Set(requests.filter(row=>row.payment_provider==='mollie').map(row=>Number(row.order_id)))];
+  const providerBlockedOrders=new Set(mollieOrderIds.length?(await getRows(`SELECT DISTINCT order_id FROM mollie_refund_intents WHERE order_id IN (${mollieOrderIds.map(()=>'?').join(',')}) AND status NOT IN ('failed','canceled')`,mollieOrderIds)).map(row=>Number(row.order_id)):[]);
   const discountByOrder=new Map(orderRows.map(row=>[Number(row.id),Number(row.discount_cents||0)+Number(row.bundle_discount_cents||0)]));
   const orderTotalById=new Map(orderRows.map(row=>[Number(row.id),Number(row.total_cents)]));
   const linesByOrder=new Map();
@@ -2420,7 +2448,7 @@ export async function listOrderReturnRequests({status='',limit=50,offset=0}={}) 
     const net=netByOrderItem.get(`${Number(row.order_id)}:${Number(row.order_item_id)}`);
     row.item_net_total_cents=Number.isSafeInteger(net)?net:null;
     const requestMaximum=Number.isSafeInteger(net)?maxRefundForRequestCents({itemTotalCents:net,purchasedQuantity:Number(row.purchased_quantity),requestedQuantity:Number(row.quantity)}):0;
-    row.refund_max_cents=availableRefundMaximumCents({
+    row.refund_max_cents=providerBlockedOrders.has(Number(row.order_id))?0:availableRefundMaximumCents({
       requestMaximumCents:requestMaximum,
       itemNetTotalCents:Number.isSafeInteger(net)?net:0,
       itemRefundedCents:refundedByOrderItem.get(`${Number(row.order_id)}:${Number(row.order_item_id)}`)||0,
@@ -2570,7 +2598,7 @@ export async function processOrderReturn({returnId,action,managerUserId,note='',
     if(!await getRow("SELECT id FROM users WHERE id=? AND role='manager'",[managerUserId],tx)){
       await tx.rollback();return {changed:false,reason:'manager-required'};
     }
-    const row=await getRow(`SELECT r.*,o.total_cents,o.discount_cents,o.bundle_discount_cents,o.currency,o.status AS order_status,oi.product_id,oi.variant_id,oi.total_cents AS item_total_cents,oi.quantity AS purchased_quantity FROM order_returns r JOIN orders o ON o.id=r.order_id JOIN order_items oi ON oi.id=r.order_item_id WHERE r.id=?`,[returnId],tx);
+    const row=await getRow(`SELECT r.*,o.total_cents,o.discount_cents,o.bundle_discount_cents,o.currency,o.payment_provider,o.status AS order_status,oi.product_id,oi.variant_id,oi.total_cents AS item_total_cents,oi.quantity AS purchased_quantity FROM order_returns r JOIN orders o ON o.id=r.order_id JOIN order_items oi ON oi.id=r.order_item_id WHERE r.id=?`,[returnId],tx);
     if(!row){await tx.rollback();return {changed:false,reason:'not-found'};}
     if(row.order_status!=='completed'){await tx.rollback();return {changed:false,reason:'order-not-completed'};}
     if(action==='reject'&&cleanedNote.length<3){await tx.rollback();return {changed:false,reason:'rejection-note-required'};}
@@ -2593,6 +2621,11 @@ export async function processOrderReturn({returnId,action,managerUserId,note='',
     } else if(action==='record_refund'&&row.request_type!=='exchange'&&Number.isSafeInteger(amount)&&amount>0&&['cash','bank_transfer','other'].includes(method)){
       const allowedStatus=row.request_type==='refund'?['approved','item_received']:['item_received'];
       if(allowedStatus.includes(row.status)){
+        // A provider refund ledger cannot be bypassed by recording a separate
+        // manual refund for the same order. Resolve through the provider workflow.
+        if(row.payment_provider==='mollie'&&await getRow("SELECT id FROM mollie_refund_intents WHERE order_id=? AND status NOT IN ('failed','canceled') LIMIT 1",[row.order_id],tx)){
+          await tx.rollback();return {changed:false,reason:'refund-provider-ledger'};
+        }
         const already=Number((await getRow('SELECT COALESCE(SUM(refund_amount_cents),0) AS amount FROM order_returns WHERE order_id=? AND refund_recorded_at IS NOT NULL',[row.order_id],tx))?.amount||0);
         const tenderRefunded=Number((await getRow("SELECT COALESCE(SUM(amount_cents),0) AS amount FROM gift_card_ledger WHERE order_id=? AND event='refund'",[row.order_id],tx))?.amount||0);
         const alreadyForItem=Number((await getRow('SELECT COALESCE(SUM(refund_amount_cents),0) AS amount FROM order_returns WHERE order_item_id=? AND refund_recorded_at IS NOT NULL',[row.order_item_id],tx))?.amount||0);

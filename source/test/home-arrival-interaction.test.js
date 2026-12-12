@@ -126,3 +126,18 @@ test('home arrivals are capped at five and localized in six languages',()=>{
     }
   }
 });
+
+test('home arrival links use their visible product, badge and price text as their accessible name in every locale',()=>{
+  for(const locale of ['en','nl','fr','ar','ckb','kmr']){
+    const html=renderEjs(arrivalTemplate(home),catalog(2,true,locale));
+    const links=[...html.matchAll(/<a class="home-arrival-tile[^"]*"[^>]*>[\s\S]*?<\/a>/g)].map(match=>match[0]);
+    assert.equal(links.length,4);
+    for(const link of links){
+      assert.doesNotMatch(link.split('>')[0],/\b(?:aria-label|aria-labelledby|title)=/);
+      assert.match(link,/<img[^>]*alt=""/);
+      assert.match(link,/class="arrival-name"[^>]*>Item [01]<\/strong>/);
+      assert.match(link,/class="arrival-price"[^>]*>€10<\/strong>/);
+    }
+    assert.equal(links.filter(link=>link.split('>')[0].includes('tabindex="-1"')).length,2);
+  }
+});

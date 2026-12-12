@@ -465,7 +465,7 @@ function parseVerifiedRefund(refund,intent,key,apiKey,expectedRefundId=null){
     refund.metadata?.shopEasyRefundKey!==key||refund.metadata?.shopEasyOrderId!==String(intent.orderId)||
     !MOLLIE_REFUND_STATUSES.has(refund.status))throw new Error('REFUND_PROVIDER_RESPONSE_INVALID');
   if(parseProviderAmount(refund.amount.value,intent.currency)!==intent.amountCents)throw new Error('REFUND_PROVIDER_RESPONSE_INVALID');
-  return Object.freeze({id:refund.id,paymentId:refund.paymentId,currency:intent.currency,amountCents:intent.amountCents,status:refund.status,
+  return Object.freeze({id:refund.id,intentId:intent.id,credentialFingerprint:buildMollieCredentialFingerprint(apiKey),paymentId:refund.paymentId,currency:intent.currency,amountCents:intent.amountCents,status:refund.status,
     completed:refund.status==='refunded',terminal: ['refunded','failed','canceled'].includes(refund.status)});
 }
 
@@ -476,6 +476,8 @@ export async function createMollieTestRefund({order,intent,apiKey,nodeEnv='devel
   if(nodeEnv==='production'||testRefundEnabled!==true)throw new Error('REFUND_TEST_MODE_REQUIRED');
   apiKeyOrThrow(apiKey,nodeEnv);
   const key=validateRefundIntent(intent,order);
+  const fingerprint=buildMollieCredentialFingerprint(apiKey);
+  if(intent.credentialFingerprint!==fingerprint||order.payment_credential_fingerprint!==fingerprint)throw new Error('REFUND_CREDENTIAL_CHANGED');
   const age=Date.now()-intent.firstAttemptAtMs;
   if(!Number.isSafeInteger(intent.firstAttemptAtMs)||!Number.isFinite(age)||age<0||age>REFUND_RETRY_WINDOW_MS)throw new Error('REFUND_RECONCILIATION_REQUIRED');
   if(!['paid','processing','shipped','completed'].includes(order.status))throw new Error('REFUND_ORDER_NOT_PAID');
@@ -506,6 +508,9 @@ export async function createMollieTestRefund({order,intent,apiKey,nodeEnv='devel
 
 export async function getMollieRefund({order,intent,refundId,apiKey,nodeEnv='development'}={}){
   const key=validateRefundIntent(intent,order);
+  apiKeyOrThrow(apiKey,nodeEnv);
+  const fingerprint=buildMollieCredentialFingerprint(apiKey);
+  if(intent.credentialFingerprint!==fingerprint||order.payment_credential_fingerprint!==fingerprint)throw new Error('REFUND_CREDENTIAL_CHANGED');
   if(!validMollieResourceId(refundId,'re'))throw new Error('REFUND_REFERENCE_INVALID');
   const refund=await mollieRequest('payments/'+encodeURIComponent(intent.paymentId)+'/refunds/'+encodeURIComponent(refundId),{apiKey,nodeEnv});
   return parseVerifiedRefund(refund,intent,key,apiKey,refundId);
