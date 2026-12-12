@@ -10,7 +10,7 @@ const read = rel => fs.readFileSync(path.join(root, rel), 'utf8');
 test('homepage requests active catalogue candidates and five distinct new arrivals; primary grid remains bounded to eight', () => {
   const server = read('src/server.js');
   const home=server.slice(server.indexOf("app.get('/',"),server.indexOf("app.get('/category/:slug'"));
-  assert.match(home,/listProducts\(\{onlyActive:true,sort:'featured',limit:48,offset:0\}\)/);
+  assert.match(home,/listProducts\(\{onlyActive:true,sort:'featured',limit:13,offset:0\}\)/);
   assert.match(home,/listProducts\(\{onlyActive:true,sort:'newest',limit:32,offset:0\}\)/);
   assert.match(home,/listProducts\(\{onlyActive:true,newOnly:true,sort:'newest',limit:5,offset:0\}\)/);
   assert.match(home,/new Map\(\[\.\.\.featuredProducts,\.\.\.latestProducts\]\.map\(p=>\[Number\(p\.id\),p\]\)\)/);

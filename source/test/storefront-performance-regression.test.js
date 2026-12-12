@@ -22,7 +22,11 @@ test('homepage and product data fetches overlap without caching private data',()
  assert.match(parallel,/loadSpotlightSettings\(\)/);
  assert.match(parallel,/sort:'featured'/);
  assert.match(parallel,/sort:'newest'/);
- assert.match(parallel,/listCategories\(\{activeOnly:true\}\)/);
+ assert.match(parallel,/listHomepageCategories\(\)/);
+ const db=read('src/db.js');
+ const categoryRead=db.slice(db.indexOf('export async function listHomepageCategories('),db.indexOf('export async function getCategoryBySlug('));
+ assert.match(categoryRead,/c\.active=1 AND c\.parent_id IS NULL/);
+ assert.doesNotMatch(categoryRead,/COUNT\(|JOIN products|product_count|child_count/);
  assert.match(home,/spotlightSlides=makeSpotlightSlides\(spotlight\.slots,heroImage,latestProducts\.filter\(hasRealProductImage\)\)/);
  assert.match(s,/listProducts\(\{onlyActive:true,newOnly:true,sort:'newest',limit:5,offset:0\}\)/);
  assert.match(s,/managerProduct,arrivalCandidates\]=await Promise\.all/);

@@ -1537,6 +1537,13 @@ export async function listCategories({activeOnly=false}={}) {
     FROM categories c LEFT JOIN categories p ON p.id=c.parent_id ${where}
     ORDER BY CASE WHEN c.parent_id IS NULL THEN 0 ELSE 1 END, c.sort_order, c.name COLLATE NOCASE`);
 }
+// The homepage only renders active root tiles. Avoid computing management
+// product/child counts or reading hidden descendants for this particular view.
+export async function listHomepageCategories() {
+  return getRows(`SELECT c.id,c.parent_id,c.name,c.slug,c.image_url
+    FROM categories c WHERE c.active=1 AND c.parent_id IS NULL
+    ORDER BY c.sort_order,c.name COLLATE NOCASE`);
+}
 export async function getCategoryBySlug(slug,{activeOnly=true}={}) {
   const where=activeOnly?`AND c.active=1 AND NOT EXISTS (
     WITH RECURSIVE ancestors(id,parent_id,active,path) AS (
