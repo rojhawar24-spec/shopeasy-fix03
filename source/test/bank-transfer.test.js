@@ -33,3 +33,20 @@ test('bank transaction references normalize case and display whitespace before p
   assert.equal(normalizeBankTransactionReference('BANKREF-123'), 'BANKREF-123');
   assert.equal(normalizeBankTransactionReference(''), '');
 });
+
+test('bank references reject ambiguous, oversized or non-string inputs instead of changing them',()=>{
+  for(const reference of [['BANK-REF-1'],{reference:'BANK-REF-1'},12345,'BANK-REF-1\n','BANK\tREF-1','BANK\u0000REF-1','BANK\u200bREF-1','A'.repeat(101)]){
+    assert.equal(normalizeBankTransactionReference(reference),'');
+  }
+  assert.equal(normalizeBankTransactionReference('a'.repeat(100)),'A'.repeat(100));
+});
+test('bank account and BIC validation never truncates a financial identifier into a valid one',()=>{
+  const base={enabled:true,bankName:'Fixture Bank',accountHolder:'Fixture Shop',account:'BE68539007547034',bic:'GEBABEBB'};
+  assert.equal(normalizeBankTransferConfig(base).ready,true);
+  for(const change of [{account:[base.account]},{account:base.account+'\n'},{account:base.account+' '.repeat(24)+'X'},{bic:'GEBABEBBABCX'},{bic:['GEBABEBB']},{bic:'GEBABEBB\n'}]){
+    assert.equal(normalizeBankTransferConfig({...base,...change}).ready,false);
+    assert.equal(normalizeBankTransferConfig({...base,...change}).valid,false);
+  }
+  const snapshot=buildBankTransferSnapshot(base,27);
+  assert.equal(parseBankTransferSnapshot({...snapshot,reference:'SHOP-27'+' '.repeat(33)+'X'}),null);
+});

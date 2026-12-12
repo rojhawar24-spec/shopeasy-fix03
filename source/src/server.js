@@ -61,7 +61,7 @@ import { normalizeAppearance, appearanceCss, APPEARANCE_SWITCHES, validPrimary, 
 import { emailAddress, validActionToken, subscribeNewsletter, confirmNewsletter, unsubscribeNewsletter, createStockAlert, confirmStockAlert, claimStockAlerts, finishStockAlert, userCanReview, submitVerifiedReview, visibleReviews, reviewSummary, pendingReviews, reviewModerationRevision, reviewModerationCounts, moderateReview, createNewsletterCampaign, listNewsletterCampaigns, newsletterSubscriberCount, newsletterSubscriberActive, claimNewsletterBatch, finishNewsletterDelivery } from './customer-engagement.js';
 import { parseShippingZoneRules, parseTaxRules, selectCommerceRule, calculateConfiguredTax, normalizeCommerceRuleText, normalizeCommerceDestinationValue, normalizeCommercePostalCode } from './commerce-rules.js';
 import { PAYMENT_MODES, PAYMENT_PROVIDER_IDS, PAYMENT_PROVIDER_DIRECTORY, MERCHANT_COUNTRY_OPTIONS, getPaymentProviderStatus, normalizePaymentMode, normalizePaymentProvider, createMollieCardPayment, getMolliePayment, validateMolliePaymentForOrder, parseProviderAmount, parseMollieFinancialSnapshot, buildMollieCredentialFingerprint, resolveMollieNodeEnvironment, validateMollieRecoveryForOrder, buildMollieCheckoutPlan, parseMollieCheckoutPlan } from './services/payment-providers.js';
-import { normalizeBankTransferConfig, parseBankTransferSnapshot } from './services/bank-transfer.js';
+import { normalizeBankTransferConfig, parseBankTransferSnapshot, normalizeBankTransactionReference } from './services/bank-transfer.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -3518,7 +3518,7 @@ app.post('/admin/orders/confirm-bank-transfer',requireManager,verifyCsrf,async(r
   const order=await getOrder(id);
   if(!order||order.status!=='pending'||order.payment_provider!=='bank_transfer') return res.redirect(303,`/admin/orders/${id}?statusError=bank-transfer`);
   const receivedAmount=moneyCents(req.body.receivedAmount,order.currency);
-  const bankReference=cleanText(req.body.bankReference,100);
+  const bankReference=normalizeBankTransactionReference(req.body.bankReference);
   const confirmed=req.body.confirmReceived==='on';
   if(receivedAmount===null||receivedAmount!==Number(order.total_cents)||!bankReference||!confirmed) return res.redirect(303,`/admin/orders/${id}?statusError=bank-transfer`);
   try {
@@ -4226,8 +4226,13 @@ app.post('/admin/settings',requireManager,async(req,res)=>{
     const bankTransferEnabled=bankTransferSettingsSubmitted?body.bankTransferEnabled==='on':storedBankTransferEnabled==='1';
     const bankTransferBankName=useSettingString('bankTransferBankName',storedBankTransferBankName,100);
     const bankTransferAccountHolder=useSettingString('bankTransferAccountHolder',storedBankTransferAccountHolder,120);
-    const bankTransferAccount=useSettingString('bankTransferAccount',storedBankTransferAccount,40);
-    const bankTransferBic=useSettingString('bankTransferBic',storedBankTransferBic,11);
+    // Do not feed a truncated bank account/BIC into the financial validator.
+    const useBankIdentifier=(key,stored,max,pattern)=>{
+      const value=Object.hasOwn(body,key)?body[key]:stored;
+      return typeof value==='string'&&value.length<=max&&pattern.test(value)?value:'__INVALID_FIELD__';
+    };
+    const bankTransferAccount=useBankIdentifier('bankTransferAccount',storedBankTransferAccount,40,/^[A-Za-z0-9 /-]*$/);
+    const bankTransferBic=useBankIdentifier('bankTransferBic',storedBankTransferBic,11,/^[A-Za-z0-9 ]*$/);
     const bankTransferInstructions=useSettingString('bankTransferInstructions',storedBankTransferInstructions,500);
     const bankTransferConfig=normalizeBankTransferConfig({enabled:bankTransferEnabled,bankName:bankTransferBankName,accountHolder:bankTransferAccountHolder,account:bankTransferAccount,bic:bankTransferBic,instructions:bankTransferInstructions});
     const bankTransferFieldTypesValid=[bankTransferBankName,bankTransferAccountHolder,bankTransferAccount,bankTransferBic,bankTransferInstructions].every(value=>value!=='__INVALID_FIELD__');

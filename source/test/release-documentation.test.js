@@ -47,8 +47,8 @@ test('API reference documents every Express route declared in src/server.js', ()
   const reference = read('API-REFERENCE.md');
   const routePattern = /^app\.(get|post|put|patch|delete)\(\s*'([^']+)'/gm;
   const routes = [...source.matchAll(routePattern)].map((match) => ({ method: match[1].toUpperCase(), path: match[2] }));
-  assert.equal(routes.length, 145, 'refresh the documented route inventory if source route count changes');
-  for (const managerAction of ['/admin/customers/:id/approve-registration', '/admin/orders/:id/email/retry', '/admin/orders/:id/email/reconcile']) {
+  assert.equal(routes.length, 146, 'refresh the documented route inventory if source route count changes');
+  for (const managerAction of ['/admin/customers/:id/approve-registration', '/admin/orders/:id/email/retry', '/admin/orders/:id/email/reconcile', '/admin/orders/:id/test-refund']) {
     assert.ok(routes.some(route => route.method === 'POST' && route.path === managerAction), `repaired Manager action missing: ${managerAction}`);
   }
   assert.ok(routes.some(route => route.method === 'POST' && route.path === '/verify-email'), 'registration activation must have an explicit protected POST route');

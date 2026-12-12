@@ -5,6 +5,7 @@ import {verifyCheckoutSessionContract} from '../test/helpers/checkout-session-co
 import {verifyMolliePaymentLifecycleContract} from '../test/helpers/mollie-payment-lifecycle-contract.mjs';
 import {verifyMollieRefundLedgerContract} from '../test/helpers/mollie-refund-ledger-contract.mjs';
 import {verifyMollieRefundRecoveryContract} from '../test/helpers/mollie-refund-recovery-contract.mjs';
+import {verifyBankTransferCheckoutHttp} from '../test/helpers/bank-transfer-checkout-http-contract.mjs';
 import {verifyCheckoutFulfillmentContract} from '../test/helpers/checkout-fulfillment-contract.mjs';
 import {verifyCartProductReadContract} from '../test/helpers/cart-product-read-contract.mjs';
 import {measureCartReads} from '../test/helpers/cart-read-benchmark.mjs';
@@ -208,4 +209,5 @@ test('real PostgreSQL: lean homepage reads preserve visible categories and colle
 test('real PostgreSQL: lean storefront categories keep direct counts and live visibility data',()=>verifyStorefrontCategoryReadContract(core,run));
 test('real PostgreSQL: durable refund claims, concurrency, reconciliation, caps and privacy',()=>verifyMollieRefundLedgerContract(core,run));
 test('real PostgreSQL: one-shot refund submission and GET-only recovery after accepted POST loses response',()=>verifyMollieRefundRecoveryContract(core,run));
+test('real PostgreSQL HTTP bank checkout: disabled method, guest ownership, immutable instructions, exact manual verification and stock lifecycle',()=>verifyBankTransferCheckoutHttp(core,run));
 test.after(async()=>{await connection.close();});

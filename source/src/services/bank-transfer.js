@@ -39,14 +39,22 @@ function validAccountIdentifier(value) {
     (account.match(/\d/g) || []).length >= 6;
 }
 
+// Financial identifiers must not be silently truncated or coerced. Only
+// display whitespace/case may be normalized after validating the raw input.
+function validBankIdentifierInput(value,max,pattern) {
+  return typeof value==='string'&&value.length<=max&&pattern.test(value);
+}
 export function normalizeBankTransferConfig(input = {}) {
   const enabled = input.enabled === true || input.enabled === 1 || input.enabled === '1' || input.enabled === 'on';
   const bankName = clean(input.bankName, 100);
   const accountHolder = clean(input.accountHolder, 120);
-  const account = clean(input.account, 40).replace(/\s+/g, ' ').toUpperCase();
-  const bic = clean(input.bic, 11).replace(/\s+/g, '').toUpperCase();
+  const rawAccount=input.account??'',rawBic=input.bic??'';
+  const accountInputValid=validBankIdentifierInput(rawAccount,40,/^[A-Za-z0-9 /-]*$/);
+  const bicInputValid=validBankIdentifierInput(rawBic,11,/^[A-Za-z0-9 ]*$/);
+  const account=accountInputValid?rawAccount.trim().replace(/ +/g,' ').toUpperCase():'';
+  const bic=bicInputValid?rawBic.replace(/ /g,'').toUpperCase():'';
   const instructions = clean(input.instructions, 500);
-  const fieldsValid = bankName.length >= 2 && accountHolder.length >= 2 && validAccountIdentifier(account)
+  const fieldsValid = accountInputValid && bicInputValid && bankName.length >= 2 && accountHolder.length >= 2 && validAccountIdentifier(account)
     && (!bic || /^[A-Z]{4}[A-Z]{2}[A-Z0-9]{2}(?:[A-Z0-9]{3})?$/.test(bic));
   return Object.freeze({
     enabled,
@@ -56,7 +64,7 @@ export function normalizeBankTransferConfig(input = {}) {
     bic,
     instructions,
     ready: enabled && fieldsValid,
-    valid: !enabled || fieldsValid
+    valid: accountInputValid && bicInputValid && (!enabled || fieldsValid)
   });
 }
 
@@ -64,7 +72,8 @@ export function normalizeBankTransactionReference(value) {
   // Bank references are case-insensitive and visual spaces are formatting only.
   // This prevents the same statement reference being entered with case/spacing
   // variations on two different orders.
-  return clean(value, 100).replace(/\s+/g, '').toUpperCase();
+  if(!validBankIdentifierInput(value,100,/^[A-Za-z0-9 ._/-]*$/))return '';
+  return value.replace(/ /g,'').toUpperCase();
 }
 
 export function buildBankTransferSnapshot(config, orderId) {
@@ -91,7 +100,7 @@ export function parseBankTransferSnapshot(value) {
   }
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
   const normalized = normalizeBankTransferConfig({ ...parsed, enabled: true });
-  const reference = clean(parsed.reference, 40).toUpperCase();
+  const reference=typeof parsed.reference==='string'&&parsed.reference.length<=40&&/^[A-Za-z0-9-]+$/.test(parsed.reference)?parsed.reference.toUpperCase():'';
   if (!normalized.ready || !/^SHOP-[1-9]\d{0,11}$/.test(reference)) return null;
   return Object.freeze({
     bankName: normalized.bankName,
