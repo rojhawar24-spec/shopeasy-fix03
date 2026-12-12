@@ -289,7 +289,65 @@ export async function verifyMollieCheckoutHttp(store,run){
         assert.deepEqual(await stock(),[4,1]);
       }
     }
-    assert.equal(calls.filter(call=>call.method==='POST').length,9);
+    // Mastercard uses the same hosted creditcard method as Visa. Exercise
+    // separate synthetic payment observations without handling card numbers.
+    for(const [index,finalStatus] of ['failed','canceled','expired','paid'].entries()){
+      const buyer=await actor(null,true),buyerFields=fields(buyer,10+index);
+      const before=calls.length;
+      const started=await request('/checkout',buyer,{fields:buyerFields});
+      assert.equal(started.status,303);
+      assert.deepEqual(calls.slice(before),[{method:'POST',path:'/v2/payments'}]);
+      const order=await store.getOrderByClientToken(buyerFields.idempotencyKey);
+      assert.equal(order.status,'pending');
+      assert.equal(parseMollieCheckoutPlan(order.payment_instructions_snapshot,'EUR',1200).method,'creditcard');
+      const payment=payments.get(order.payment_reference);assert.ok(payment);
+      assert.equal(started.location,payment._links.checkout.href);
+      assert.deepEqual(await stock(),[3,2]);
+      payment.method='creditcard';payment.details={cardLabel:'Mastercard',cardSecurity:'3dsecure'};
+      payment.status='pending';
+      assert.equal((await webhook(payment.id)).status,200);
+      assert.equal((await store.getOrder(order.id)).status,'pending');
+      payment.status='authorized';
+      assert.equal((await webhook(payment.id)).status,200);
+      assert.equal((await store.getOrder(order.id)).status,'pending');
+      assert.deepEqual(await stock(),[3,2]);
+      if(finalStatus==='paid'){
+        // A brand name, incorrect currency, or altered amount is not proof.
+        payment.status='paid';payment.method='mastercard';
+        assert.equal((await webhook(payment.id)).status,200);
+        assert.equal((await store.getOrder(order.id)).status,'pending');
+        payment.method='creditcard';
+        const exactAmount=payment.amount;
+        payment.amount={currency:'EUR',value:'11.99'};
+        assert.equal((await webhook(payment.id)).status,200);
+        assert.equal((await store.getOrder(order.id)).status,'pending');
+        payment.amount={currency:'USD',value:'12.00'};
+        assert.equal((await webhook(payment.id)).status,200);
+        assert.equal((await store.getOrder(order.id)).status,'pending');
+        payment.amount=exactAmount;
+        assert.deepEqual(await stock(),[3,2]);
+      }
+      payment.status=finalStatus;
+      assert.equal((await webhook(payment.id)).status,200);
+      assert.equal((await webhook(payment.id)).status,200);
+      const expected=finalStatus==='paid'?'paid':'cancelled';
+      assert.equal((await store.getOrder(order.id)).status,expected);
+      const history=await store.listOrderStatusHistory(order.id);
+      assert.equal(history.filter(event=>event.to_status===expected).length,1);
+      assert.equal(history.filter(event=>event.to_status===(expected==='paid'?'cancelled':'paid')).length,0);
+      if(finalStatus==='paid'){
+        assert.deepEqual(await stock(),[3,2]);
+        for(const status of ['processing','shipped','completed']){
+          assert.equal((await manage(order.id,status)).location,'/admin/orders/'+order.id);
+          assert.equal((await store.getOrder(order.id)).status,status);
+        }
+        assert.deepEqual(await stock(),[2,1]);
+      }else{
+        assert.equal((await store.getOrder(order.id)).reservation_expires_at,null);
+        assert.deepEqual(await stock(),[3,1]);
+      }
+    }
+    assert.equal(calls.filter(call=>call.method==='POST').length,13);
     assert.equal(calls.filter(call=>call.path==='/v2/methods').length,7,'only new combined-method checkouts use the availability check');
   }finally{
     if(server){server.closeAllConnections();if(server.listening)await new Promise(resolve=>server.close(resolve));}
