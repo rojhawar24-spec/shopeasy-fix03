@@ -54,7 +54,14 @@ test('COM-003 a non-restocked return still consumes a separate replacement; miss
 
 test('COM-003 database failure after replacement debit rolls the inventory and both return records back', async () => {
   const fixture = await receivedExchange();
-  await assert.rejects(store.processOrderReturn({ returnId: fixture.returnId, action: 'dispatch_exchange', managerUserId: 999999999, refundReference: 'SYNTHETIC-TRACKING' }), /FOREIGN KEY/);
+  // Inject a late failure after the replacement debit AND primary return update.
+  // The valid Manager still reaches the rollback path after the new role check.
+  await run("CREATE TRIGGER fixture_abort_exchange_mirror BEFORE UPDATE ON return_requests WHEN NEW.status='exchange_sent' BEGIN SELECT RAISE(ABORT,'FIXTURE_MIRROR_FAILURE'); END");
+  try {
+    await assert.rejects(action(fixture.returnId, 'dispatch_exchange', { refundReference: 'SYNTHETIC-TRACKING' }), /FIXTURE_MIRROR_FAILURE/);
+  } finally {
+    await run('DROP TRIGGER fixture_abort_exchange_mirror');
+  }
   assert.equal((await fixture.inventory()).stock, 10);
   assert.equal((await store.getOrderReturn(fixture.returnId)).status, 'item_received');
   assert.equal((await getRow('SELECT status FROM return_requests WHERE id=?', [fixture.returnId])).status, 'item_received');
@@ -172,4 +179,19 @@ test('SEC-004 only a Manager can approve a pending customer with a fresh server 
   const listed = (await store.listCustomers({ search: email })).find(row => row.id === target);
   assert.equal(listed.email_verification_required, 0);
   assert.ok(listed.email_verified_at);
+});
+
+test('return authorization rejects customers, admins, missing IDs and revoked Manager roles before any inventory change', async () => {
+  const fixture = await receivedExchange();
+  const customer = await user('customer'), admin = await user('admin'), revoked = await user('manager');
+  await run("UPDATE users SET role='customer' WHERE id=?", [revoked.id]);
+  for (const actor of [customer.id, admin.id, revoked.id, 999999999, null]) {
+    const result = await store.processOrderReturn({returnId:fixture.returnId, action:'dispatch_exchange', managerUserId:actor, refundReference:'SYNTHETIC-TRACKING'});
+    assert.deepEqual(result, {changed:false,reason:'manager-required'});
+  }
+  assert.equal((await fixture.inventory()).stock, 10);
+  assert.equal((await store.getOrderReturn(fixture.returnId)).status, 'item_received');
+  assert.equal((await getRow('SELECT status FROM return_requests WHERE id=?', [fixture.returnId])).status, 'item_received');
+  assert.equal((await action(fixture.returnId,'dispatch_exchange',{refundReference:'SYNTHETIC-TRACKING'})).changed,true);
+  assert.equal((await fixture.inventory()).stock,9);
 });

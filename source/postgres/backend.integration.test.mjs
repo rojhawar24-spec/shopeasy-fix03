@@ -162,4 +162,43 @@ test('real PostgreSQL: bank transfer authorization, exact reconciliation, duplic
   assert.equal(await core.setOrderStatus(winner,'completed',managerId),false);
   assert.deepEqual(await stock(),[2,0]);
 });
+test('real PostgreSQL: Manager-only gift credit, return workflow and cross-ledger refund limits',async()=>{
+  const managerId=await core.createUser('refund-ci-manager@example.invalid','fixture-hash','manager','Fixture Manager');
+  const customerId=await core.createUser('refund-ci-customer@example.invalid','fixture-hash','customer','Fixture Customer');
+  await core.setSetting('feature_gift_cards_enabled','1');
+  try{
+    const before=await core.listGiftCards();
+    await assert.rejects(()=>core.issueGiftCard({amountCents:5000,currency:'EUR',managerId:customerId}),/MANAGER_REQUIRED/);
+    assert.deepEqual(await core.listGiftCards(),before);
+    const card=await core.issueGiftCard({amountCents:5000,currency:'EUR',managerId});
+    const p=await run('INSERT INTO products(name,slug,sku,price_cents,stock,active) VALUES(?,?,?,?,?,?)',['Refund lifecycle fixture','refund-lifecycle-fixture','REFUND-LIFECYCLE-CI',1200,3,1]);
+    const created=await core.createOrderAtomic({userId:null,email:'refund-ci-buyer@example.invalid',customerPhone:'+32412345678',items:[{productId:p.lastInsertRowid,quantity:1}],
+      shipping:{name:'Fixture buyer',address:'Fixture street 1',city:'Brussels',postalCode:'1000',country:'BE'},currency:'EUR',paymentProvider:'gift_card',
+      giftCardCode:card.code,clientToken:'refund-lifecycle-ci-order-0001',termsAcceptedAt:new Date().toISOString()});
+    const id=created.orderId;
+    assert.equal((await core.getOrder(id)).status,'paid');
+    for(const status of ['processing','shipped','completed'])assert.equal(await core.setOrderStatus(id,status,managerId),true);
+    const product=await core.getProductById(p.lastInsertRowid);
+    assert.equal(Number(product.stock),2);
+    assert.equal(Number(product.reserved_stock),0);
+    const order=await core.getOrder(id);
+    const returnId=await core.createOrderReturnRequest({orderId:id,userId:null,orderItemId:order.items[0].id,quantity:1,requestType:'refund',reason:'Synthetic refund request'});
+    const act=(action,actor,extra={})=>core.processOrderReturn({returnId,action,managerUserId:actor,...extra});
+    assert.deepEqual(await act('approve',customerId),{changed:false,reason:'manager-required'});
+    assert.equal((await core.getOrderReturn(returnId)).status,'requested');
+    assert.equal((await act('approve',managerId)).changed,true);
+    assert.deepEqual(await act('record_refund',customerId,{refundAmountCents:100,refundMethod:'cash'}),{changed:false,reason:'manager-required'});
+    await assert.rejects(()=>core.refundGiftCardOrderCredit({orderId:id,managerId:customerId,reason:'Unauthorized fixture refund'}),/MANAGER_REQUIRED/);
+    assert.equal((await core.getGiftCardLedger(card.id)).filter(row=>row.event==='refund').length,0);
+    const credited=await core.refundGiftCardOrderCredit({orderId:id,managerId,reason:'Fixture refund confirmed by Manager'});
+    assert.equal(credited.refunded,true);
+    assert.equal(credited.amountCents,1200);
+    assert.equal((await core.refundGiftCardOrderCredit({orderId:id,managerId,reason:'Repeated fixture refund request'})).alreadyRefunded,true);
+    assert.equal((await act('record_refund',managerId,{refundAmountCents:100,refundMethod:'cash'})).changed,false);
+    const ledger=await core.getGiftCardLedger(card.id);
+    assert.equal(ledger.filter(row=>row.event==='refund').length,1);
+    assert.equal(Number((await core.listGiftCards()).find(row=>Number(row.id)===Number(card.id)).balance_cents),5000);
+    assert.equal(Number((await core.listOrderReturnRequests({})).find(row=>Number(row.id)===returnId).refund_max_cents),0);
+  }finally{await core.setSetting('feature_gift_cards_enabled','0');}
+});
 test.after(async()=>{await connection.close();});

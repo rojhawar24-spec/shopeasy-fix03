@@ -134,3 +134,19 @@ test('racing manual and gift-credit refunds cannot jointly exceed the paid order
   assert.ok(outcomes.some(result=>result.status==='fulfilled'&&(result.value.refunded===true||result.value.changed===true)));
   assert.equal(giftRefunded>0&&Number(manual.amount)>0,false);
 });
+
+test('non-manager cannot issue gift credit, record a manual refund or credit an order',async()=>{
+  const customerId=await store.createUser('gift-forbidden-customer@example.test',DUMMY_PASSWORD_HASH,'customer','Fixture Customer');
+  const before=await store.listGiftCards();
+  await assert.rejects(()=>store.issueGiftCard({amountCents:1000,currency:'EUR',managerId:customerId}),/MANAGER_REQUIRED/);
+  assert.deepEqual(await store.listGiftCards(),before);
+  const created=await deliveredReturn();
+  const balance=await cardBalance(created.card.id);
+  assert.deepEqual(await store.processOrderReturn({returnId:created.returnId,action:'record_refund',managerUserId:customerId,refundAmountCents:100,refundMethod:'cash'}),{changed:false,reason:'manager-required'});
+  await assert.rejects(()=>store.refundGiftCardOrderCredit({orderId:created.orderId,managerId:customerId,reason:'Unauthorized fixture refund'}),/MANAGER_REQUIRED/);
+  assert.equal(await cardBalance(created.card.id),balance);
+  assert.equal((await store.getOrderReturn(created.returnId)).status,'approved');
+  assert.equal((await store.getGiftCardLedger(created.card.id)).filter(row=>row.event==='refund').length,0);
+  assert.equal((await store.refundGiftCardOrderCredit({orderId:created.orderId,managerId,reason:'Manager verified fixture refund'})).refunded,true);
+  assert.equal(await cardBalance(created.card.id),10000);
+});

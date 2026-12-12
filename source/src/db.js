@@ -2541,10 +2541,15 @@ export async function createOrderReturnRequest({orderId,userId,orderItemId,quant
 export async function processOrderReturn({returnId,action,managerUserId,note='',refundAmountCents=0,refundMethod='',refundReference='',restock=false}) {
   const allowedActions=['approve','reject','receive','record_refund','dispatch_exchange','complete_exchange'];
   if(!allowedActions.includes(action)) return {changed:false,reason:'invalid-action'};
+  if(!Number.isSafeInteger(managerUserId)||managerUserId<1)return {changed:false,reason:'manager-required'};
   const cleanedNote=String(note||'').trim().slice(0,500), reference=String(refundReference||'').trim().slice(0,100);
   const amount=Number(refundAmountCents), method=String(refundMethod||'');
   const tx=await db.transaction('write');
   try {
+    // Authorization is part of the same transaction as the return, refund and stock writes.
+    if(!await getRow("SELECT id FROM users WHERE id=? AND role='manager'",[managerUserId],tx)){
+      await tx.rollback();return {changed:false,reason:'manager-required'};
+    }
     const row=await getRow(`SELECT r.*,o.total_cents,o.discount_cents,o.bundle_discount_cents,o.currency,o.status AS order_status,oi.product_id,oi.variant_id,oi.total_cents AS item_total_cents,oi.quantity AS purchased_quantity FROM order_returns r JOIN orders o ON o.id=r.order_id JOIN order_items oi ON oi.id=r.order_item_id WHERE r.id=?`,[returnId],tx);
     if(!row){await tx.rollback();return {changed:false,reason:'not-found'};}
     if(row.order_status!=='completed'){await tx.rollback();return {changed:false,reason:'order-not-completed'};}
@@ -3296,6 +3301,7 @@ export async function issueGiftCard({amountCents,currency,managerId,expiresAt=nu
   const code=generateGiftCardCode(),hash=giftCardHash(code);
   const tx=await db.transaction('write');
   try {
+    if(!await getRow("SELECT id FROM users WHERE id=? AND role='manager'",[managerId],tx))throw new Error('MANAGER_REQUIRED');
     const info=await run('INSERT INTO gift_cards(code_hash,currency,original_amount_cents,balance_cents,expires_at,issued_by_user_id) VALUES(?,?,?,?,?,?)',[hash,currency,amountCents,amountCents,expiresAt,managerId],tx);
     await run("INSERT INTO gift_card_ledger(gift_card_id,event,amount_cents,actor_user_id,note) VALUES(?,'issue',?,?,'Manager-issued credit')",[info.lastInsertRowid,amountCents,managerId],tx);
     await tx.commit(); return {id:info.lastInsertRowid,code};
@@ -3307,6 +3313,7 @@ export async function refundGiftCardOrderCredit({orderId,managerId,reason}={}) {
   if(!Number.isSafeInteger(orderId)||orderId<1||!Number.isSafeInteger(managerId)||managerId<1||typeof reason!=='string'||reason.trim().length<10)throw new Error('INVALID_GIFT_CARD_REFUND');
   const tx=await db.transaction('write');
   try {
+    if(!await getRow("SELECT id FROM users WHERE id=? AND role='manager'",[managerId],tx))throw new Error('MANAGER_REQUIRED');
     const order=await getRow("SELECT id,gift_card_id,payment_provider,total_cents,status FROM orders WHERE id=?",[orderId],tx);
     if(!order||order.payment_provider!=='gift_card'||!order.gift_card_id||!['cancelled','completed'].includes(order.status))throw new Error('REFUND_REQUIRES_CANCELLED_OR_COMPLETED_ORDER');
     const redeemed=await getRow("SELECT amount_cents FROM gift_card_ledger WHERE order_id=? AND event='redeem'",[orderId],tx);

@@ -29,6 +29,7 @@ function harness({manualRefunded=0,tenderRefunded=0,itemRefunded=manualRefunded}
   const context={
     db:{transaction:async()=>tx},
     getRow:async(sql)=>{
+      if(sql.includes("FROM users WHERE id=? AND role='manager'"))return {id:2};
       if(sql.includes('FROM order_returns r JOIN orders'))return row;
       if(sql.includes('FROM orders WHERE id='))return {...row,id:11,status:'completed'};
       if(sql.includes('FROM order_returns')&&/SUM\(/.test(sql))return sum(sql,sql.includes('WHERE order_item_id=')?itemRefunded:manualRefunded);
