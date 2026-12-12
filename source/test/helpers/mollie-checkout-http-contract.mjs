@@ -35,7 +35,7 @@ export async function verifyMollieCheckoutHttp(store,run){
     };
     const first=await actor(null,true),manager=await actor(managerId),stranger=await actor();
     const calls=[],payments=new Map();
-    let methodAvailability='both';
+    let methodAvailability='both',preflightToken=first.keys.checkout_idempotency_key;
     const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{'content-type':'application/json'}});
     globalThis.fetch=async(url,init)=>{
       const u=new URL(String(url));
@@ -45,9 +45,10 @@ export async function verifyMollieCheckoutHttp(store,run){
       calls.push({method:init.method,path:u.pathname});
       if(init.method==='GET'&&u.pathname==='/v2/methods'){
         assert.deepEqual(Object.fromEntries(u.searchParams),{resource:'payments',sequenceType:'oneoff','amount[value]':'12.00','amount[currency]':'EUR'});
-        assert.equal(await store.getOrderByClientToken(first.keys.checkout_idempotency_key),undefined,'preflight must precede order reservation');
+        assert.equal(await store.getOrderByClientToken(preflightToken),undefined,'preflight must precede order reservation');
         if(methodAvailability==='outage')return json({},503);
-        const methods=['creditcard',...(methodAvailability==='both'?['bancontact']:[])].map(id=>({resource:'method',id,status:'activated',minimumAmount:{currency:'EUR',value:'0.02'},maximumAmount:null}));
+        const methodIds=methodAvailability==='missing-card'?['bancontact']:['creditcard',...(methodAvailability==='both'?['bancontact']:[])];
+        const methods=methodIds.map(id=>({resource:'method',id,status:'activated',minimumAmount:{currency:'EUR',value:'0.02'},maximumAmount:null}));
         return json({count:methods.length,_embedded:{methods}});
       }
       if(init.method==='POST'&&u.pathname==='/v2/payments'){
@@ -103,7 +104,7 @@ export async function verifyMollieCheckoutHttp(store,run){
     const checkout=await request('/checkout',first);
     assert.equal(checkout.status,200);assert.match(checkout.html,/name="paymentMethod" value="card"/);
     assert.match(checkout.html,/Bancontact/);
-    for(const scenario of ['missing','outage']){
+    for(const scenario of ['missing','missing-card','outage']){
       methodAvailability=scenario;
       const blocked=await request('/checkout',first,{fields:firstFields});
       assert.equal(blocked.status,503);
@@ -173,6 +174,48 @@ export async function verifyMollieCheckoutHttp(store,run){
       assert.equal((await store.getOrder(id)).status,status);
     }
     assert.deepEqual(await stock(),[4,0]);
+
+    // Exercise each terminal unsuccessful Bancontact state through real HTTP
+    // routes and the same isolated SQLite/PostgreSQL contract, not just the
+    // provider adapter or a direct database transition.
+    for(const [index,terminalStatus] of ['failed','canceled','expired'].entries()){
+      const buyer=await actor(null,true),buyerFields=fields(buyer,4+index);
+      preflightToken=buyerFields.idempotencyKey;
+      const before=calls.length;
+      const started=await request('/checkout',buyer,{fields:buyerFields});
+      assert.equal(started.status,303);
+      assert.deepEqual(calls.slice(before),[
+        {method:'GET',path:'/v2/methods'},{method:'POST',path:'/v2/payments'}
+      ],'each new Bancontact checkout must verify availability before creating its payment');
+      const order=await store.getOrderByClientToken(buyerFields.idempotencyKey);
+      assert.equal(order.status,'pending');
+      assert.equal(parseMollieCheckoutPlan(order.payment_instructions_snapshot,'EUR',1200).method,'creditcard_bancontact');
+      const payment=payments.get(order.payment_reference);
+      assert.ok(payment);
+      assert.equal(started.location,payment._links.checkout.href);
+      assert.deepEqual(await stock(),[4,1]);
+      // An unfinished payment may never release stock or be marked paid.
+      payment.method='bancontact';
+      payment.status='pending';
+      assert.equal((await webhook(payment.id)).status,200);
+      assert.equal((await store.getOrder(order.id)).status,'pending');
+      assert.deepEqual(await stock(),[4,1]);
+      payment.status=terminalStatus;
+      assert.equal((await webhook(payment.id)).status,200);
+      assert.equal((await webhook(payment.id)).status,200);
+      const cancelled=await store.getOrder(order.id);
+      assert.equal(cancelled.status,'cancelled');
+      assert.equal(cancelled.payment_reference,payment.id);
+      assert.equal(cancelled.reservation_expires_at,null);
+      const history=await store.listOrderStatusHistory(order.id);
+      assert.equal(history.filter(event=>event.to_status==='paid').length,0);
+      const cancellations=history.filter(event=>event.to_status==='cancelled');
+      assert.equal(cancellations.length,1,'duplicate terminal callbacks must not cancel twice');
+      assert.equal(cancellations[0].from_status,'pending');
+      assert.equal(cancellations[0].actor_type,'system');
+      assert.match(cancellations[0].note,new RegExp('^Provider payment not completed: .*'+terminalStatus+'$'));
+      assert.deepEqual(await stock(),[4,0],'terminal callbacks must release only their own reservation');
+    }
     process.env.MOLLIE_BANCONTACT_ENABLED='false';
     const second=await actor(null,true),secondFields=fields(second,2);
     assert.equal((await request('/checkout',second,{fields:secondFields})).status,303);
@@ -195,8 +238,8 @@ export async function verifyMollieCheckoutHttp(store,run){
     assert.equal((await store.getOrder(thirdId)).status,'paid');
     assert.equal(Number((await store.getOrder(thirdId)).provider_amount_charged_back_cents),1200);
     assert.deepEqual(await stock(),[4,1]);
-    assert.equal(calls.filter(call=>call.method==='POST').length,3);
-    assert.equal(calls.filter(call=>call.path==='/v2/methods').length,3,'only new combined-method checkouts use the availability check');
+    assert.equal(calls.filter(call=>call.method==='POST').length,6);
+    assert.equal(calls.filter(call=>call.path==='/v2/methods').length,7,'only new combined-method checkouts use the availability check');
   }finally{
     if(server){server.closeAllConnections();if(server.listening)await new Promise(resolve=>server.close(resolve));}
     globalThis.fetch=originalFetch;
