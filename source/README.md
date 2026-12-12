@@ -65,7 +65,11 @@ The automated SQLite and PostgreSQL HTTP contracts use synthetic Mollie response
 
    `node scripts/verify-bancontact-test.mjs ORDER_ID PAYMENT_ID AMOUNT_EUR paid`
 
-   Replace the uppercase placeholders with the actual test order's values; the amount must have two decimal places. The verifier performs a GET only, requires the test key and matching Bancontact method, amount, currency, status and ShopEasy metadata. Its output is provider-side evidence only.
+   Replace the uppercase placeholders with the actual test order's values; the amount must have two decimal places. The verifier performs a GET only, requires the test key and matching Bancontact method, amount, currency, status and ShopEasy metadata. Its output is provider-side evidence only unless an existing local SQLite test database is explicitly supplied:
+
+   `node scripts/verify-bancontact-test.mjs ORDER_ID PAYMENT_ID AMOUNT_EUR paid --sqlite PATH_TO_EXISTING_TEST_DB`
+
+   This optional check opens the specified file read-only (no implicit database and no remote URL). It compares the original checkout proof and credential fingerprint, payment reference, currency, total, persisted method plan and exactly one verified paid transition (or a provider cancellation with no paid transition for a failed/canceled/expired test). It does not expose database rows or prove webhook transport, stock reconciliation or guest isolation. For PostgreSQL, independently inspect the isolated test order and history; the optional local file check is SQLite only.
 4. Independently confirm that the original isolated store records exactly one paid transition after the verified webhook, preserves the stock reservation until fulfilment, and does not expose the order to an unrelated guest. Repeat using a separate test order for a failed or canceled Bancontact outcome; if Mollie does not report the selected method, record the case as inconclusive rather than passing it.
 5. Save redacted evidence (no API key, customer details, checkout token or URL) and the tested commit. Real provider acceptance stays blocked until those results exist. Do not mark live Bancontact enabled from test results.
 
