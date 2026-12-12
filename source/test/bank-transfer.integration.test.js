@@ -82,6 +82,10 @@ test('bank transfer persists immutable instructions, reserves stock, and require
   assert.equal(await store.confirmBankTransferOrderPaid(first.orderId, first.total - 1, 'EUR', 'BANK-REF-001', managerId), false, 'wrong amount cannot mark the order paid');
   assert.equal(await store.confirmBankTransferOrderPaid(first.orderId, first.total, 'USD', 'BANK-REF-001', managerId), false, 'wrong currency cannot mark the order paid');
   assert.equal((await store.getOrder(first.orderId)).status, 'pending');
+  const customerId = await store.createUser('bank-transfer-customer@example.test', DUMMY_PASSWORD_HASH, 'customer', 'Bank Transfer Test Customer');
+  assert.equal(await store.confirmBankTransferOrderPaid(first.orderId, first.total, 'EUR', 'BANK-REF-001', customerId), false, 'a customer cannot settle a bank transfer through the database boundary');
+  assert.equal((await store.getOrder(first.orderId)).status, 'pending');
+  assert.equal(Number((await store.getProductById(productId)).reserved_stock), 1);
 
   assert.equal(await store.confirmBankTransferOrderPaid(first.orderId, first.total, 'EUR', ' bank Ref-001 ', managerId), true);
   order = await store.getOrder(first.orderId);

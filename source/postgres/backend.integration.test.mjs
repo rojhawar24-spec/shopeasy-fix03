@@ -112,4 +112,54 @@ test('real PostgreSQL: combined read transaction is read-only with local schema 
 });
 test('real PostgreSQL: measured old and batched 20-line cart reads produce identical sale inputs',()=>measureCartReads(core,run,connection,'postgres'));
 test('real PostgreSQL: Mollie pending recovery, exact paid transition, financial snapshots, and failed payment release',()=>verifyMolliePaymentLifecycleContract(core,run));
+test('real PostgreSQL: bank transfer authorization, exact reconciliation, duplicate reference contention and stock lifecycle',async()=>{
+  // Synthetic rows only; no bank or payment-provider calls.
+  const created=await run('INSERT INTO products(name,slug,sku,price_cents,stock,active) VALUES(?,?,?,?,?,?)',
+    ['Bank lifecycle fixture','bank-lifecycle-fixture','BANK-LIFECYCLE-CI',1200,3,1]);
+  const productId=created.lastInsertRowid;
+  const managerId=await core.createUser('bank-ci-manager@example.invalid','fixture-hash','manager','Fixture Manager');
+  const customerId=await core.createUser('bank-ci-customer@example.invalid','fixture-hash','customer','Fixture Customer');
+  const base={userId:null,email:'bank-ci-buyer@example.invalid',customerPhone:'+32412345678',
+    items:[{productId,quantity:1}],shipping:{name:'Fixture buyer',address:'Fixture street 1',city:'Brussels',postalCode:'1000',country:'BE'},
+    currency:'EUR',paymentProvider:'bank_transfer',termsAcceptedAt:new Date().toISOString(),
+    bankTransferDetails:{enabled:true,bankName:'Fixture Bank',accountHolder:'Fixture Shop',account:'BE68539007547034',bic:'GEBABEBB',instructions:'Synthetic data only'}};
+  const stock=async()=>{const p=await core.getProductById(productId);return [Number(p.stock),Number(p.reserved_stock)];};
+  await assert.rejects(()=>core.createOrderAtomic({...base,bankTransferDetails:null,clientToken:'bank-lifecycle-invalid-ci-order'}),/BANK_TRANSFER_NOT_CONFIGURED/);
+  assert.deepEqual(await stock(),[3,0]);
+  const first=await core.createOrderAtomic({...base,clientToken:'bank-lifecycle-first-ci-order'});
+  const second=await core.createOrderAtomic({...base,clientToken:'bank-lifecycle-second-ci-order'});
+  assert.equal(first.total,1200);
+  assert.equal(second.total,1200);
+  assert.deepEqual(await stock(),[3,2]);
+  const id=first.orderId,otherId=second.orderId;
+  assert.equal(JSON.parse((await core.getOrder(id)).payment_instructions_snapshot).reference,`SHOP-${id}`);
+  assert.equal(await core.setOrderStatus(id,'processing',managerId),false);
+  assert.equal(await core.confirmBankTransferOrderPaid(id,1200,'EUR','BANK-CI-REF',customerId),false);
+  assert.equal(await core.confirmBankTransferOrderPaid(id,1199,'EUR','BANK-CI-REF',managerId),false);
+  assert.equal(await core.confirmBankTransferOrderPaid(id,1200,'USD','BANK-CI-REF',managerId),false);
+  assert.equal((await core.getOrder(id)).status,'pending');
+  assert.deepEqual(await stock(),[3,2]);
+  const results=await Promise.all([
+    core.confirmBankTransferOrderPaid(id,1200,'EUR',' bank-ci-ref ',managerId),
+    core.confirmBankTransferOrderPaid(otherId,1200,'EUR','BANK-CI-REF',managerId)
+  ]);
+  assert.equal(results.filter(Boolean).length,1,'one normalized statement reference can settle only one order');
+  const winner=results[0]?id:otherId,loser=results[0]?otherId:id;
+  assert.equal((await core.getOrder(winner)).payment_reference,'bank_transfer:BANK-CI-REF');
+  assert.equal((await core.getOrder(winner)).status,'paid');
+  assert.equal((await core.getOrder(loser)).status,'pending');
+  assert.equal(await core.confirmBankTransferOrderPaid(winner,1200,'EUR','BANK-CI-REF',managerId),false);
+  assert.equal((await core.listOrderStatusHistory(winner)).filter(event=>event.to_status==='paid').length,1);
+  assert.equal(await core.cancelPendingOrder(loser,'Customer cancellation','customer'),false);
+  assert.deepEqual(await stock(),[3,2]);
+  assert.equal(await core.cancelPendingOrder(loser,'Fixture statement checked; no payment received','manager',managerId),true);
+  assert.equal(await core.cancelPendingOrder(loser,'Duplicate cancellation','manager',managerId),false);
+  assert.deepEqual(await stock(),[3,1]);
+  assert.equal(await core.setOrderStatus(winner,'processing',managerId),true);
+  assert.equal(await core.setOrderStatus(winner,'cancelled',managerId),false);
+  assert.equal(await core.setOrderStatus(winner,'shipped',managerId),true);
+  assert.equal(await core.setOrderStatus(winner,'completed',managerId),true);
+  assert.equal(await core.setOrderStatus(winner,'completed',managerId),false);
+  assert.deepEqual(await stock(),[2,0]);
+});
 test.after(async()=>{await connection.close();});

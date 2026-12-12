@@ -2292,6 +2292,11 @@ export async function confirmBankTransferOrderPaid(id, receivedAmountMinor, rece
       !/^[A-Za-z0-9][A-Za-z0-9 ._\/-]{0,99}$/.test(reference)||!Number.isSafeInteger(actorId)||actorId<1) return false;
   const tx=await db.transaction('write');
   try {
+    // Enforce the Manager permission at the financial write boundary as well as the HTTP route.
+    // Recheck inside the same transaction so a stale or revoked role cannot settle an order.
+    if(!await getRow("SELECT id FROM users WHERE id=? AND role='manager'",[actorId],tx)) {
+      await tx.rollback(); return false;
+    }
     const order=await getRow("SELECT id,status,payment_provider,total_cents,currency,payment_instructions_snapshot,customer_note FROM orders WHERE id=?",[orderId],tx);
     if(!order||isTestOrder(order)||order.status!=='pending'||order.payment_provider!=='bank_transfer'||Number(order.total_cents)!==amount||String(order.currency||'').toUpperCase()!==currency) {
       await tx.rollback(); return false;
