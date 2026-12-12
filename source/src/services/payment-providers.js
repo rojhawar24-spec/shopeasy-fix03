@@ -433,3 +433,80 @@ export function validateMollieRecoveryForOrder(payment,order) {
   if(!existing&&!matchesMollieCheckoutKey(payment,order))return false;
   return validateMolliePaymentForOrder(payment,{...order,payment_reference:payment.id});
 }
+
+// Refund API foundation. Until a durable refund-intent ledger and Manager
+// authorization workflow are shipped, the write adapter is TEST MODE ONLY.
+// Merely obtaining a refund response must never change order/return status.
+const MOLLIE_REFUND_STATUSES=new Set(['queued','pending','processing','refunded','failed','canceled']);
+const REFUND_RETRY_WINDOW_MS=50*60*1000;
+const validMollieResourceId=(value,prefix)=>typeof value==='string'&&value.length<=80&&new RegExp('^'+prefix+'_[A-Za-z0-9]+$').test(value);
+
+export function buildMollieRefundIdempotencyKey(intentId){
+  if(typeof intentId!=='string'||!/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(intentId))throw new Error('REFUND_INTENT_INVALID');
+  return crypto.createHash('sha256').update('shopeasy:mollie:refund:v1:'+intentId).digest('hex');
+}
+
+function validateRefundIntent(intent,order){
+  if(!order||order.payment_provider!=='mollie'||!validMollieResourceId(order.payment_reference,'tr')||
+      !Number.isSafeInteger(Number(order.id))||Number(order.id)<1)throw new Error('REFUND_ORDER_INVALID');
+  if(!intent||typeof intent!=='object'||Array.isArray(intent)||
+      intent.orderId!==Number(order.id)||intent.paymentId!==order.payment_reference||
+      intent.currency!==order.currency||!Number.isSafeInteger(intent.amountCents)||intent.amountCents<1||
+      !Number.isSafeInteger(Number(order.total_cents))||intent.amountCents>Number(order.total_cents))throw new Error('REFUND_INTENT_INVALID');
+  formatProviderAmount(intent.amountCents,intent.currency);
+  return buildMollieRefundIdempotencyKey(intent.id);
+}
+
+function parseVerifiedRefund(refund,intent,key,apiKey,expectedRefundId=null){
+  assertMollieModeMatchesKey(refund,apiKey);
+  if(refund.resource!=='refund'||!validMollieResourceId(refund.id,'re')||
+    (expectedRefundId!==null&&refund.id!==expectedRefundId)||refund.paymentId!==intent.paymentId||
+    refund.amount?.currency!==intent.currency||typeof refund.amount?.value!=='string'||
+    refund.metadata?.shopEasyRefundKey!==key||refund.metadata?.shopEasyOrderId!==String(intent.orderId)||
+    !MOLLIE_REFUND_STATUSES.has(refund.status))throw new Error('REFUND_PROVIDER_RESPONSE_INVALID');
+  if(parseProviderAmount(refund.amount.value,intent.currency)!==intent.amountCents)throw new Error('REFUND_PROVIDER_RESPONSE_INVALID');
+  return Object.freeze({id:refund.id,paymentId:refund.paymentId,currency:intent.currency,amountCents:intent.amountCents,status:refund.status,
+    completed:refund.status==='refunded',terminal: ['refunded','failed','canceled'].includes(refund.status)});
+}
+
+// The caller must persist the UUID, first-attempt time, credential identity,
+// amount, currency and payment reference BEFORE calling a future production writer.
+// The existing adapter is deliberately limited to provider test accounts.
+export async function createMollieTestRefund({order,intent,apiKey,nodeEnv='development',testRefundEnabled=false}={}){
+  if(nodeEnv==='production'||testRefundEnabled!==true)throw new Error('REFUND_TEST_MODE_REQUIRED');
+  apiKeyOrThrow(apiKey,nodeEnv);
+  const key=validateRefundIntent(intent,order);
+  const age=Date.now()-intent.firstAttemptAtMs;
+  if(!Number.isSafeInteger(intent.firstAttemptAtMs)||!Number.isFinite(age)||age<0||age>REFUND_RETRY_WINDOW_MS)throw new Error('REFUND_RECONCILIATION_REQUIRED');
+  if(!['paid','processing','shipped','completed'].includes(order.status))throw new Error('REFUND_ORDER_NOT_PAID');
+  const payment=await getMolliePayment(intent.paymentId,{apiKey,nodeEnv});
+  if(!validateMolliePaymentForOrder(payment,order)||payment.status!=='paid')throw new Error('REFUND_PAYMENT_NOT_VERIFIED');
+  const financials=parseMollieFinancialSnapshot(payment,intent.currency);
+  // A missing remaining amount means the provider has not confirmed refund
+  // eligibility. Do not infer it from the original amount or from browser input.
+  if(financials.refundedCents===null||financials.chargedBackCents!==0||
+    !payment.amountRemaining||payment.amountRemaining.currency!==intent.currency||
+    typeof payment.amountRemaining.value!=='string')throw new Error('REFUND_PROVIDER_BALANCE_UNVERIFIED');
+  const remaining=parseProviderAmount(payment.amountRemaining.value,intent.currency);
+  const localRefunded=Number(order.provider_amount_refunded_cents||0);
+  const localChargeback=Number(order.provider_amount_charged_back_cents||0);
+  if(!Number.isSafeInteger(localRefunded)||localRefunded<0||localChargeback!==0)throw new Error('REFUND_PROVIDER_BALANCE_UNVERIFIED');
+  const limit=Math.min(remaining,Math.max(0,Number(order.total_cents)-Math.max(financials.refundedCents,localRefunded)));
+  if(intent.amountCents>limit)throw new Error('REFUND_EXCEEDS_REMAINING');
+  // No automatic POST retry on an uncertain response. Once the one-hour provider
+  // cache may have expired, recover by reading provider records, never by POST.
+  const refund=await mollieRequest('payments/'+encodeURIComponent(intent.paymentId)+'/refunds',{
+    apiKey,nodeEnv,method:'POST',idempotencyKey:key,
+    body:{amount:{currency:intent.currency,value:formatProviderAmount(intent.amountCents,intent.currency)},
+      description:'ShopEasy order #'+intent.orderId+' refund',
+      metadata:{shopEasyRefundKey:key,shopEasyOrderId:String(intent.orderId)}}
+  });
+  return parseVerifiedRefund(refund,intent,key,apiKey);
+}
+
+export async function getMollieRefund({order,intent,refundId,apiKey,nodeEnv='development'}={}){
+  const key=validateRefundIntent(intent,order);
+  if(!validMollieResourceId(refundId,'re'))throw new Error('REFUND_REFERENCE_INVALID');
+  const refund=await mollieRequest('payments/'+encodeURIComponent(intent.paymentId)+'/refunds/'+encodeURIComponent(refundId),{apiKey,nodeEnv});
+  return parseVerifiedRefund(refund,intent,key,apiKey,refundId);
+}

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
-import {buildMollieIdempotencyKey,buildMollieCredentialFingerprint} from '../src/services/payment-providers.js';
+import {buildMollieIdempotencyKey,buildMollieCredentialFingerprint,buildMollieCheckoutPlan} from '../src/services/payment-providers.js';
 
 test('HTTP webhook verifies provider proof, rejects malformed and cross-order events, and handles replays and outages',async t=>{
   assert.equal(process.env.NODE_ENV,'test');
@@ -39,10 +39,10 @@ test('HTTP webhook verifies provider proof, rejects malformed and cross-order ev
   const productId=result.lastInsertRowid;
   const create=token=>store.createOrderAtomic({userId:null,email:'webhook-buyer@example.invalid',customerPhone:'+32412345678',items:[{productId,quantity:1}],
     shipping:{name:'Fixture',address:'Fixture street 1',city:'Brussels',postalCode:'1000',country:'BE'},currency:'EUR',paymentProvider:'mollie',
-    paymentCredentialFingerprint:buildMollieCredentialFingerprint(process.env.MOLLIE_API_KEY),clientToken:token,termsAcceptedAt:new Date().toISOString()});
+    paymentCredentialFingerprint:buildMollieCredentialFingerprint(process.env.MOLLIE_API_KEY),mollieCheckoutPlan:buildMollieCheckoutPlan({currency:'EUR',totalMinorUnits:1234,baseUrl:process.env.BASE_URL,bancontactEnabled:true}),clientToken:token,termsAcceptedAt:new Date().toISOString()});
   const firstToken='webhook-fixture-first-order-token',secondToken='webhook-fixture-second-order-token';
   const first=await create(firstToken),second=await create(secondToken);
-  const payment=(id,order,token,status='paid')=>({id,mode:'test',status,metadata:{shopEasyOrderId:String(order.orderId),shopEasyCheckoutKey:buildMollieIdempotencyKey(token)},amount:{currency:'EUR',value:'12.34'},_links:{checkout:{href:'https://checkout.mollie.com/fixture'}}});
+  const payment=(id,order,token,status='paid')=>({id,mode:'test',status,method:'bancontact',metadata:{shopEasyOrderId:String(order.orderId),shopEasyCheckoutKey:buildMollieIdempotencyKey(token)},amount:{currency:'EUR',value:'12.34'},_links:{checkout:{href:'https://checkout.mollie.com/fixture'}}});
   await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',resolve);});
   const endpoint='http://127.0.0.1:'+server.address().port+'/payments/mollie/webhook';
   const post=async body=>{
@@ -59,6 +59,9 @@ test('HTTP webhook verifies provider proof, rejects malformed and cross-order ev
   responses.set(wrong,{body:payment(wrong,first,secondToken)});
   assert.equal(await event(wrong),200);
   assert.equal((await store.getOrder(first.orderId)).status,'pending');
+  assert.ok(!(await store.getOrder(first.orderId)).payment_reference);
+  responses.set(wrong,{body:{...payment(wrong,first,firstToken),method:'paypal'}});
+  assert.equal(await event(wrong),200);
   assert.ok(!(await store.getOrder(first.orderId)).payment_reference);
   responses.set(id,{body:payment(id,first,firstToken),status:503});
   assert.equal(await event(id),503);

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {validateMolliePaymentForOrder, parseMollieFinancialSnapshot} from '../../src/services/payment-providers.js';
+import {validateMolliePaymentForOrder, parseMollieFinancialSnapshot,buildMollieCheckoutPlan,parseMollieCheckoutPlan,buildMollieIdempotencyKey} from '../../src/services/payment-providers.js';
 
 // These are isolated database fixtures, NOT Mollie API calls or production orders.
 // Exercise the same state transitions in both supported database engines before
@@ -17,7 +17,11 @@ export async function verifyMolliePaymentLifecycleContract(store,run){
   const stock=async()=>{const p=await store.getProductById(productId);return [Number(p.stock),Number(p.reserved_stock)];};
   await assert.rejects(()=>store.createOrderAtomic({...base,clientToken:firstToken,paymentCredentialFingerprint:''}),/PAYMENT_CREDENTIAL_FINGERPRINT_REQUIRED/);
   assert.deepEqual(await stock(),[3,0]);
-  const first=await store.createOrderAtomic({...base,clientToken:firstToken});
+  const plan=buildMollieCheckoutPlan({currency:'EUR',totalMinorUnits:1500,baseUrl:'https://checkout-fixture.example.invalid',locale:'nl',bancontactEnabled:true});
+  await assert.rejects(()=>store.createOrderAtomic({...base,clientToken:firstToken,mollieCheckoutPlan:{...plan,totalMinorUnits:1499}}),/PAYMENT_METHOD_SET_INVALID/);
+  assert.deepEqual(await stock(),[3,0]);
+  const first=await store.createOrderAtomic({...base,clientToken:firstToken,mollieCheckoutPlan:plan});
+  assert.deepEqual(parseMollieCheckoutPlan((await store.getOrder(first.orderId)).payment_instructions_snapshot,'EUR',1500),plan);
   const second=await store.createOrderAtomic({...base,clientToken:secondToken});
   assert.equal(first.total,1500);
   assert.equal(second.total,1500);
@@ -38,7 +42,8 @@ export async function verifyMolliePaymentLifecycleContract(store,run){
   const pending=await store.getOrder(id);
   assert.equal(pending.payment_reference,reference);
   assert.equal(pending.payment_url,checkoutUrl);
-  const verified={id:reference,metadata:{shopEasyOrderId:String(id)},amount:{currency:'EUR',value:'15.00'},status:'paid'};
+  const verified={id:reference,metadata:{shopEasyOrderId:String(id),shopEasyCheckoutKey:buildMollieIdempotencyKey(firstToken)},amount:{currency:'EUR',value:'15.00'},status:'paid',method:'bancontact'};
+  assert.equal(validateMolliePaymentForOrder({...verified,method:'paypal'},pending),false);
   assert.equal(validateMolliePaymentForOrder(verified,pending),true);
   assert.equal(validateMolliePaymentForOrder({...verified,metadata:{shopEasyOrderId:String(otherId)}},pending),false);
   assert.equal(validateMolliePaymentForOrder({...verified,amount:{currency:'EUR',value:'14.99'}},pending),false);
