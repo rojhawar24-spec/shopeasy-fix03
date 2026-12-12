@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {buildMollieCredentialFingerprint,buildMollieRefundIdempotencyKey} from '../../src/services/payment-providers.js';
+import {buildMollieCredentialFingerprint,buildMollieRefundIdempotencyKey,buildMollieCheckoutPlan,buildMollieIdempotencyKey,parseMollieCheckoutPlan} from '../../src/services/payment-providers.js';
 import {prepareMollieRefundIntent,beginMollieRefundSubmission,getMollieRefundIntent} from '../../src/services/mollie-refund-ledger.js';
 import {submitPreparedMollieTestRefund,reconcileMollieTestRefund} from '../../src/services/mollie-refund-workflow.js';
 const ids=Array.from({length:5},(_,i)=>'b70a43bf-7bf4-4ba2-832a-1e4e74c2691'+i);
@@ -99,5 +99,83 @@ export async function verifyMollieRefundRecoveryContract(store,run){
     await assert.rejects(()=>prepare(ids[4],1),/REFUND_EXCEEDS_REMAINING/);
     assert.equal((await store.getOrder(orderId)).status,'completed');
     assert.equal(Number((await store.getProductById(product.lastInsertRowid)).stock),2);
+  }finally{globalThis.fetch=original;}
+  await verifyBancontactRefunds(store,run,managerId,apiKey);
+}
+
+// Explicit persisted Bancontact payments, with provider balances reflecting
+// each confirmed refund. Keep the existing legacy-order recovery test above.
+async function verifyBancontactRefunds(store,run,managerId,apiKey){
+  const origin='https://bancontact-refund-fixture.example.invalid';
+  const product=await run('INSERT INTO products(name,slug,sku,price_cents,stock,active) VALUES(?,?,?,?,?,?)',
+    ['Bancontact refund fixture','bancontact-refund-fixture','BANCONTACT-REFUND-FIXTURE',1200,3,1]);
+  const stock=async()=>{const p=await store.getProductById(product.lastInsertRowid);return [Number(p.stock),Number(p.reserved_stock)];};
+  const original=globalThis.fetch;
+  try{
+    for(const [index,amounts] of [[1200],[400,800]].entries()){
+      const clientToken='bancontact-refund-contract-order-'+index;
+      const plan=buildMollieCheckoutPlan({currency:'EUR',totalMinorUnits:1200,baseUrl:origin,locale:'nl',bancontactEnabled:true});
+      const created=await store.createOrderAtomic({userId:null,email:'bancontact-refund-buyer-'+index+'@example.invalid',customerPhone:'+32412345678',items:[{productId:product.lastInsertRowid,quantity:1}],
+        shipping:{name:'Fixture',address:'Fixture street 1',city:'Brussels',postalCode:'1000',country:'BE'},currency:'EUR',paymentProvider:'mollie',
+        paymentCredentialFingerprint:buildMollieCredentialFingerprint(apiKey),clientToken,mollieCheckoutPlan:plan,termsAcceptedAt:new Date().toISOString()});
+      const orderId=created.orderId,paymentId='tr_bancontactRefund'+index;
+      assert.equal(parseMollieCheckoutPlan((await store.getOrder(orderId)).payment_instructions_snapshot,'EUR',1200).method,'creditcard_bancontact');
+      assert.equal(await store.attachReconciledMolliePaymentReference(orderId,paymentId,null),true);
+      assert.equal(await store.markProviderOrderPaid(orderId,'mollie',paymentId,1200,'EUR'),true);
+      for(const status of ['processing','shipped','completed'])assert.equal(await store.setOrderStatus(orderId,status,managerId),true);
+      const originalStock=await stock();
+      const paymentPath='/v2/payments/'+paymentId,refundPath=paymentPath+'/refunds';
+      const refunds=new Map(),calls=[];
+      let refunded=0,expectedAmount=0,expectedIntentId='';
+      const eur=cents=>({currency:'EUR',value:(cents/100).toFixed(2)});
+      globalThis.fetch=async(url,init)=>{
+        const u=new URL(String(url));
+        assert.equal(u.origin,'https://api.mollie.com');
+        assert.equal(init.headers.Authorization,'Bearer '+apiKey);
+        calls.push({method:init.method,path:u.pathname});
+        if(init.method==='GET'&&u.pathname===paymentPath)return json({resource:'payment',id:paymentId,mode:'test',status:'paid',method:'bancontact',
+          metadata:{shopEasyOrderId:String(orderId),shopEasyCheckoutKey:buildMollieIdempotencyKey(clientToken)},amount:eur(1200),amountRefunded:eur(refunded),amountRemaining:eur(1200-refunded)});
+        if(init.method==='POST'&&u.pathname===refundPath){
+          const body=JSON.parse(init.body);
+          assert.deepEqual(body.amount,eur(expectedAmount));
+          assert.equal(body.metadata.shopEasyOrderId,String(orderId));
+          assert.equal(body.metadata.shopEasyRefundKey,buildMollieRefundIdempotencyKey(expectedIntentId));
+          assert.equal(init.headers['Idempotency-Key'],body.metadata.shopEasyRefundKey);
+          assert.ok(refunded+expectedAmount<=1200);
+          const id='re_bancontactRefund'+index+'part'+refunds.size;
+          const response={resource:'refund',id,mode:'test',status:'pending',paymentId,amount:body.amount,metadata:body.metadata};
+          refunds.set(id,response);
+          return json(response,201);
+        }
+        if(init.method==='GET'&&u.pathname.startsWith(refundPath+'/')){
+          const response=refunds.get(u.pathname.slice(refundPath.length+1));assert.ok(response);
+          return json(response);
+        }
+        throw Error('unexpected Bancontact refund provider call');
+      };
+      for(const [part,amountCents] of amounts.entries()){
+        expectedAmount=amountCents;
+        expectedIntentId='c80a43bf-7bf4-4ba2-832a-1e4e74c269'+index+part;
+        const {intent}=await prepareMollieRefundIntent({intentId:expectedIntentId,orderId,managerId,amountCents,apiKey});
+        const opts={intentId:intent.id,managerId,apiKey,testRefundEnabled:true};
+        const before=calls.length;
+        const submitted=await submitPreparedMollieTestRefund(opts);
+        assert.equal(submitted.status,'pending');
+        assert.deepEqual(calls.slice(before),[{method:'GET',path:paymentPath},{method:'POST',path:refundPath}]);
+        const response=refunds.get(submitted.refundId);assert.ok(response);
+        response.status='refunded';refunded+=amountCents;
+        assert.equal((await reconcileMollieTestRefund(opts)).intent.status,'refunded');
+        const terminalCalls=calls.length;
+        assert.equal((await reconcileMollieTestRefund(opts)).intent.status,'refunded');
+        assert.equal(calls.length,terminalCalls);
+        assert.equal((await store.getOrder(orderId)).status,'completed');
+        assert.deepEqual(await stock(),originalStock,'refund confirmation does not restock a shipped order');
+      }
+      assert.equal(refunded,1200);
+      assert.equal(calls.filter(call=>call.method==='POST').length,amounts.length);
+      await assert.rejects(()=>prepareMollieRefundIntent({intentId:'d90a43bf-7bf4-4ba2-832a-1e4e74c2691'+index,orderId,managerId,amountCents:1,apiKey}),/REFUND_EXCEEDS_REMAINING/);
+      assert.deepEqual(await stock(),originalStock);
+    }
+    assert.deepEqual(await stock(),[1,0]);
   }finally{globalThis.fetch=original;}
 }
