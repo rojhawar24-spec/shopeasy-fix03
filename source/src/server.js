@@ -58,7 +58,7 @@ import { readShopFilters, normalizeCatalogSort } from './shop-filters.js';
 import { normalizeAppearance, appearanceCss, APPEARANCE_SWITCHES, validPrimary, safeHex, allowedFonts } from './store-appearance.js';
 import { emailAddress, validActionToken, subscribeNewsletter, confirmNewsletter, unsubscribeNewsletter, createStockAlert, confirmStockAlert, claimStockAlerts, finishStockAlert, userCanReview, submitVerifiedReview, visibleReviews, reviewSummary, pendingReviews, reviewModerationRevision, reviewModerationCounts, moderateReview, createNewsletterCampaign, listNewsletterCampaigns, newsletterSubscriberCount, newsletterSubscriberActive, claimNewsletterBatch, finishNewsletterDelivery } from './customer-engagement.js';
 import { parseShippingZoneRules, parseTaxRules, selectCommerceRule, calculateConfiguredTax, normalizeCommerceRuleText, normalizeCommerceDestinationValue, normalizeCommercePostalCode } from './commerce-rules.js';
-import { PAYMENT_MODES, PAYMENT_PROVIDER_IDS, PAYMENT_PROVIDER_DIRECTORY, MERCHANT_COUNTRY_OPTIONS, getPaymentProviderStatus, normalizePaymentMode, normalizePaymentProvider, createMollieCardPayment, getMolliePayment, validateMolliePaymentForOrder, parseProviderAmount, parseMollieFinancialSnapshot, buildMollieCredentialFingerprint } from './services/payment-providers.js';
+import { PAYMENT_MODES, PAYMENT_PROVIDER_IDS, PAYMENT_PROVIDER_DIRECTORY, MERCHANT_COUNTRY_OPTIONS, getPaymentProviderStatus, normalizePaymentMode, normalizePaymentProvider, createMollieCardPayment, getMolliePayment, validateMolliePaymentForOrder, parseProviderAmount, parseMollieFinancialSnapshot, buildMollieCredentialFingerprint, resolveMollieNodeEnvironment } from './services/payment-providers.js';
 import { normalizeBankTransferConfig, parseBankTransferSnapshot } from './services/bank-transfer.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -887,9 +887,7 @@ function rememberGuestOrderAccess(req,res,order) {
   res.clearCookie(guestOrderCookieName(order.id),{...options,path:'/checkout/success'});
 }
 function paymentNodeEnvironment() {
-  // Cloudflare deployments are production even when NODE_ENV was not explicitly
-  // supplied as a Worker variable. Local development never defaults to production.
-  return process.env.NODE_ENV || (isCloudflareWorker ? 'production' : 'development');
+  return resolveMollieNodeEnvironment({nodeEnv:process.env.NODE_ENV,vercelEnv:process.env.VERCEL_ENV,cloudflareWorker:isCloudflareWorker});
 }
 
 async function readPaymentConfiguration() {
@@ -2250,8 +2248,9 @@ app.post('/account/order/:id/returns',requireAuth,checkoutLimiter,verifyCsrf,asy
 });
 
 app.post('/payments/mollie/webhook',paymentWebhookLimiter,async(req,res)=>{
-  const paymentId=cleanText(req.body?.id,80);
-  if(!/^tr_[A-Za-z0-9]+$/.test(paymentId)) return res.sendStatus(400);
+  // Never coerce an array/object or truncate a different provider identifier.
+  const paymentId=typeof req.body?.id==='string'?req.body.id:'';
+  if(paymentId.length>80||!/^tr_[A-Za-z0-9]+$/.test(paymentId)) return res.sendStatus(400);
   let payment;
   try {
     payment=await getMolliePayment(paymentId,{apiKey:process.env.MOLLIE_API_KEY,nodeEnv:paymentNodeEnvironment()});

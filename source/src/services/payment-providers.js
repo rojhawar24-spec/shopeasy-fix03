@@ -107,7 +107,7 @@ export function getPaymentProviderStatus({
   const keyLooksValid = /^(?:test|live)_[A-Za-z0-9]+$/.test(key);
   const liveKey = keyLooksValid && key.startsWith('live_');
   const testKey = keyLooksValid && key.startsWith('test_');
-  const keyAllowedForEnvironment = production ? liveKey : (testKey || liveKey);
+  const keyAllowedForEnvironment = production ? liveKey : testKey;
   const explicitlyAllowedTestCheckout = !production && testCheckoutEnabled === true && testKey;
   // A live API key alone is not enough. This extra server-side switch forces the
   // merchant to confirm onboarding, legal entity, settlement account and a controlled
@@ -184,9 +184,17 @@ export function parseProviderAmount(value, currency) {
   return minor;
 }
 
+// NODE_ENV is often production in an optimized Vercel Preview build, but that
+// must never grant it access to the merchant's live payment environment.
+export function resolveMollieNodeEnvironment({nodeEnv='',vercelEnv='',cloudflareWorker=false}={}) {
+  if(vercelEnv && vercelEnv !== 'production') return 'development';
+  return nodeEnv || (cloudflareWorker ? 'production' : 'development');
+}
+
 function apiKeyOrThrow(apiKey, nodeEnv) {
   const key = String(apiKey || '').trim();
-  if (!/^(?:test|live)_[A-Za-z0-9]+$/.test(key) || (nodeEnv === 'production' && !key.startsWith('live_'))) {
+  const requiredPrefix = nodeEnv === 'production' ? 'live_' : 'test_';
+  if (!/^(?:test|live)_[A-Za-z0-9]+$/.test(key) || !key.startsWith(requiredPrefix)) {
     throw new Error('PAYMENT_PROVIDER_NOT_CONFIGURED');
   }
   return key;
@@ -285,7 +293,7 @@ export function buildMollieIdempotencyKey(clientToken) {
 }
 
 function assertMollieModeMatchesKey(payment, apiKey) {
-  const expected=String(apiKey||'').startsWith('test_')?'test':'live';
+  const expected=String(apiKey||'').trim().startsWith('test_')?'test':'live';
   if(!payment||!['test','live'].includes(String(payment.mode||''))||String(payment.mode)!==expected) throw new Error('PAYMENT_PROVIDER_MODE_MISMATCH');
 }
 
@@ -321,10 +329,10 @@ export async function createMollieCardPayment({ orderId, totalMinorUnits, curren
 }
 
 export async function getMolliePayment(paymentId, { apiKey, nodeEnv='development' }={}) {
-  const id = String(paymentId || '').trim();
-  if (!/^tr_[A-Za-z0-9]+$/.test(id)) throw new Error('PAYMENT_REFERENCE_INVALID');
+  const id = typeof paymentId === 'string' ? paymentId.trim() : '';
+  if (id.length > 80 || !/^tr_[A-Za-z0-9]+$/.test(id)) throw new Error('PAYMENT_REFERENCE_INVALID');
   const payment = await mollieRequest(`payments/${encodeURIComponent(id)}`, { apiKey, nodeEnv });
-  if (String(payment.id || '') !== id) throw new Error('PAYMENT_PROVIDER_INVALID_RESPONSE');
+  if (payment.id !== id) throw new Error('PAYMENT_PROVIDER_INVALID_RESPONSE');
   assertMollieModeMatchesKey(payment,apiKey);
   return payment;
 }

@@ -5,7 +5,7 @@ import {
   PAYMENT_MODES, PAYMENT_PROVIDER_DIRECTORY, MOLLIE_MERCHANT_COUNTRIES,
   getPaymentProviderStatus, isPublicHttpsBaseUrl, normalizePaymentMode,
   normalizePaymentProvider, formatProviderAmount, parseProviderAmount,
-  createMollieCardPayment, getMolliePayment, validateMolliePaymentForOrder, buildMollieIdempotencyKey, buildMollieCredentialFingerprint
+  createMollieCardPayment, getMolliePayment, validateMolliePaymentForOrder, buildMollieIdempotencyKey, buildMollieCredentialFingerprint, resolveMollieNodeEnvironment
 } from '../src/services/payment-providers.js';
 
 const valid = {
@@ -307,4 +307,46 @@ test('deployment restriction overrides otherwise valid live card configuration',
   assert.equal(blocked.checks.deploymentAllowsCardCheckout,false);
   assert.match(blocked.message,/cash on delivery only/);
   assert.equal(getPaymentProviderStatus({...valid,mode:'cash_on_delivery',deploymentAllowsCardCheckout:false}).status,'cod_only');
+});
+
+test('optimized Vercel preview and development builds never inherit the live payment environment',()=>{
+  assert.equal(resolveMollieNodeEnvironment({nodeEnv:'production',vercelEnv:'preview'}),'development');
+  assert.equal(resolveMollieNodeEnvironment({nodeEnv:'production',vercelEnv:'development'}),'development');
+  assert.equal(resolveMollieNodeEnvironment({nodeEnv:'production',vercelEnv:'production'}),'production');
+  assert.equal(resolveMollieNodeEnvironment({cloudflareWorker:true}),'production');
+  assert.equal(resolveMollieNodeEnvironment({}),'development');
+  assert.equal(getPaymentProviderStatus({...valid,nodeEnv:'development',testCheckoutEnabled:true}).checks.apiKeyConfigured,false);
+});
+test('Mollie adapter rejects wrong-environment credentials before performing ANY HTTP request',async()=>{
+  const originalFetch=globalThis.fetch;
+  let calls=0;
+  globalThis.fetch=async()=>{calls++;throw Error('Network must never be reached');};
+  try{
+    const options={orderId:41,totalMinorUnits:1234,currency:'EUR',baseUrl:'https://shop.example.com',clientToken:'abcdefgh12345678_abcdefgh12345678',liveMerchantApproved:true};
+    for(const [apiKey,nodeEnv] of [['live_example123','development'],['live_example123','test'],['test_example123','production']]){
+      await assert.rejects(()=>createMollieCardPayment({...options,apiKey,nodeEnv}),/PAYMENT_PROVIDER_NOT_CONFIGURED/);
+      await assert.rejects(()=>getMolliePayment('tr_AbC123xyz',{apiKey,nodeEnv}),/PAYMENT_PROVIDER_NOT_CONFIGURED/);
+    }
+    assert.equal(calls,0);
+  }finally{globalThis.fetch=originalFetch;}
+});
+test('provider lookup never coerces arrays or truncates overlong payment references',async()=>{
+  const originalFetch=globalThis.fetch;
+  let calls=0;
+  globalThis.fetch=async()=>{calls++;throw Error('Network must never be reached');};
+  try{
+    for(const id of [['tr_AbC123xyz'],{id:'tr_AbC123xyz'},'tr_'+'a'.repeat(78)]){
+      await assert.rejects(()=>getMolliePayment(id,{apiKey:'test_example123'}),/PAYMENT_REFERENCE_INVALID/);
+    }
+    assert.equal(calls,0);
+  }finally{globalThis.fetch=originalFetch;}
+});
+test('Mollie response identifiers must be strings and key whitespace is normalized consistently',async()=>{
+  const originalFetch=globalThis.fetch;
+  try{
+    globalThis.fetch=async()=>new Response(JSON.stringify({id:['tr_AbC123xyz'],mode:'test',status:'paid'}),{status:200});
+    await assert.rejects(()=>getMolliePayment('tr_AbC123xyz',{apiKey:'test_example123'}),/PAYMENT_PROVIDER_INVALID_RESPONSE/);
+    globalThis.fetch=async()=>new Response(JSON.stringify({id:'tr_AbC123xyz',mode:'test',status:'paid'}),{status:200});
+    assert.equal((await getMolliePayment('tr_AbC123xyz',{apiKey:' test_example123 '})).status,'paid');
+  }finally{globalThis.fetch=originalFetch;}
 });
