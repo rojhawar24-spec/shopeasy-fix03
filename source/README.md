@@ -54,6 +54,23 @@ Windows users can use [FINALIZE-AND-VERIFY-WINDOWS.ps1](FINALIZE-AND-VERIFY-WIND
 - Manager has full management access; Admin is a restricted read-only overview role. Customer order access requires the authenticated owner or a valid guest bearer (protected cookie or explicit private-code POST field); email plus order number alone is insufficient.
 - One store currency is supported. Precision rescaling before the first order is not exchange-rate conversion. Optional city/postal-prefix delivery-fee overrides and regional percentage-tax rules use values supplied by the operator; these are not legal-rate discovery or tax compliance. There is no statutory-rate lookup, filing or carrier integration.
 - COD is the default. Bank transfers require actual statement review and manual confirmation. Mollie is the only card transaction adapter; PayTabs, FIB, iyzico, ZainCash and Stripe entries are contact/onboarding references. Card details stay on the provider's hosted checkout. Live settlement, refunds, inbox delivery and Peppol acceptance require separate provider/host tests.
+
+### Bancontact — real test-mode acceptance (not production certification)
+
+The automated SQLite and PostgreSQL HTTP contracts use synthetic Mollie responses. To verify the actual provider, use a separate, isolated test store and the merchant's test API key, supplied through the local process environment (never commit, print or paste the key into chat). Keep live approval disabled. Do not remove the hosted deployment payment restrictions to perform this test.
+
+1. In Mollie's Dashboard, check Bancontact for the intended website profile. Test-mode availability does not prove live activation: Mollie may offer pending or default payment methods in test mode.
+2. On the isolated test store, configure the test credential, enable test checkout and enable Bancontact. Use a publicly reachable HTTPS test callback address. Create a synthetic EUR order and choose Bancontact in Mollie's hosted test checkout.
+3. Select the paid outcome and record the actual order ID, Mollie payment reference and exact order total from the test store. Run the read-only verifier from the project directory with the same test key in the process environment:
+
+   `node scripts/verify-bancontact-test.mjs ORDER_ID PAYMENT_ID AMOUNT_EUR paid`
+
+   Replace the uppercase placeholders with the actual test order's values; the amount must have two decimal places. The verifier performs a GET only, requires the test key and matching Bancontact method, amount, currency, status and ShopEasy metadata. Its output is provider-side evidence only.
+4. Independently confirm that the original isolated store records exactly one paid transition after the verified webhook, preserves the stock reservation until fulfilment, and does not expose the order to an unrelated guest. Repeat using a separate test order for a failed or canceled Bancontact outcome; if Mollie does not report the selected method, record the case as inconclusive rather than passing it.
+5. Save redacted evidence (no API key, customer details, checkout token or URL) and the tested commit. Real provider acceptance stays blocked until those results exist. Do not mark live Bancontact enabled from test results.
+
+Official references: [Mollie testing](https://docs.mollie.com/reference/testing) and [list payment methods](https://docs.mollie.com/reference/list-methods).
+
 - Privacy tools export data, delete eligible records or explicitly minimize contact data while retaining financial records and references under an operator-selected documented policy. Retained records are pseudonymous; this does not certify legal erasure or anonymity.
 - Automated accessibility checks retain violations and incomplete items. Complete WCAG 2.2 AA, ASVS, physical-device/screen-reader coverage and Windows operation are not established by the bundled tests.
 
