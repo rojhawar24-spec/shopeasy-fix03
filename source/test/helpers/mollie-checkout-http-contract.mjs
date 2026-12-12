@@ -63,6 +63,7 @@ export async function verifyMollieCheckoutHttp(store,run){
         assert.ok(plan,'the immutable plan must be persisted before the provider POST');
         assert.equal(plan.baseUrl,origin);
         assert.deepEqual(body.amount,{currency:'EUR',value:'12.00'});
+        assert.deepEqual(Object.keys(body).sort(),['amount','cancelUrl','description','locale','metadata','method','redirectUrl','webhookUrl'].sort(),'the hosted provider request must not contain browser-supplied card details');
         assert.deepEqual(body.method,plan.method==='creditcard_bancontact'?['creditcard','bancontact']:'creditcard');
         assert.equal(body.redirectUrl,origin+'/checkout/success?order='+orderId+'&payment=return');
         assert.equal(body.webhookUrl,origin+'/payments/mollie/webhook');
@@ -222,15 +223,26 @@ export async function verifyMollieCheckoutHttp(store,run){
     const secondId=Number((await store.getOrderByClientToken(secondFields.idempotencyKey)).id);
     const secondOrder=await store.getOrder(secondId),secondPayment=payments.get(secondOrder.payment_reference);
     assert.equal(parseMollieCheckoutPlan(secondOrder.payment_instructions_snapshot,'EUR',1200).method,'creditcard');
-    secondPayment.status='failed';secondPayment.method='creditcard';
+    secondPayment.status='failed';secondPayment.method='creditcard';secondPayment.details={cardLabel:'Visa',failureReason:'authentication_failed'};
     assert.equal((await webhook(secondPayment.id)).status,200);
     assert.equal((await store.getOrder(secondId)).status,'cancelled');
+    assert.equal((await webhook(secondPayment.id)).status,200);
+    assert.equal((await store.listOrderStatusHistory(secondId)).filter(event=>event.to_status==='cancelled').length,1);
     assert.deepEqual(await stock(),[4,0]);
     const third=await actor(null,true),thirdFields=fields(third,3);
     assert.equal((await request('/checkout',third,{fields:thirdFields})).status,303);
     const thirdId=Number((await store.getOrderByClientToken(thirdFields.idempotencyKey)).id);
     const thirdOrder=await store.getOrder(thirdId),thirdPayment=payments.get(thirdOrder.payment_reference);
-    thirdPayment.status='paid';thirdPayment.method='creditcard';
+    // Visa is a card brand, never a separate Mollie Payments API method.
+    thirdPayment.details={cardLabel:'Visa',cardSecurity:'3dsecure'};
+    thirdPayment.status='paid';thirdPayment.method='visa';
+    assert.equal((await webhook(thirdPayment.id)).status,200);
+    assert.equal((await store.getOrder(thirdId)).status,'pending','brand names cannot replace the verified creditcard method');
+    thirdPayment.status='authorized';thirdPayment.method='creditcard';
+    assert.equal((await webhook(thirdPayment.id)).status,200);
+    assert.equal((await store.getOrder(thirdId)).status,'pending','authorization is not a captured/paid transaction');
+    assert.deepEqual(await stock(),[4,1]);
+    thirdPayment.status='paid';
     assert.equal((await webhook(thirdPayment.id)).status,200);
     assert.equal((await store.getOrder(thirdId)).status,'paid');
     thirdPayment.amountChargedBack={currency:'EUR',value:'12.00'};
@@ -238,7 +250,46 @@ export async function verifyMollieCheckoutHttp(store,run){
     assert.equal((await store.getOrder(thirdId)).status,'paid');
     assert.equal(Number((await store.getOrder(thirdId)).provider_amount_charged_back_cents),1200);
     assert.deepEqual(await stock(),[4,1]);
-    assert.equal(calls.filter(call=>call.method==='POST').length,6);
+    // Separate Visa cancellation/expiry and successful fulfilment fixtures.
+    // These are synthetic provider observations, not real issuer authentication.
+    for(const [index,finalStatus] of ['canceled','expired','paid'].entries()){
+      const buyer=await actor(null,true),buyerFields=fields(buyer,7+index);
+      const before=calls.length;
+      const started=await request('/checkout',buyer,{fields:buyerFields});
+      assert.equal(started.status,303);
+      assert.deepEqual(calls.slice(before),[{method:'POST',path:'/v2/payments'}]);
+      const order=await store.getOrderByClientToken(buyerFields.idempotencyKey);
+      assert.equal(order.status,'pending');
+      assert.equal(parseMollieCheckoutPlan(order.payment_instructions_snapshot,'EUR',1200).method,'creditcard');
+      const payment=payments.get(order.payment_reference);assert.ok(payment);
+      assert.equal(started.location,payment._links.checkout.href);
+      assert.deepEqual(await stock(),[4,2]);
+      payment.method='creditcard';payment.details={cardLabel:'Visa',cardSecurity:'3dsecure'};
+      payment.status='pending';
+      assert.equal((await webhook(payment.id)).status,200);
+      assert.equal((await store.getOrder(order.id)).status,'pending');
+      assert.deepEqual(await stock(),[4,2]);
+      payment.status=finalStatus;
+      assert.equal((await webhook(payment.id)).status,200);
+      assert.equal((await webhook(payment.id)).status,200);
+      const expected=finalStatus==='paid'?'paid':'cancelled';
+      assert.equal((await store.getOrder(order.id)).status,expected);
+      const history=await store.listOrderStatusHistory(order.id);
+      assert.equal(history.filter(event=>event.to_status===expected).length,1);
+      assert.equal(history.filter(event=>event.to_status===(expected==='paid'?'cancelled':'paid')).length,0);
+      if(finalStatus==='paid'){
+        assert.deepEqual(await stock(),[4,2]);
+        for(const status of ['processing','shipped','completed']){
+          assert.equal((await manage(order.id,status)).location,'/admin/orders/'+order.id);
+          assert.equal((await store.getOrder(order.id)).status,status);
+        }
+        assert.deepEqual(await stock(),[3,1]);
+      }else{
+        assert.equal((await store.getOrder(order.id)).reservation_expires_at,null);
+        assert.deepEqual(await stock(),[4,1]);
+      }
+    }
+    assert.equal(calls.filter(call=>call.method==='POST').length,9);
     assert.equal(calls.filter(call=>call.path==='/v2/methods').length,7,'only new combined-method checkouts use the availability check');
   }finally{
     if(server){server.closeAllConnections();if(server.listening)await new Promise(resolve=>server.close(resolve));}
