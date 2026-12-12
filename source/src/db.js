@@ -14,6 +14,7 @@ import { productArrivalKey, validStoredArrival, defaultArrivalStart } from './pr
 import { normalizeCatalogSort } from './shop-filters.js';
 import { isTestOrder, mayCreateTestOrder, TEST_ORDER_PREFIX } from './services/checkout-access.js';
 import { normalizeBankTransferConfig, buildBankTransferSnapshot, normalizeBankTransactionReference, parseBankTransferSnapshot } from './services/bank-transfer.js';
+import { parseMollieCheckoutPlan } from './services/payment-providers.js';
 import { canCancelOpenOrder, canRequestOrderCancellation } from './order-cancellation-rules.js';
 import { validCustomerApprovalPasswordHash } from './customer-approval-rules.js';
 import { allocateOrderAccounting, addAccountingAmounts } from './order-accounting.js';
@@ -2654,7 +2655,7 @@ export function effectivePrice(product, now = new Date()) {
   return applyPercentDiscountCents(base, getProductDiscountPercent(product));
 }
 
-export async function createOrderAtomic({userId, email, guestAccessTokenHash=null, customerPhone='', items, shipping, shippingCents=0, taxCents=0, taxRateBps=null, taxIncluded=false, taxRuleSnapshot='', shippingRuleSnapshot='', pricingConfiguration=null, expectedPricing=null, customerNote='', currency='EUR', coupon=null, paymentProvider='cash_on_delivery', paymentCredentialFingerprint='', bankTransferDetails=null, clientToken, termsAcceptedAt, termsLocale='en', termsPolicyHash='', giftCardCode='', expectedCheckoutSession=null, testOrder=false}) {
+export async function createOrderAtomic({userId, email, guestAccessTokenHash=null, customerPhone='', items, shipping, shippingCents=0, taxCents=0, taxRateBps=null, taxIncluded=false, taxRuleSnapshot='', shippingRuleSnapshot='', pricingConfiguration=null, expectedPricing=null, customerNote='', currency='EUR', coupon=null, paymentProvider='cash_on_delivery', paymentCredentialFingerprint='', bankTransferDetails=null, mollieCheckoutPlan=null, clientToken, termsAcceptedAt, termsLocale='en', termsPolicyHash='', giftCardCode='', expectedCheckoutSession=null, testOrder=false}) {
   if (!Array.isArray(items) || items.length === 0) throw new Error('EMPTY_CART');
   if (typeof clientToken !== 'string' || !/^[A-Za-z0-9_-]{24,100}$/.test(clientToken)) throw new Error('INVALID_IDEMPOTENCY');
   if (!['cash_on_delivery','mollie','bank_transfer','gift_card'].includes(paymentProvider)) throw new Error('INVALID_PAYMENT_PROVIDER');
@@ -2665,6 +2666,7 @@ export async function createOrderAtomic({userId, email, guestAccessTokenHash=nul
   if(paymentProvider!=='gift_card'&&giftCardCode)throw new Error('GIFT_CARD_UNEXPECTED');
   if(paymentProvider==='mollie'&&!/^[a-f0-9]{64}$/.test(paymentCredentialFingerprintValue)) throw new Error('PAYMENT_CREDENTIAL_FINGERPRINT_REQUIRED');
   if(paymentProvider!=='mollie'&&paymentCredentialFingerprint) throw new Error('PAYMENT_CREDENTIAL_FINGERPRINT_UNEXPECTED');
+  if(paymentProvider!=='mollie'&&mollieCheckoutPlan!=null)throw new Error('PAYMENT_METHOD_SET_INVALID');
   let bankTransferConfig=null;
   if(paymentProvider==='bank_transfer') {
     bankTransferConfig=normalizeBankTransferConfig({ ...(bankTransferDetails||{}), enabled:true });
@@ -2797,7 +2799,9 @@ export async function createOrderAtomic({userId, email, guestAccessTokenHash=nul
     const note=String(customerNote||'').slice(0,500);
     const phone=String(customerPhone||'').trim().slice(0,32);
     if(!isValidPhone(phone)) throw new Error('INVALID_PHONE');
-    const info = await run(`INSERT INTO orders(user_id,email,customer_phone,status,payment_provider,payment_credential_fingerprint,client_token,guest_access_token_hash,subtotal_cents,automatic_discount_cents,bundle_discount_cents,gift_card_id,discount_cents,total_cents,currency,shipping_name,shipping_address,shipping_city,shipping_postal_code,shipping_country,shipping_cents,tax_cents,tax_rate_bps,tax_included,tax_rule_snapshot,shipping_rule_snapshot,customer_note,terms_accepted_at,terms_locale,terms_policy_hash,reservation_expires_at,payment_url,payment_instructions_snapshot) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,[userId,email,phone,'pending',paymentProvider,paymentCredentialFingerprintValue,clientToken,guestAccessTokenHash,subtotal,automaticDiscount,bundleDiscount,payingGiftCard?.id||null,discount,total,currency,shipping.name,shipping.address,shipping.city,shipping.postalCode,shipping.country,safeShippingCents,taxCents,taxRateBps,taxIncluded?1:0,String(taxRuleSnapshot||'').slice(0,300),String(shippingRuleSnapshot||'').slice(0,300),note,termsAcceptedAt,termsLocale,termsPolicyHash||null,null,null,''],tx);
+    const paymentPlan=mollieCheckoutPlan==null?null:parseMollieCheckoutPlan(mollieCheckoutPlan,currency,total);
+    if(mollieCheckoutPlan!=null&&!paymentPlan)throw new Error('PAYMENT_METHOD_SET_INVALID');
+    const info = await run(`INSERT INTO orders(user_id,email,customer_phone,status,payment_provider,payment_credential_fingerprint,client_token,guest_access_token_hash,subtotal_cents,automatic_discount_cents,bundle_discount_cents,gift_card_id,discount_cents,total_cents,currency,shipping_name,shipping_address,shipping_city,shipping_postal_code,shipping_country,shipping_cents,tax_cents,tax_rate_bps,tax_included,tax_rule_snapshot,shipping_rule_snapshot,customer_note,terms_accepted_at,terms_locale,terms_policy_hash,reservation_expires_at,payment_url,payment_instructions_snapshot) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,[userId,email,phone,'pending',paymentProvider,paymentCredentialFingerprintValue,clientToken,guestAccessTokenHash,subtotal,automaticDiscount,bundleDiscount,payingGiftCard?.id||null,discount,total,currency,shipping.name,shipping.address,shipping.city,shipping.postalCode,shipping.country,safeShippingCents,taxCents,taxRateBps,taxIncluded?1:0,String(taxRuleSnapshot||'').slice(0,300),String(shippingRuleSnapshot||'').slice(0,300),note,termsAcceptedAt,termsLocale,termsPolicyHash||null,null,null,paymentPlan?JSON.stringify(paymentPlan):''],tx);
     const orderId = Number(info.lastInsertRowid);
     const accountingSnapshot=allocateOrderAccounting({discount_cents:discount,bundle_discount_cents:bundleDiscount,tax_cents:taxCents,tax_included:taxIncluded?1:0,tax_rate_bps:taxRateBps,tax_rule_snapshot:taxRuleSnapshot,shipping_cents:safeShippingCents},
       normalized.map((line,index)=>({id:index+1,product_id:line.product.id,quantity:line.quantity,total_cents:line.total,unit_cost_cents:line.product.cost_price_cents})));

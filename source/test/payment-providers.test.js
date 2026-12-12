@@ -5,7 +5,7 @@ import {
   PAYMENT_MODES, PAYMENT_PROVIDER_DIRECTORY, MOLLIE_MERCHANT_COUNTRIES,
   getPaymentProviderStatus, isPublicHttpsBaseUrl, normalizePaymentMode,
   normalizePaymentProvider, formatProviderAmount, parseProviderAmount,
-  createMollieCardPayment, getMolliePayment, validateMolliePaymentForOrder, buildMollieIdempotencyKey, buildMollieCredentialFingerprint, resolveMollieNodeEnvironment, validateMollieRecoveryForOrder
+  createMollieCardPayment, getMolliePayment, validateMolliePaymentForOrder, buildMollieIdempotencyKey, buildMollieCredentialFingerprint, resolveMollieNodeEnvironment, validateMollieRecoveryForOrder, buildMollieCheckoutPlan, parseMollieCheckoutPlan
 } from '../src/services/payment-providers.js';
 
 const valid = {
@@ -375,4 +375,50 @@ test('new payment creation refuses a response that omits or changes checkout pro
       await assert.rejects(()=>createMollieCardPayment(options),/PAYMENT_PROVIDER_INVALID_RESPONSE/);
     }
   }finally{globalThis.fetch=originalFetch;}
+});
+
+test('Bancontact selection is explicit, EUR-only, bounded and immutable in the persisted plan',()=>{
+  const base={currency:'EUR',totalMinorUnits:1234,baseUrl:'https://shop.example.com',locale:'nl',bancontactEnabled:true};
+  const plan=buildMollieCheckoutPlan(base);
+  assert.equal(plan.method,'creditcard_bancontact');
+  assert.deepEqual(parseMollieCheckoutPlan(JSON.stringify(plan),'EUR',1234),plan);
+  assert.equal(buildMollieCheckoutPlan({...base,currency:'USD'}).method,'creditcard');
+  assert.equal(buildMollieCheckoutPlan({...base,totalMinorUnits:1}).method,'creditcard');
+  assert.equal(buildMollieCheckoutPlan({...base,bancontactEnabled:false}).method,'creditcard');
+  assert.equal(parseMollieCheckoutPlan('', 'EUR',1234),null);
+  assert.equal(parseMollieCheckoutPlan({...plan,method:'paypal'},'EUR',1234),null);
+  assert.equal(parseMollieCheckoutPlan(plan,'EUR',1235),null);
+  assert.equal(parseMollieCheckoutPlan({...plan,baseUrl:'https://shop.example.com/other'},'EUR',1234),null);
+});
+test('Mollie hosted payment sends only the configured method allowlist and rejects unapproved methods',async()=>{
+  const originalFetch=globalThis.fetch;
+  const token='abcdefgh12345678_abcdefgh12345678';
+  let calls=0;
+  let actualMethod='bancontact';
+  const options={orderId:41,totalMinorUnits:1234,currency:'EUR',baseUrl:'https://shop.example.com',apiKey:'test_example123',clientToken:token,paymentMethodSet:'creditcard_bancontact'};
+  try{
+    globalThis.fetch=async(url,init)=>{
+      calls++;
+      const body=JSON.parse(init.body);
+      assert.deepEqual(body.method,['creditcard','bancontact']);
+      return new Response(JSON.stringify({id:'tr_bancontactFixture',mode:'test',status:'open',method:actualMethod,amount:body.amount,metadata:body.metadata,_links:{checkout:{href:'https://www.mollie.com/checkout/example'}}}),{status:201});
+    };
+    assert.equal((await createMollieCardPayment(options)).id,'tr_bancontactFixture');
+    actualMethod='paypal';
+    await assert.rejects(()=>createMollieCardPayment(options),/PAYMENT_PROVIDER_INVALID_RESPONSE/);
+    await assert.rejects(()=>createMollieCardPayment({...options,currency:'USD'}),/PAYMENT_METHOD_SET_INVALID/);
+    await assert.rejects(()=>createMollieCardPayment({...options,totalMinorUnits:1}),/PAYMENT_METHOD_SET_INVALID/);
+    assert.equal(calls,2);
+  }finally{globalThis.fetch=originalFetch;}
+});
+test('a paid Mollie response must use a method allowed by the stored checkout plan',()=>{
+  const token='abcdefgh12345678_abcdefgh12345678';
+  const plan=buildMollieCheckoutPlan({currency:'EUR',totalMinorUnits:1234,baseUrl:'https://shop.example.com',bancontactEnabled:true});
+  const order={id:41,client_token:token,payment_provider:'mollie',payment_reference:'tr_bancontactFixture',currency:'EUR',total_cents:1234,payment_instructions_snapshot:JSON.stringify(plan)};
+  const payment={id:order.payment_reference,status:'paid',method:'bancontact',amount:{currency:'EUR',value:'12.34'},metadata:{shopEasyOrderId:'41',shopEasyCheckoutKey:buildMollieIdempotencyKey(token)}};
+  assert.equal(validateMolliePaymentForOrder(payment,order),true);
+  assert.equal(validateMolliePaymentForOrder({...payment,method:'creditcard'},order),true);
+  for(const method of [null,undefined,'paypal'])assert.equal(validateMolliePaymentForOrder({...payment,method},order),false);
+  assert.equal(validateMolliePaymentForOrder({...payment,status:'open',method:null},order),true);
+  assert.equal(validateMolliePaymentForOrder(payment,{...order,payment_instructions_snapshot:JSON.stringify({...plan,method:'creditcard'})}),false);
 });

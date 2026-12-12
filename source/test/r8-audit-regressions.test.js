@@ -17,7 +17,9 @@ test('Mollie classic webhook re-reads provider payment, not client-supplied paym
   const server=read('src/server.js');
   const route=server.slice(server.indexOf("app.post('/payments/mollie/webhook'"),server.indexOf("app.get('/checkout'",server.indexOf("app.post('/payments/mollie/webhook'")));
   assert.match(route,/getMolliePayment\(paymentId/);
-  assert.match(route,/validateMolliePaymentForOrder\(/);
+  assert.match(route,/validateMollieRecoveryForOrder\(payment,candidate\)/);
+  assert.match(route,/applyMolliePaymentState\(order,payment\)/);
+  assert.match(read('src/services/payment-providers.js'),/return validateMolliePaymentForOrder\(payment,\{\.\.\.order,payment_reference:payment\.id\}\)/);
   assert.doesNotMatch(route,/req\.body\.(?:status|amount|currency)/);
   assert.match(read('src/services/payment-providers.js'), /fr:'fr_BE'/);
 });

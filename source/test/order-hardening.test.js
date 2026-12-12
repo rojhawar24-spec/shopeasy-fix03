@@ -66,7 +66,7 @@ test('manager Mollie reconciliation re-fetches and validates the provider paymen
   const view = fs.readFileSync(new URL('../views/admin/order.ejs', import.meta.url), 'utf8');
   assert.match(server, /app\.post\('\/admin\/orders\/reconcile-mollie-payment',requireManager,verifyCsrf/);
   assert.match(server, /getMolliePayment\(paymentId,\{apiKey:process\.env\.MOLLIE_API_KEY,nodeEnv:paymentNodeEnvironment\(\)\}\)/);
-  assert.match(server, /validateMolliePaymentForOrder\(payment,candidate\)/);
+  assert.match(server, /validateMollieRecoveryForOrder\(payment,order\)/);
   assert.match(server, /attachReconciledMolliePaymentReference\(id,payment\.id,checkoutUrl\)/);
   assert.match(database, /export async function attachReconciledMolliePaymentReference/);
   assert.match(database, /payment_credential_fingerprint TEXT NOT NULL DEFAULT ''/);
@@ -90,7 +90,7 @@ test('Mollie webhook recovers an early provider event using only validated order
   assert.ok(start >= 0 && end > start, 'webhook route must be present');
   assert.match(webhook, /payment\?\.metadata\?\.shopEasyOrderId/);
   assert.match(webhook, /candidate\.status==='pending'&&candidate\.payment_provider==='mollie'/);
-  assert.match(webhook, /validateMolliePaymentForOrder\(payment,\{\.\.\.candidate,payment_reference:paymentId\}\)/);
+  assert.match(webhook, /validateMollieRecoveryForOrder\(payment,candidate\)/);
   assert.match(webhook, /attachReconciledMolliePaymentReference\(candidate\.id,paymentId,checkoutUrl\)/);
   assert.match(webhook, /Mollie webhook order lookup\/recovery/);
   assert.match(webhook, /No verified matching order means there is no safe mutation/);
@@ -153,4 +153,15 @@ test('processing cancellation requests are limited to unpaid COD and Manager can
   assert.match(managerView, /order\.status === 'processing' && order\.cancellation_requested_at && order\.cancellation_request_decision === 'pending'/);
   assert.match(managerView, /Approve cancellation &amp; release stock/);
   assert.match(managerView, /Do not cancel or release stock until the payment has been refunded/);
+});
+
+test('a pending payment retries only its persisted checkout plan, never the current flag or URL',()=>{
+  const begin=server.indexOf("if(existing.status==='pending'&&existing.payment_provider==='mollie')");
+  const end=server.indexOf('resumedExistingOrder=existing',begin);
+  assert.ok(begin>=0&&end>begin);
+  assert.match(server.slice(begin,end),/parseMollieCheckoutPlan\(existing\.payment_instructions_snapshot/);
+  const post=server.slice(server.indexOf("app.post('/checkout'"),server.indexOf("app.get('/checkout/success'"));
+  assert.match(post,/mollieCheckoutPlan=parseMollieCheckoutPlan\(resumedExistingOrder\.payment_instructions_snapshot/);
+  assert.match(post,/baseUrl:mollieCheckoutPlan\.baseUrl/);
+  assert.match(post,/locale:mollieCheckoutPlan\.locale,paymentMethodSet:mollieCheckoutPlan\.method/);
 });

@@ -376,7 +376,8 @@ test('checkout defaults to COD; hosted card checkout is capability-gated and doe
   assert.match(server, /createMollieCardPayment/);
   assert.match(server, /markProviderOrderPaid/);
   assert.match(server, /app\.post\('\/payments\/mollie\/webhook'/);
-  assert.match(providers, /method:\s*'creditcard'/);
+  assert.match(providers, /method:\s*mollieMethodParameter\(/);
+  assert.match(providers, /return \['creditcard','bancontact'\]/);
   assert.doesNotMatch(server, /webhooks\/stripe|createStripeCheckout|saveCheckoutSession/);
   assert.doesNotMatch(checkout, /name="cardNumber"|name="cvv"|name="cvc"/i);
 });
