@@ -515,3 +515,60 @@ export async function getMollieRefund({order,intent,refundId,apiKey,nodeEnv='dev
   const refund=await mollieRequest('payments/'+encodeURIComponent(intent.paymentId)+'/refunds/'+encodeURIComponent(refundId),{apiKey,nodeEnv});
   return parseVerifiedRefund(refund,intent,key,apiKey,refundId);
 }
+
+// Recover an unknown refund reference by reading the original payment's refunds.
+// Never follow a provider-supplied URL directly: validate its cursor and construct
+// the next request against the fixed Mollie origin and the original payment.
+const REFUND_RECOVERY_PAGE_SIZE=25;
+const REFUND_RECOVERY_MAX_PAGES=10;
+function refundRecoveryCursor(next,path){
+  if(!next||typeof next.href!=='string')throw new Error('REFUND_RECOVERY_PAGE_INVALID');
+  let url;
+  try{url=new URL(next.href);}catch{throw new Error('REFUND_RECOVERY_PAGE_INVALID');}
+  const keys=[...url.searchParams.keys()];
+  const cursor=url.searchParams.get('from');
+  if(url.origin!=='https://api.mollie.com'||url.username||url.password||url.hash||
+    url.pathname!=='/v2/'+path||keys.length!==2||url.searchParams.getAll('from').length!==1||
+    url.searchParams.getAll('limit').length!==1||url.searchParams.get('limit')!==String(REFUND_RECOVERY_PAGE_SIZE)||
+    !validMollieResourceId(cursor,'re'))throw new Error('REFUND_RECOVERY_PAGE_INVALID');
+  return cursor;
+}
+export async function findMollieRefundForIntent({order,intent,apiKey,nodeEnv='development'}={}){
+  const key=validateRefundIntent(intent,order);
+  apiKeyOrThrow(apiKey,nodeEnv);
+  const fingerprint=buildMollieCredentialFingerprint(apiKey);
+  if(intent.credentialFingerprint!==fingerprint||order.payment_credential_fingerprint!==fingerprint)throw new Error('REFUND_CREDENTIAL_CHANGED');
+  const path='payments/'+encodeURIComponent(intent.paymentId)+'/refunds';
+  const seenIds=new Set(),seenCursors=new Set();
+  let cursor=null,match=null;
+  for(let page=0;page<REFUND_RECOVERY_MAX_PAGES;page++){
+    const query=new URLSearchParams({limit:String(REFUND_RECOVERY_PAGE_SIZE)});
+    if(cursor)query.set('from',cursor);
+    const data=await mollieRequest(path+'?'+query.toString(),{apiKey,nodeEnv});
+    const rows=data._embedded?.refunds;
+    if(!Array.isArray(rows)||rows.length>REFUND_RECOVERY_PAGE_SIZE||
+      !Number.isSafeInteger(data.count)||data.count!==rows.length||
+      !data._links||typeof data._links!=='object'||Array.isArray(data._links))throw new Error('REFUND_RECOVERY_PAGE_INVALID');
+    for(const refund of rows){
+      if(!refund||refund.resource!=='refund'||!validMollieResourceId(refund.id,'re')||
+        refund.paymentId!==intent.paymentId||seenIds.has(refund.id))throw new Error('REFUND_RECOVERY_PAGE_INVALID');
+      assertMollieModeMatchesKey(refund,apiKey);
+      seenIds.add(refund.id);
+      if(refund.metadata?.shopEasyRefundKey===key){
+        const verified=parseVerifiedRefund(refund,intent,key,apiKey);
+        if(match)throw new Error('REFUND_RECOVERY_AMBIGUOUS');
+        match=verified;
+      }
+    }
+    const next=data._links.next;
+    if(next==null){
+      // A list response is not enough to finalize a refund. Read the matched
+      // resource again, and validate its exact amount, metadata and identity.
+      return match?getMollieRefund({order,intent,refundId:match.id,apiKey,nodeEnv}):null;
+    }
+    cursor=refundRecoveryCursor(next,path);
+    if(!rows.length||seenCursors.has(cursor))throw new Error('REFUND_RECOVERY_PAGE_INVALID');
+    seenCursors.add(cursor);
+  }
+  throw new Error('REFUND_RECOVERY_PAGE_LIMIT');
+}
