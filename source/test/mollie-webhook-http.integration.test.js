@@ -21,7 +21,7 @@ test('HTTP webhook verifies provider proof, rejects malformed and cross-order ev
   globalThis.fetch=async(url,init)=>{
     requests++;
     assert.equal(init.method,'GET');
-    assert.equal(init.headers.Authorization,'Bearer test_webhookFixtureOnly');
+    assert.equal(init.headers.Authorization,'Bearer '+process.env.MOLLIE_API_KEY);
     const address=new URL(String(url));
     assert.equal(address.origin,'https://api.mollie.com');
     const fixture=responses.get(address.pathname.split('/').pop());
@@ -67,6 +67,11 @@ test('HTTP webhook verifies provider proof, rejects malformed and cross-order ev
   assert.equal(await event(id),503);
   assert.equal((await store.getOrder(first.orderId)).status,'pending');
   responses.set(id,{body:payment(id,first,firstToken)});
+  process.env.MOLLIE_API_KEY='test_rotatedWebhookFixture';
+  assert.equal(await event(id),503);
+  assert.equal((await store.getOrder(first.orderId)).status,'pending');
+  assert.ok(!(await store.getOrder(first.orderId)).payment_reference);
+  process.env.MOLLIE_API_KEY='test_webhookFixtureOnly';
   assert.equal(await event(id),200);
   assert.equal((await store.getOrder(first.orderId)).status,'paid');
   assert.equal((await store.getOrder(first.orderId)).payment_reference,id);

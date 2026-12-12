@@ -60,7 +60,7 @@ import { readShopFilters, normalizeCatalogSort } from './shop-filters.js';
 import { normalizeAppearance, appearanceCss, APPEARANCE_SWITCHES, validPrimary, safeHex, allowedFonts } from './store-appearance.js';
 import { emailAddress, validActionToken, subscribeNewsletter, confirmNewsletter, unsubscribeNewsletter, createStockAlert, confirmStockAlert, claimStockAlerts, finishStockAlert, userCanReview, submitVerifiedReview, visibleReviews, reviewSummary, pendingReviews, reviewModerationRevision, reviewModerationCounts, moderateReview, createNewsletterCampaign, listNewsletterCampaigns, newsletterSubscriberCount, newsletterSubscriberActive, claimNewsletterBatch, finishNewsletterDelivery } from './customer-engagement.js';
 import { parseShippingZoneRules, parseTaxRules, selectCommerceRule, calculateConfiguredTax, normalizeCommerceRuleText, normalizeCommerceDestinationValue, normalizeCommercePostalCode } from './commerce-rules.js';
-import { PAYMENT_MODES, PAYMENT_PROVIDER_IDS, PAYMENT_PROVIDER_DIRECTORY, MERCHANT_COUNTRY_OPTIONS, getPaymentProviderStatus, normalizePaymentMode, normalizePaymentProvider, createMollieCardPayment, getMolliePayment, validateMolliePaymentForOrder, parseProviderAmount, parseMollieFinancialSnapshot, buildMollieCredentialFingerprint, resolveMollieNodeEnvironment, validateMollieRecoveryForOrder, buildMollieCheckoutPlan, parseMollieCheckoutPlan } from './services/payment-providers.js';
+import { PAYMENT_MODES, PAYMENT_PROVIDER_IDS, PAYMENT_PROVIDER_DIRECTORY, MERCHANT_COUNTRY_OPTIONS, getPaymentProviderStatus, normalizePaymentMode, normalizePaymentProvider, createMollieCardPayment, getMolliePayment, validateMolliePaymentForOrder, parseProviderAmount, parseMollieFinancialSnapshot, buildMollieCredentialFingerprint, resolveMollieNodeEnvironment, validateMollieRecoveryForOrder, buildMollieCheckoutPlan, parseMollieCheckoutPlan, assertMolliePaymentCredentialMatchesOrder } from './services/payment-providers.js';
 import { normalizeBankTransferConfig, parseBankTransferSnapshot, normalizeBankTransactionReference } from './services/bank-transfer.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -908,6 +908,9 @@ async function readPaymentConfiguration() {
 
 async function refreshMollieFinancialSnapshot(order,payment,actorUserId=null) {
   if(!validateMolliePaymentForOrder(payment,order)) throw new Error('PAYMENT_REFERENCE_MISMATCH');
+  // A rotated credential requires explicit merchant reconciliation. Neither a
+  // successful GET nor a matching payment ID authorizes another merchant key.
+  assertMolliePaymentCredentialMatchesOrder(payment,order);
   // Persist the provider's current financial position. A `paid` status alone does
   // not prove that no later refund or chargeback exists. Unknown/malformed amounts
   // fail closed, and this helper does not alter order fulfilment/status.
@@ -2283,6 +2286,7 @@ app.post('/payments/mollie/webhook',paymentWebhookLimiter,async(req,res)=>{
           if(candidate&&candidate.status==='pending'&&candidate.payment_provider==='mollie'&&
              (candidateHasNoReference||candidateReferenceMatches)&&
              validateMollieRecoveryForOrder(payment,candidate)) {
+            assertMolliePaymentCredentialMatchesOrder(payment,candidate);
             const checkoutUrl=isTrustedMollieCheckoutUrl(payment?._links?.checkout?.href)?payment._links.checkout.href:null;
             const attached=await attachReconciledMolliePaymentReference(candidate.id,paymentId,checkoutUrl);
             if(attached) order=await getOrder(candidate.id);
@@ -3473,6 +3477,7 @@ app.post('/admin/orders/reconcile-mollie-payment',requireManager,verifyCsrf,asyn
   try {
     const payment=await getMolliePayment(paymentId,{apiKey:process.env.MOLLIE_API_KEY,nodeEnv:paymentNodeEnvironment()});
     if(!validateMollieRecoveryForOrder(payment,order)) throw new Error('PAYMENT_REFERENCE_MISMATCH');
+    assertMolliePaymentCredentialMatchesOrder(payment,order);
     const state=String(payment.status||'').toLowerCase();
     if(!['open','pending','authorized','paid','canceled','expired','failed'].includes(state)) throw new Error('PAYMENT_STATUS_NOT_RECONCILABLE');
     const checkoutUrl=isTrustedMollieCheckoutUrl(payment?._links?.checkout?.href)?payment._links.checkout.href:null;

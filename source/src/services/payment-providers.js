@@ -366,12 +366,25 @@ export async function createMollieCardPayment({ orderId, totalMinorUnits, curren
   return Object.freeze({ id:paymentId, checkoutUrl, status:String(payment.status || 'open'), amount:payment.amount, metadata:payment.metadata });
 }
 
+// Bind the actual verified response object to the credential used for its GET.
+// A WeakMap is private process state, not a field supplied by Mollie or a browser.
+// Never expose or store the API key itself on the returned payment object.
+const verifiedMolliePaymentCredentials=new WeakMap();
+export function assertMolliePaymentCredentialMatchesOrder(payment,order){
+  const fingerprint=verifiedMolliePaymentCredentials.get(payment);
+  if(!fingerprint||order?.payment_provider!=='mollie'||typeof order.payment_credential_fingerprint!=='string'||
+    order.payment_credential_fingerprint!==fingerprint)throw new Error('PAYMENT_CREDENTIAL_CHANGED');
+}
 export async function getMolliePayment(paymentId, { apiKey, nodeEnv='development' }={}) {
   const id = typeof paymentId === 'string' ? paymentId.trim() : '';
   if (id.length > 80 || !/^tr_[A-Za-z0-9]+$/.test(id)) throw new Error('PAYMENT_REFERENCE_INVALID');
-  const payment = await mollieRequest(`payments/${encodeURIComponent(id)}`, { apiKey, nodeEnv });
+  // Capture the validated credential before awaiting I/O, not from a later
+  // environment read that could disagree with the actual HTTP request.
+  const key=apiKeyOrThrow(apiKey,nodeEnv);
+  const payment = await mollieRequest(`payments/${encodeURIComponent(id)}`, { apiKey:key, nodeEnv });
   if (payment.id !== id || !MOLLIE_PAYMENT_STATES.has(payment.status)) throw new Error('PAYMENT_PROVIDER_INVALID_RESPONSE');
-  assertMollieModeMatchesKey(payment,apiKey);
+  assertMollieModeMatchesKey(payment,key);
+  verifiedMolliePaymentCredentials.set(payment,buildMollieCredentialFingerprint(key));
   return payment;
 }
 

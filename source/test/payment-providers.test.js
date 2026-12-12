@@ -5,7 +5,7 @@ import {
   PAYMENT_MODES, PAYMENT_PROVIDER_DIRECTORY, MOLLIE_MERCHANT_COUNTRIES,
   getPaymentProviderStatus, isPublicHttpsBaseUrl, normalizePaymentMode,
   normalizePaymentProvider, formatProviderAmount, parseProviderAmount,
-  createMollieCardPayment, getMolliePayment, validateMolliePaymentForOrder, buildMollieIdempotencyKey, buildMollieCredentialFingerprint, resolveMollieNodeEnvironment, validateMollieRecoveryForOrder, buildMollieCheckoutPlan, parseMollieCheckoutPlan
+  createMollieCardPayment, getMolliePayment, validateMolliePaymentForOrder, buildMollieIdempotencyKey, buildMollieCredentialFingerprint, resolveMollieNodeEnvironment, validateMollieRecoveryForOrder, buildMollieCheckoutPlan, parseMollieCheckoutPlan, assertMolliePaymentCredentialMatchesOrder
 } from '../src/services/payment-providers.js';
 
 const valid = {
@@ -452,5 +452,28 @@ test('Mollie create and lookup reject malformed response status, mode, amount, o
     }
     globalThis.fetch=async()=>new Response(JSON.stringify({...base,mode:['test']}),{status:200});
     await assert.rejects(()=>getMolliePayment(base.id,{apiKey:options.apiKey}),/PAYMENT_PROVIDER_MODE_MISMATCH/);
+  }finally{globalThis.fetch=original;}
+});
+
+test('provider lookup provenance binds the actual response to the original order credential without exposing the secret',async()=>{
+  const original=globalThis.fetch;
+  const key='test_originalCredentialFixture',rotated='test_rotatedCredentialFixture';
+  const fingerprint=buildMollieCredentialFingerprint(key);
+  const payload={id:'tr_credentialFixture',mode:'test',status:'paid',payment_credential_fingerprint:fingerprint};
+  const order={payment_provider:'mollie',payment_credential_fingerprint:fingerprint};
+  try{
+    globalThis.fetch=async(url,init)=>{
+      assert.ok([key,rotated].some(k=>init.headers.Authorization==='Bearer '+k));
+      return new Response(JSON.stringify(payload),{status:200});
+    };
+    const verified=await getMolliePayment(payload.id,{apiKey:key});
+    assert.doesNotThrow(()=>assertMolliePaymentCredentialMatchesOrder(verified,order));
+    assert.deepEqual(verified,payload);
+    assert.ok(!JSON.stringify(verified).includes(key));
+    assert.throws(()=>assertMolliePaymentCredentialMatchesOrder({...verified},order),/PAYMENT_CREDENTIAL_CHANGED/);
+    const other=await getMolliePayment(payload.id,{apiKey:rotated});
+    assert.throws(()=>assertMolliePaymentCredentialMatchesOrder(other,order),/PAYMENT_CREDENTIAL_CHANGED/);
+    assert.throws(()=>assertMolliePaymentCredentialMatchesOrder(verified,{...order,payment_credential_fingerprint:''}),/PAYMENT_CREDENTIAL_CHANGED/);
+    assert.throws(()=>assertMolliePaymentCredentialMatchesOrder(verified,{...order,payment_provider:'cash_on_delivery'}),/PAYMENT_CREDENTIAL_CHANGED/);
   }finally{globalThis.fetch=original;}
 });

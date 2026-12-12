@@ -39,7 +39,7 @@ export async function verifyMollieCheckoutHttp(store,run){
     globalThis.fetch=async(url,init)=>{
       const u=new URL(String(url));
       assert.equal(u.origin,'https://api.mollie.com');
-      assert.equal(init.headers.Authorization,'Bearer '+apiKey);
+      assert.equal(init.headers.Authorization,'Bearer '+process.env.MOLLIE_API_KEY);
       assert.equal(init.redirect,'error');
       calls.push({method:init.method,path:u.pathname});
       if(init.method==='POST'&&u.pathname==='/v2/payments'){
@@ -126,9 +126,26 @@ export async function verifyMollieCheckoutHttp(store,run){
     assert.equal((await store.getOrder(id)).status,'pending');
     payment.status='paid';
     payment.amountRefunded={currency:'EUR',value:'0.00'};
+    // Even a well-formed paid response under a different credential is not
+    // sufficient to settle or reconcile this original payment.
+    process.env.MOLLIE_API_KEY='test_rotatedCheckoutFixture';
+    assert.equal((await webhook(reference)).status,503);
+    assert.equal((await store.getOrder(id)).status,'pending');
+    assert.equal((await request(success,first,{extraCookie:proof})).status,200);
+    assert.equal((await store.getOrder(id)).status,'pending');
+    const reconcile=await request('/admin/orders/reconcile-mollie-payment',manager,{fields:{id:String(id),paymentId:reference}});
+    assert.match(reconcile.location,/statusError=mollie-reconcile/);
+    assert.equal((await store.getOrder(id)).status,'pending');
+    process.env.MOLLIE_API_KEY=apiKey;
     assert.equal((await webhook(reference)).status,200);
     assert.equal((await webhook(reference)).status,200);
     assert.equal((await store.getOrder(id)).status,'paid');
+    process.env.MOLLIE_API_KEY='test_rotatedCheckoutFixture';
+    assert.match((await manage(id,'processing')).location,/statusError=mollie-financials/);
+    const refreshed=await request('/admin/orders/refresh-mollie-financials',manager,{fields:{id:String(id)}});
+    assert.match(refreshed.location,/statusError=mollie-financials/);
+    assert.equal((await store.getOrder(id)).status,'paid');
+    process.env.MOLLIE_API_KEY=apiKey;
     assert.equal((await store.listOrderStatusHistory(id)).filter(event=>event.to_status==='paid').length,1);
     assert.deepEqual(await stock(),[5,1]);
     for(const status of ['processing','shipped','completed']){
