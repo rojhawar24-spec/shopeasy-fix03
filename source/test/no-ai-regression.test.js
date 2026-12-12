@@ -31,7 +31,7 @@ test('ordinary catalogue search and autocomplete retain the database-backed quer
  assert.ok(start>=0&&end>start);
  const route=server.slice(start,end);
  assert.match(route,/cleanText\(req\.query\.search,80\)/);
- assert.match(route,/const productQuery=\{search,category,sort,onlyActive:true,minPriceCents:filters\.minPriceCents,maxPriceCents:filters\.maxPriceCents,inStockOnly:filters\.inStockOnly\}/);
+ assert.match(route,/const productQuery=\{search,category,sort,onlyActive:true,minPriceCents:filters\.minPriceCents,maxPriceCents:filters\.maxPriceCents,inStockOnly:filters\.inStockOnly,now:new Date\(\)\}/);
  assert.match(route,/countProducts\(productQuery\)/);
  assert.match(route,/listProducts\(\{\.\.\.productQuery,limit:pageSize\+1,offset\}\)/);
  assert.match(route,/boundedPage/);

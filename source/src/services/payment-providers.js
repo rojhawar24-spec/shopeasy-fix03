@@ -305,9 +305,10 @@ export async function createMollieCardPayment({ orderId, totalMinorUnits, curren
   const amount = formatProviderAmount(totalMinorUnits, currencyCode);
   const origin = new URL(String(baseUrl).trim()).origin;
   const id = Number(orderId);
+  const checkoutKey = buildMollieIdempotencyKey(clientToken);
   const safeLocale = ({en:'en_US',ckb:'en_GB',ar:'en_GB',nl:'nl_BE',fr:'fr_BE'})[String(locale || '').toLowerCase()] || 'en_US';
   const payment = await mollieRequest('payments', {
-    apiKey, nodeEnv, method:'POST', idempotencyKey:buildMollieIdempotencyKey(clientToken),
+    apiKey, nodeEnv, method:'POST', idempotencyKey:checkoutKey,
     body: {
       amount: { currency:currencyCode, value:amount },
       description: `ShopEasy order #${id}`,
@@ -316,13 +317,13 @@ export async function createMollieCardPayment({ orderId, totalMinorUnits, curren
       cancelUrl: `${origin}/checkout/success?order=${id}&payment=cancelled`,
       webhookUrl: `${origin}/payments/mollie/webhook`,
       locale: safeLocale,
-      metadata: { shopEasyOrderId:String(id) }
+      metadata: { shopEasyOrderId:String(id), shopEasyCheckoutKey:checkoutKey }
     }
   });
   assertMollieModeMatchesKey(payment, apiKey);
-  const paymentId = String(payment.id || '');
+  const paymentId = typeof payment.id === 'string' ? payment.id : '';
   const checkoutUrl = parseCheckoutUrl(payment?._links?.checkout?.href);
-  if (!/^tr_[A-Za-z0-9]+$/.test(paymentId) || !['open','pending'].includes(String(payment.status||'')) || !checkoutUrl || String(payment.amount?.currency || '').toUpperCase() !== currencyCode || String(payment.amount?.value || '') !== amount || String(payment.metadata?.shopEasyOrderId || '') !== String(id)) {
+  if (paymentId.length > 80 || !/^tr_[A-Za-z0-9]+$/.test(paymentId) || !['open','pending'].includes(String(payment.status||'')) || !checkoutUrl || String(payment.amount?.currency || '').toUpperCase() !== currencyCode || String(payment.amount?.value || '') !== amount || String(payment.metadata?.shopEasyOrderId || '') !== String(id) || payment.metadata?.shopEasyCheckoutKey !== checkoutKey) {
     throw new Error('PAYMENT_PROVIDER_INVALID_RESPONSE');
   }
   return Object.freeze({ id:paymentId, checkoutUrl, status:String(payment.status || 'open'), amount:payment.amount, metadata:payment.metadata });
@@ -365,8 +366,30 @@ export function parseMollieFinancialSnapshot(payment, expectedCurrency) {
 export function validateMolliePaymentForOrder(payment, order) {
   if (!payment || !order || String(payment.id || '') !== String(order.payment_reference || '') || order.payment_provider !== 'mollie') return false;
   if (String(payment.metadata?.shopEasyOrderId || '') !== String(order.id)) return false;
+  // Existing orders with an already persisted reference may predate this metadata.
+  // If a checkout proof is present, it must always match the original order.
+  if (Object.hasOwn(payment.metadata || {},'shopEasyCheckoutKey') && !matchesMollieCheckoutKey(payment,order)) return false;
   const currency = String(order.currency || '').toUpperCase();
   if (String(payment.amount?.currency || '').toUpperCase() !== currency || !isValidCurrency(currency)) return false;
   try { return parseProviderAmount(payment.amount?.value, currency) === Number(order.total_cents); }
   catch { return false; }
+}
+
+function matchesMollieCheckoutKey(payment,order) {
+  try {
+    return typeof payment?.metadata?.shopEasyCheckoutKey==='string' &&
+      payment.metadata.shopEasyCheckoutKey===buildMollieIdempotencyKey(order.client_token);
+  } catch { return false; }
+}
+
+// An unbound order number and amount can coincide across installations using
+// one merchant profile. Require the provider-returned opaque checkout proof
+// before attaching any previously unknown payment reference. A legacy order
+// with an already stored matching reference remains verifiable.
+export function validateMollieRecoveryForOrder(payment,order) {
+  if(!order||order.status!=='pending'||typeof payment?.id!=='string'||payment.id.length>80||!/^tr_[A-Za-z0-9]+$/.test(payment.id))return false;
+  const existing=String(order.payment_reference||'').trim();
+  if(existing&&existing!==payment.id)return false;
+  if(!existing&&!matchesMollieCheckoutKey(payment,order))return false;
+  return validateMolliePaymentForOrder(payment,{...order,payment_reference:payment.id});
 }

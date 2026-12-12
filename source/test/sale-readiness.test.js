@@ -577,7 +577,7 @@ test('catalog and manager pagination are bounded by actual result counts, not ar
   assert.match(server, /const pages=Math\.max\(1,Math\.ceil\(Math\.max\(0,Number\(total\)\|\|0\)\/pageSize\)\)/);
   const shopRoute = server.match(/app\.get\('\/shop',[\s\S]*?\n\}\);/);
   assert.ok(shopRoute, 'shop route should be present');
-  assert.match(shopRoute[0], /const resultCount=await countProducts/);
+  assert.match(shopRoute[0], /const \[resultCount,categoryRows\]=await Promise\.all\(\[countProducts\(productQuery\),listStorefrontCategories\(\)\]\)/);
   assert.match(shopRoute[0], /page=boundedPage\(req\.query\.page,resultCount,pageSize\)/);
   for (const route of ['/admin/products', '/admin/orders', '/admin/customers']) {
     const start = server.indexOf(`app.get('${route}'`);

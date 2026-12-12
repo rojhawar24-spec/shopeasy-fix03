@@ -58,7 +58,7 @@ import { readShopFilters, normalizeCatalogSort } from './shop-filters.js';
 import { normalizeAppearance, appearanceCss, APPEARANCE_SWITCHES, validPrimary, safeHex, allowedFonts } from './store-appearance.js';
 import { emailAddress, validActionToken, subscribeNewsletter, confirmNewsletter, unsubscribeNewsletter, createStockAlert, confirmStockAlert, claimStockAlerts, finishStockAlert, userCanReview, submitVerifiedReview, visibleReviews, reviewSummary, pendingReviews, reviewModerationRevision, reviewModerationCounts, moderateReview, createNewsletterCampaign, listNewsletterCampaigns, newsletterSubscriberCount, newsletterSubscriberActive, claimNewsletterBatch, finishNewsletterDelivery } from './customer-engagement.js';
 import { parseShippingZoneRules, parseTaxRules, selectCommerceRule, calculateConfiguredTax, normalizeCommerceRuleText, normalizeCommerceDestinationValue, normalizeCommercePostalCode } from './commerce-rules.js';
-import { PAYMENT_MODES, PAYMENT_PROVIDER_IDS, PAYMENT_PROVIDER_DIRECTORY, MERCHANT_COUNTRY_OPTIONS, getPaymentProviderStatus, normalizePaymentMode, normalizePaymentProvider, createMollieCardPayment, getMolliePayment, validateMolliePaymentForOrder, parseProviderAmount, parseMollieFinancialSnapshot, buildMollieCredentialFingerprint, resolveMollieNodeEnvironment } from './services/payment-providers.js';
+import { PAYMENT_MODES, PAYMENT_PROVIDER_IDS, PAYMENT_PROVIDER_DIRECTORY, MERCHANT_COUNTRY_OPTIONS, getPaymentProviderStatus, normalizePaymentMode, normalizePaymentProvider, createMollieCardPayment, getMolliePayment, validateMolliePaymentForOrder, parseProviderAmount, parseMollieFinancialSnapshot, buildMollieCredentialFingerprint, resolveMollieNodeEnvironment, validateMollieRecoveryForOrder } from './services/payment-providers.js';
 import { normalizeBankTransferConfig, parseBankTransferSnapshot } from './services/bank-transfer.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -2279,7 +2279,7 @@ app.post('/payments/mollie/webhook',paymentWebhookLimiter,async(req,res)=>{
           const candidateReferenceMatches=String(candidate?.payment_reference||'')===paymentId;
           if(candidate&&candidate.status==='pending'&&candidate.payment_provider==='mollie'&&
              (candidateHasNoReference||candidateReferenceMatches)&&
-             validateMolliePaymentForOrder(payment,{...candidate,payment_reference:paymentId})) {
+             validateMollieRecoveryForOrder(payment,candidate)) {
             const checkoutUrl=isTrustedMollieCheckoutUrl(payment?._links?.checkout?.href)?payment._links.checkout.href:null;
             const attached=await attachReconciledMolliePaymentReference(candidate.id,paymentId,checkoutUrl);
             if(attached) order=await getOrder(candidate.id);
@@ -3394,16 +3394,15 @@ app.post('/admin/orders/refresh-mollie-financials',requireManager,verifyCsrf,asy
 });
 app.post('/admin/orders/reconcile-mollie-payment',requireManager,verifyCsrf,async(req,res)=>{
   const id=validId(req.body.id)?Number(req.body.id):null;
-  const paymentId=cleanText(req.body.paymentId,80);
+  const paymentId=typeof req.body.paymentId==='string'?req.body.paymentId.trim():'';
   if(!id) return res.redirect(303,'/admin/orders');
   const order=await getOrder(id);
   if(!order) return res.redirect(303,'/admin/orders');
   if(order.status!=='pending'||order.payment_provider!=='mollie') return res.redirect(303,`/admin/orders/${id}?statusError=mollie-reconcile`);
-  if(!/^tr_[A-Za-z0-9]+$/.test(paymentId)) return res.redirect(303,`/admin/orders/${id}?statusError=mollie-reconcile`);
+  if(paymentId.length>80||!/^tr_[A-Za-z0-9]+$/.test(paymentId)) return res.redirect(303,`/admin/orders/${id}?statusError=mollie-reconcile`);
   try {
     const payment=await getMolliePayment(paymentId,{apiKey:process.env.MOLLIE_API_KEY,nodeEnv:paymentNodeEnvironment()});
-    const candidate={...order,payment_reference:payment.id,payment_provider:'mollie'};
-    if(!validateMolliePaymentForOrder(payment,candidate)) throw new Error('PAYMENT_REFERENCE_MISMATCH');
+    if(!validateMollieRecoveryForOrder(payment,order)) throw new Error('PAYMENT_REFERENCE_MISMATCH');
     const state=String(payment.status||'').toLowerCase();
     if(!['open','pending','authorized','paid','canceled','expired','failed'].includes(state)) throw new Error('PAYMENT_STATUS_NOT_RECONCILABLE');
     const checkoutUrl=isTrustedMollieCheckoutUrl(payment?._links?.checkout?.href)?payment._links.checkout.href:null;

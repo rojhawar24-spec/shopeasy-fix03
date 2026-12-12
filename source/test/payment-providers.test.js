@@ -5,7 +5,7 @@ import {
   PAYMENT_MODES, PAYMENT_PROVIDER_DIRECTORY, MOLLIE_MERCHANT_COUNTRIES,
   getPaymentProviderStatus, isPublicHttpsBaseUrl, normalizePaymentMode,
   normalizePaymentProvider, formatProviderAmount, parseProviderAmount,
-  createMollieCardPayment, getMolliePayment, validateMolliePaymentForOrder, buildMollieIdempotencyKey, buildMollieCredentialFingerprint, resolveMollieNodeEnvironment
+  createMollieCardPayment, getMolliePayment, validateMolliePaymentForOrder, buildMollieIdempotencyKey, buildMollieCredentialFingerprint, resolveMollieNodeEnvironment, validateMollieRecoveryForOrder
 } from '../src/services/payment-providers.js';
 
 const valid = {
@@ -136,7 +136,7 @@ test('Mollie hosted checkout request uses exact server amount, supported locale,
       mode: 'test',
       status: 'open',
       amount: { currency: 'EUR', value: '12.34' },
-      metadata: { shopEasyOrderId: '41' },
+      metadata: { shopEasyOrderId: '41', shopEasyCheckoutKey: buildMollieIdempotencyKey('abcdefgh12345678_abcdefgh12345678') },
       _links: { checkout: { href: 'https://www.mollie.com/checkout/select-method/example' } }
     }), { status: 201, headers: { 'content-type': 'application/json' } });
   };
@@ -160,7 +160,8 @@ test('Mollie hosted checkout request uses exact server amount, supported locale,
     assert.equal(body.redirectUrl, 'https://shop.example.com/checkout/success?order=41&payment=return');
     assert.equal(body.cancelUrl, 'https://shop.example.com/checkout/success?order=41&payment=cancelled');
     assert.equal(body.webhookUrl, 'https://shop.example.com/payments/mollie/webhook');
-    assert.deepEqual(body.metadata, { shopEasyOrderId: '41' });
+    assert.deepEqual(body.metadata, { shopEasyOrderId: '41', shopEasyCheckoutKey:buildMollieIdempotencyKey('abcdefgh12345678_abcdefgh12345678') });
+    assert.notEqual(body.metadata.shopEasyCheckoutKey,'abcdefgh12345678_abcdefgh12345678');
 
     // The Dutch UI is specifically nl-BE in ShopEasy. Mollie explicitly supports
     // nl_BE, so never silently send Belgian Dutch customers to an English page.
@@ -348,5 +349,30 @@ test('Mollie response identifiers must be strings and key whitespace is normaliz
     await assert.rejects(()=>getMolliePayment('tr_AbC123xyz',{apiKey:'test_example123'}),/PAYMENT_PROVIDER_INVALID_RESPONSE/);
     globalThis.fetch=async()=>new Response(JSON.stringify({id:'tr_AbC123xyz',mode:'test',status:'paid'}),{status:200});
     assert.equal((await getMolliePayment('tr_AbC123xyz',{apiKey:' test_example123 '})).status,'paid');
+  }finally{globalThis.fetch=originalFetch;}
+});
+
+test('unbound payment recovery needs checkout proof, but bound legacy payments remain verifiable',()=>{
+  const token='recovery-fixture-checkout-token-01';
+  const order={id:41,status:'pending',client_token:token,payment_provider:'mollie',payment_reference:null,currency:'EUR',total_cents:1234};
+  const payment={id:'tr_recoveryFixture',metadata:{shopEasyOrderId:'41',shopEasyCheckoutKey:buildMollieIdempotencyKey(token)},amount:{currency:'EUR',value:'12.34'}};
+  const legacy={...payment,metadata:{shopEasyOrderId:'41'}};
+  assert.equal(validateMollieRecoveryForOrder(payment,order),true);
+  assert.equal(validateMollieRecoveryForOrder(legacy,order),false);
+  assert.equal(validateMollieRecoveryForOrder({...payment,metadata:{...payment.metadata,shopEasyCheckoutKey:buildMollieIdempotencyKey('another-fixture-checkout-token-01')}},order),false);
+  assert.equal(validateMollieRecoveryForOrder(payment,{...order,status:'cancelled'}),false);
+  assert.equal(validateMollieRecoveryForOrder(payment,{...order,payment_reference:'tr_other'}),false);
+  assert.equal(validateMollieRecoveryForOrder(legacy,{...order,payment_reference:payment.id}),true);
+  assert.equal(validateMollieRecoveryForOrder({...payment,amount:{currency:'EUR',value:'12.35'}},order),false);
+});
+test('new payment creation refuses a response that omits or changes checkout proof',async()=>{
+  const originalFetch=globalThis.fetch;
+  try {
+    const base={id:'tr_AbC123xyz',mode:'test',status:'open',amount:{currency:'EUR',value:'12.34'},_links:{checkout:{href:'https://www.mollie.com/checkout/example'}}};
+    const options={orderId:41,totalMinorUnits:1234,currency:'EUR',baseUrl:'https://shop.example.com',apiKey:'test_example123',clientToken:'abcdefgh12345678_abcdefgh12345678'};
+    for(const metadata of [{shopEasyOrderId:'41'},{shopEasyOrderId:'41',shopEasyCheckoutKey:'0'.repeat(64)}]){
+      globalThis.fetch=async()=>new Response(JSON.stringify({...base,metadata}),{status:201});
+      await assert.rejects(()=>createMollieCardPayment(options),/PAYMENT_PROVIDER_INVALID_RESPONSE/);
+    }
   }finally{globalThis.fetch=originalFetch;}
 });
