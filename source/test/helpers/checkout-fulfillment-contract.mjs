@@ -64,4 +64,88 @@ export async function verifyCheckoutFulfillmentContract(store,run){
   assert.equal(Number(final.orders.total),Number(before.orders.total)+1);
   assert.equal(Number(final.orders.revenue),Number(before.orders.revenue)+Number(ordinary.total));
   assert.equal(Number(final.testOrders.pending),Number(before.testOrders.pending));
+  await verifyGiftCardTenderContract(store,run,managerId);
+}
+
+// Shared SQLite/PostgreSQL contract; all credit and orders are disposable.
+async function verifyGiftCardTenderContract(store,run,managerId){
+  const previous=await store.getSetting('feature_gift_cards_enabled','0');
+  try{
+    await store.setSetting('feature_gift_cards_enabled','1');
+    const product=await run('INSERT INTO products(name,slug,sku,price_cents,stock,active) VALUES(?,?,?,?,?,?)',
+      ['Gift tender fixture','gift-tender-ci-fixture','GIFT-TENDER-CI',1200,5,1]);
+    const productId=product.lastInsertRowid;
+    const issue=(amountCents,extra={})=>store.issueGiftCard({amountCents,currency:'EUR',managerId,...extra});
+    const exact=await issue(1200),low=await issue(1199),expired=await issue(1200,{expiresAt:'2000-01-01T00:00:00.000Z'}),
+      inactive=await issue(1200),foreign=await issue(1200,{currency:'USD'}),reusable=await issue(2400);
+    await run('UPDATE gift_cards SET active=0 WHERE id=?',[inactive.id]);
+    const base={userId:null,email:'gift-tender-ci@example.invalid',customerPhone:'+32412345678',
+      items:[{productId,quantity:1}],shipping:{name:'Fixture buyer',address:'Fixture street 1',city:'Brussels',postalCode:'1000',country:'BE'},
+      currency:'EUR',paymentProvider:'gift_card',termsAcceptedAt:new Date().toISOString()};
+    const token=n=>'gift-tender-contract-order-'+n;
+    const create=(code,n,extra={})=>store.createOrderAtomic({...base,giftCardCode:code,clientToken:token(n),...extra});
+    const stock=async()=>{const p=await store.getProductById(productId);return [Number(p.stock),Number(p.reserved_stock)];};
+    const balance=async card=>Number((await store.listGiftCards()).find(row=>Number(row.id)===Number(card.id)).balance_cents);
+    const redeem=async card=>(await store.getGiftCardLedger(card.id)).filter(row=>row.event==='redeem');
+    const rejected=async(code,n,pattern,extra={})=>{
+      const before=await stock();
+      await assert.rejects(()=>create(code,n,extra),pattern);
+      assert.equal(await store.getOrderByClientToken(token(n)),undefined);
+      assert.deepEqual(await stock(),before);
+    };
+    await store.setSetting('feature_gift_cards_enabled','0');
+    await rejected(exact.code,'disabled',/GIFT_CARD_DISABLED/);
+    await store.setSetting('feature_gift_cards_enabled','1');
+    await rejected('invalid','invalid',/GIFT_CARD_INVALID/);
+    await rejected('SEGC-'+'0'.repeat(48),'unknown',/GIFT_CARD_BALANCE/);
+    await rejected(low.code,'insufficient',/GIFT_CARD_BALANCE/);
+    await rejected(expired.code,'expired',/GIFT_CARD_BALANCE/);
+    await rejected(inactive.code,'inactive',/GIFT_CARD_BALANCE/);
+    await rejected(foreign.code,'currency',/GIFT_CARD_BALANCE/);
+    await rejected(exact.code,'mixed',/GIFT_CARD_UNEXPECTED/,{paymentProvider:'cash_on_delivery'});
+    for(const [card,expected] of [[exact,1200],[low,1199],[expired,1200],[inactive,1200],[foreign,1200],[reusable,2400]]){
+      assert.equal(await balance(card),expected);
+      assert.equal((await redeem(card)).length,0);
+    }
+    assert.deepEqual(await stock(),[5,0]);
+    // Two distinct checkouts compete for exactly one payment's worth of credit.
+    const race=await Promise.allSettled([create(exact.code,'race-a'),create(exact.code,'race-b')]);
+    assert.equal(race.filter(outcome=>outcome.status==='fulfilled').length,1);
+    const winner=race.find(outcome=>outcome.status==='fulfilled').value;
+    const winnerToken=race[0].status==='fulfilled'?'race-a':'race-b';
+    const loserToken=winnerToken==='race-a'?'race-b':'race-a';
+    assert.equal(await store.getOrderByClientToken(token(loserToken)),undefined);
+    assert.equal(await balance(exact),0);
+    assert.equal((await redeem(exact)).length,1);
+    const paid=await store.getOrder(winner.orderId);
+    assert.equal(paid.status,'paid');
+    assert.equal(paid.payment_reference,'gift_card:'+winner.orderId);
+    assert.equal(Number(paid.total_cents),1200);
+    assert.equal(Number(paid.discount_cents),0,'stored credit is tender, not a price discount');
+    assert.deepEqual(await stock(),[5,1]);
+    await assert.rejects(()=>create(exact.code,winnerToken),/IDEMPOTENCY_EXISTS/);
+    await rejected(exact.code,'exhausted',/GIFT_CARD_BALANCE/);
+    assert.equal((await redeem(exact)).length,1);
+    // Remaining card credit can pay another order without a negative balance.
+    const first=await create(reusable.code,'partial-a');
+    assert.equal(await balance(reusable),1200);
+    const second=await create(reusable.code,'partial-b');
+    assert.equal(await balance(reusable),0);
+    assert.equal((await redeem(reusable)).length,2);
+    await rejected(reusable.code,'partial-exhausted',/GIFT_CARD_BALANCE/);
+    assert.deepEqual(await stock(),[5,3]);
+    for(const created of [winner,first,second]){
+      for(const status of ['processing','shipped','completed'])assert.equal(await store.setOrderStatus(created.orderId,status,managerId),true);
+      assert.equal(await store.setOrderStatus(created.orderId,'completed',managerId),false);
+    }
+    assert.deepEqual(await stock(),[2,0]);
+    const refunded=await store.refundGiftCardOrderCredit({orderId:first.orderId,managerId,reason:'Synthetic full gift tender refund'});
+    assert.equal(refunded.refunded,true);
+    assert.equal(refunded.amountCents,1200);
+    assert.equal(await balance(reusable),1200);
+    assert.equal((await store.refundGiftCardOrderCredit({orderId:first.orderId,managerId,reason:'Repeated synthetic gift refund'})).alreadyRefunded,true);
+    assert.equal(await balance(reusable),1200);
+    assert.equal((await store.getGiftCardLedger(reusable.id)).filter(row=>row.event==='refund').length,1);
+    assert.deepEqual(await stock(),[2,0],'credit refund is not a physical return');
+  }finally{await store.setSetting('feature_gift_cards_enabled',previous);}
 }
