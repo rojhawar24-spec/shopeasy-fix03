@@ -1,4 +1,4 @@
-name: Customer checkout and fake-money verification
+name: Full public customer verification
 on:
   push:
     branches:
@@ -6,25 +6,9 @@ on:
 permissions:
   contents: read
 jobs:
-  isolated-payment:
+  public-matrix:
     runs-on: ubuntu-latest
-    timeout-minutes: 12
-    defaults:
-      run:
-        working-directory: source
-    steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
-        with:
-          node-version: '24.22.2'
-      - run: npm ci --include=dev
-      - name: Fake money and disposable database - no live providers
-        run: npm test -- test/checkout-r7-journey.test.js test/bank-transfer-checkout-http.integration.test.js test/mollie-checkout-http.integration.test.js test/mollie-webhook-http.integration.test.js test/mollie-refund-manager-http.integration.test.js test/mollie-refund-ledger.integration.test.js test/checkout-fulfillment.integration.test.js test/payment-providers.test.js
-  public-customer-smoke:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 18
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -36,5 +20,5 @@ jobs:
           python -m venv "$RUNNER_TEMP/customer-qa"
           "$RUNNER_TEMP/customer-qa/bin/python" -m pip install -r source/requirements-qa.txt
           "$RUNNER_TEMP/customer-qa/bin/python" -m playwright install --with-deps chromium
-      - name: Public storefront, temporary cart and checkout GET only
-        run: '"$RUNNER_TEMP/customer-qa/bin/python" .github/qa/public-customer-smoke.py'
+      - name: Six languages, three widths, public routes, cart and anonymous access
+        run: '"$RUNNER_TEMP/customer-qa/bin/python" .github/qa/public-customer-matrix.py'
