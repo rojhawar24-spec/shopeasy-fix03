@@ -28,8 +28,20 @@
     nav.dataset.mobileClosed=open?'false':'true';
     toggle.setAttribute('aria-expanded',String(open));
   };
-  const resize=()=>{toggle.hidden=!mobile.matches;search.hidden=false;setOpen(!mobile.matches);};
-  toggle.addEventListener('click',()=>setOpen(nav.dataset.mobileClosed==='true'));
+  const resize=()=>{
+    const active=document.activeElement;
+    const focusInside=active&&nav.contains?.(active)&&active!==nav&&active!==toggle;
+    toggle.hidden=!mobile.matches;
+    search.hidden=false;
+    setOpen(!mobile.matches);
+    if(mobile.matches&&focusInside)toggle.focus();
+    else if(!mobile.matches&&active===toggle)query.focus();
+  };
+  toggle.addEventListener('click',()=>{
+    const open=nav.dataset.mobileClosed==='true';
+    setOpen(open);
+    if(open)query.focus();else toggle.focus();
+  });
   query.addEventListener('input',filter);
   clear.addEventListener('click',()=>{query.value='';filter();query.focus();});
   nav.addEventListener('keydown',event=>{if(event.key==='Escape'&&mobile.matches&&nav.dataset.mobileClosed==='false'){event.preventDefault();setOpen(false);toggle.focus();}});

@@ -176,7 +176,7 @@ const footerFrench = {
 }; const footerText = value => footerLocales[locale]?.[value] || (locale === 'fr' && footerFrench[value]) || (typeof customerText === 'function' ? customerText(value) : value); %>
 <% if(typeof managerWorkspaceShell!=='undefined' && managerWorkspaceShell){ %></div><!-- /.admin-workspace-content --><% } %>
 </main>
-<% if(isAdminRoute){ %><div class="manager-quiet-footer" role="contentinfo"><span>ShopEasy Manager</span><span>Use <a href="/admin/products">Products</a> to manage the catalogue or <a href="/">View shop</a> to check the public design.</span></div><% } else { %><footer class="site-footer"><div class="container footer-grid">
+<% if(isAdminRoute){ const managerFooterText = message => typeof managerWorkspaceText === 'function' ? managerWorkspaceText(locale,message) : footerText(message); %><div class="manager-quiet-footer" role="contentinfo"><span><%= storeName %> · <%= managerFooterText('Overview') %></span><span><a href="/admin"><%= managerFooterText('Overview') %></a><% if(user?.role==='manager'){ %> · <a href="/admin/products"><%= managerFooterText('Products') %></a><% } %> · <a href="/shop"><%= managerFooterText('View shop') %></a></span></div><% } else { %><footer class="site-footer"><div class="container footer-grid">
   <div class="footer-brand"><strong translate="no" data-no-translate><%= storeName %></strong><p><%= checkoutCardEnabled
   ? footerText('Clear prices and payment options at checkout.')
   : footerText('Clear prices and available payment methods at checkout.') %></p></div>
@@ -269,7 +269,7 @@ const footerFrench = {
 <script src="/js/image-fallback.js?v=2.8.95-r28<%= typeof assetRevision === 'string' ? assetRevision : '' %>" defer></script>
 <% if(/^\/admin\/products\/(?:new|save|[0-9]+\/edit)$/.test(String(path||''))){ %><script src="/js/product-image-preview.js?v=2027-photo-queue-1<%= typeof assetRevision === 'string' ? assetRevision : '' %>" defer></script><% } %>
 <% if(String(path||'').startsWith('/product/')){ %><script src="/js/product-photo-zoom.js?v=2027-r28.fix03<%= typeof assetRevision === 'string' ? assetRevision : '' %>" defer></script><% } %>
-<% if(isAdminRoute){ %><script src="/js/manager-workspace-easy.js?v=1<%= typeof assetRevision === 'string' ? assetRevision : '' %>" defer></script><% } %>
+<% if(isAdminRoute){ %><script src="/js/manager-workspace-easy.js?v=11b<%= typeof assetRevision === 'string' ? assetRevision : '' %>" defer></script><% } %>
 <% if(String(path||'').startsWith('/admin/products')){ %><script src="/js/manager-products-easy.js?v=1<%= typeof assetRevision === 'string' ? assetRevision : '' %>" defer></script><% } %>
 <% if(String(path||'').startsWith('/admin/categories')){ %><script src="/js/manager-categories-easy.js?v=1<%= typeof assetRevision === 'string' ? assetRevision : '' %>" defer></script><% } %>
 <% if(/^\/admin\/(?:coupons|bundles)(?:\/|$)/.test(String(path||''))){ %><script src="/js/manager-promotions-easy.js?v=1<%= typeof assetRevision === 'string' ? assetRevision : '' %>" defer></script><% } %>

@@ -70,7 +70,7 @@
   <link rel="stylesheet" href="/css/design-foundation.min.css?v=2027-r28<%= typeof assetRevision === 'string' ? assetRevision : '' %>">
   <link rel="stylesheet" href="/theme/shop.css?v=2027-p1<%= typeof themeRevision === 'function' && themeRevision(appearance) ? '&appearance='+themeRevision(appearance) : '' %>">
   <link rel="stylesheet" href="/css/design-polish.min.css?v=2027-r28.fix03<%= typeof assetRevision === 'string' ? assetRevision : '' %>">
-  <% if(isAdminRoute){ %><link rel="stylesheet" href="/css/manager-workspace-easy.css?v=1<%= typeof assetRevision === 'string' ? assetRevision : '' %>"><% } %>
+  <% if(isAdminRoute){ %><link rel="stylesheet" href="/css/manager-workspace-easy.css?v=11b<%= typeof assetRevision === 'string' ? assetRevision : '' %>"><% } %>
   <% if(String(path||'').startsWith('/admin/products')){ %><link rel="stylesheet" href="/css/manager-products-easy.css?v=1<%= typeof assetRevision === 'string' ? assetRevision : '' %>"><% } %>
   <% if(String(path||'').startsWith('/admin/categories')){ %><link rel="stylesheet" href="/css/manager-categories-easy.css?v=1<%= typeof assetRevision === 'string' ? assetRevision : '' %>"><% } %>
   <% if(/^\/admin\/(?:orders|returns|customers|coupons|bundles|gift-cards|newsletter|reviews|stories|appearance)(?:\/|$)/.test(String(path||''))){ %><link rel="stylesheet" href="/css/manager-orders-easy.css?v=1<%= typeof assetRevision === 'string' ? assetRevision : '' %>"><% } %>
@@ -109,9 +109,9 @@
     </div>
     <% } %>
     <% if (isAdminRoute) { %>
-    <div class="admin-header-actions" role="group" aria-label="Manager account actions">
+    <div class="admin-header-actions" role="group" aria-label="<%= customerText('Account') %>">
       <% if(appearance.darkMode){ %><button type="button" class="theme-toggle theme-toggle-admin" data-theme-toggle data-no-translate aria-label="<%= themeModeLabel %>" aria-pressed="false" title="<%= themeModeLabel %>"><span data-theme-icon aria-hidden="true"><%- include('ui-icon',{iconName:'moon',iconClass:'theme-icon-moon'}) %><%- include('ui-icon',{iconName:'sun',iconClass:'theme-icon-sun'}) %></span><span class="sr-only" data-theme-label><%= themeModeLabel %></span></button><% } %>
-      <form class="admin-header-language" action="/language" method="post" aria-label="Change language">
+      <form class="admin-header-language" action="/language" method="post" aria-label="<%= customerText('Choose language') %>">
         <input type="hidden" name="_csrf" value="<%= csrf %>">
         <input type="hidden" name="returnTo" value="<%= returnTo||path||'/admin' %>">
         <label class="sr-only" for="admin-language"><%= customerText('Language') %></label>
@@ -124,7 +124,7 @@
         </select>
         <noscript><button type="submit" class="admin-header-language-submit"><%= customerText('Apply') %></button></noscript>
       </form>
-      <% if (String(user?.role||'').toLowerCase() === 'manager') { %><a class="admin-header-account" href="/admin/staff"><%= locale==='ckb'?'هەژمار':locale==='ar'?'الحساب':locale==='nl'?'Account':'Account' %></a><% } else { %><a class="admin-header-account" href="/admin"><%= locale==='ckb'?'پوختە':locale==='ar'?'نظرة عامة':locale==='nl'?'Overzicht':'Overview' %></a><% } %>
+      <% if (String(user?.role||'').toLowerCase() === 'manager') { %><a class="admin-header-account" href="/admin/staff"><%= customerText('Account') %></a><% } else { %><a class="admin-header-account" href="/admin"><%= typeof managerWorkspaceText === 'function' ? managerWorkspaceText(locale,'Overview') : customerText('Overview') %></a><% } %>
       <form class="admin-header-logout" method="post" action="/logout"><input type="hidden" name="_csrf" value="<%= csrf %>"><button type="submit"><%= locale==='ckb'?'چوونەدەرەوە':locale==='ar'?'تسجيل الخروج':locale==='nl'?'Uitloggen':customerText('Log out') %></button></form>
     </div>
     <% } else { %>
