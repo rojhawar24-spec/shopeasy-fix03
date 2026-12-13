@@ -1,5 +1,79 @@
 <%- include('../partials/header',{title:'Admin overview'}) %>
-<nav class="admin-nav container" aria-label="Admin navigation"><a class="active" aria-current="page" href="/admin">Overview</a></nav>
-<section class="container page-head admin-head"><div><span class="eyebrow">ADMIN OVERVIEW</span><h1>Store overview access</h1><p>This account has read-only overview access. Store data and configuration can only be changed by the Manager account.</p></div><div class="quick-links"><a class="btn btn-light" href="/shop">Preview store ↗</a><a class="btn btn-light" href="/account/security">Account security</a></div></section>
-<section class="container section"><div class="panel"><span class="eyebrow">LIMITED PERMISSIONS</span><h2>Manager access is required</h2><p class="muted">The Manager can manage products, categories, inventory, discounts, stories, orders, customers, storefront branding, store settings, audit records and license information. This Admin account cannot view or change those sections.</p></div></section>
+<% const limitedAdminCopy = ({
+  "en": [
+    "Admin navigation",
+    "Overview",
+    "ADMIN OVERVIEW",
+    "Store overview access",
+    "This account has read-only overview access. Store data and configuration can only be changed by the Manager account.",
+    "Preview store",
+    "Account security",
+    "LIMITED PERMISSIONS",
+    "Manager access is required",
+    "This Admin account cannot view or change Manager-only sections."
+  ],
+  "nl": [
+    "Beheernavigatie",
+    "Overzicht",
+    "BEHEEROVERZICHT",
+    "Toegang tot winkeloverzicht",
+    "Dit account heeft alleen leestoegang tot het overzicht. Alleen de Manager kan winkelgegevens en instellingen wijzigen.",
+    "Bekijk winkel",
+    "Accountbeveiliging",
+    "BEPERKTE RECHTEN",
+    "Manager-toegang vereist",
+    "Dit Admin-account kan onderdelen die uitsluitend voor de Manager zijn niet bekijken of wijzigen."
+  ],
+  "fr": [
+    "Navigation administrateur",
+    "Vue d’ensemble",
+    "VUE D’ENSEMBLE ADMIN",
+    "Accès à la vue d’ensemble",
+    "Ce compte dispose uniquement d’un accès en lecture à la vue d’ensemble. Seul le Manager peut modifier les données et les paramètres de la boutique.",
+    "Voir la boutique",
+    "Sécurité du compte",
+    "AUTORISATIONS LIMITÉES",
+    "Accès Manager requis",
+    "Ce compte Admin ne peut ni consulter ni modifier les sections réservées au Manager."
+  ],
+  "ckb": [
+    "ڕێنیشاندەری بەڕێوەبەر",
+    "پوختە",
+    "پوختەی ADMIN",
+    "دەستڕاگەیشتن بە پوختەی فرۆشگا",
+    "ئەم هەژمارە تەنها دەتوانێت پوختەکە ببینێت. تەنها Manager دەتوانێت داتا و ڕێکخستنەکانی فرۆشگا بگۆڕێت.",
+    "بینینی فرۆشگا",
+    "پاراستنی هەژمار",
+    "دەسەڵاتی سنووردار",
+    "دەسەڵاتی Manager پێویستە",
+    "ئەم هەژماری Admin ـە ناتوانێت بەشە تایبەتەکانی Manager ببینێت یان بیگۆڕێت."
+  ],
+  "kmr": [
+    "مێنیویا ڕێڤەبەری",
+    "پوختە",
+    "پوختەیا ADMIN",
+    "دەستگەهشتن ب پوختەیا فرۆشگەهێ",
+    "ئەڤ هەژمارە بتنێ دکاریت پوختەیێ ببینیت. بتنێ Manager دکاریت داتا و ڕێکخستنێن فرۆشگەهێ بگوهۆڕیت.",
+    "فرۆشگەهێ ببینە",
+    "پاراستنا هەژمارێ",
+    "دەسەلاتێن سنووردار",
+    "دەسەلاتا Manager پێدڤییە",
+    "ئەڤ هەژمارا Admin نکاریت بەشێن تایبەت ب Manager ببینیت یان بگوهۆڕیت."
+  ],
+  "ar": [
+    "تنقل المشرف",
+    "نظرة عامة",
+    "نظرة عامة للمشرف",
+    "الوصول إلى نظرة عامة على المتجر",
+    "يملك هذا الحساب صلاحية القراءة فقط لصفحة النظرة العامة. يمكن للمدير وحده تغيير بيانات المتجر وإعداداته.",
+    "عرض المتجر",
+    "أمان الحساب",
+    "صلاحيات محدودة",
+    "يلزم وصول المدير",
+    "لا يمكن لهذا الحساب عرض الأقسام المخصصة للمدير أو تعديلها."
+  ]
+})[locale] || ["Admin navigation","Overview","ADMIN OVERVIEW","Store overview access","This account has read-only overview access. Store data and configuration can only be changed by the Manager account.","Preview store","Account security","LIMITED PERMISSIONS","Manager access is required","This Admin account cannot view or change Manager-only sections."]; %>
+<nav class="admin-nav container" aria-label="<%= limitedAdminCopy[0] %>"><a class="active" aria-current="page" href="/admin"><%= limitedAdminCopy[1] %></a></nav>
+<section class="container page-head admin-head" data-no-translate><div><span class="eyebrow"><%= limitedAdminCopy[2] %></span><h1><%= limitedAdminCopy[3] %></h1><p><%= limitedAdminCopy[4] %></p></div><div class="quick-links"><a class="btn btn-light" href="/shop"><%= limitedAdminCopy[5] %> <span aria-hidden="true">↗</span></a><a class="btn btn-light" href="/account/security"><%= limitedAdminCopy[6] %></a></div></section>
+<section class="container section" data-no-translate><div class="panel"><span class="eyebrow"><%= limitedAdminCopy[7] %></span><h2><%= limitedAdminCopy[8] %></h2><p class="muted"><%= limitedAdminCopy[9] %></p></div></section>
 <%- include('../partials/footer') %>

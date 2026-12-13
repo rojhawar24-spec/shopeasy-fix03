@@ -426,10 +426,13 @@
         if (oldFeedback) oldFeedback.remove();
         button.classList.toggle('saved', data.saved);
         button.setAttribute('aria-pressed', String(data.saved));
-        button.textContent = data.saved ? '♥' : '♡';
+        const icon = button.querySelector('span[aria-hidden="true"]');
+        if (icon) icon.textContent = data.saved ? '♥' : '♡';
+        else button.textContent = data.saved ? '♥' : '♡';
         const productName = String(button.dataset.productName || '');
         const wishlistLabel = data.saved ? `Remove ${productName} from wishlist` : `Add ${productName} to wishlist`;
-        button.setAttribute('aria-label', window.ShopEasyI18n?.translate(wishlistLabel) || wishlistLabel);
+        const localizedLabel = data.saved ? button.dataset.wishlistRemoveLabel : button.dataset.wishlistAddLabel;
+        button.setAttribute('aria-label', localizedLabel || window.ShopEasyI18n?.translate(wishlistLabel) || wishlistLabel);
         document.querySelectorAll('[data-wishlist-count]').forEach(el => { el.textContent = data.count; });
       } catch {
         // Keep the previous visual state, but show an accessible, translated message.
