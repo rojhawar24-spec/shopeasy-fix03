@@ -176,7 +176,8 @@ const footerFrench = {
 }; const footerText = value => footerLocales[locale]?.[value] || (locale === 'fr' && footerFrench[value]) || (typeof customerText === 'function' ? customerText(value) : value); %>
 <% if(typeof managerWorkspaceShell!=='undefined' && managerWorkspaceShell){ %></div><!-- /.admin-workspace-content --><% } %>
 </main>
-<% if(isAdminRoute){ const managerFooterText = message => typeof managerWorkspaceText === 'function' ? managerWorkspaceText(locale,message) : footerText(message); %><div class="manager-quiet-footer" role="contentinfo"><span><%= storeName %> · <%= managerFooterText('Overview') %></span><span><a href="/admin"><%= managerFooterText('Overview') %></a><% if(user?.role==='manager'){ %> · <a href="/admin/products"><%= managerFooterText('Products') %></a><% } %> · <a href="/shop"><%= managerFooterText('View shop') %></a></span></div><% } else { %><footer class="site-footer"><div class="container footer-grid">
+<% const managerFooterText = message => typeof managerWorkspaceText === 'function' ? managerWorkspaceText(locale,message) : footerText(message); %>
+<% if(isAdminRoute){ %><div class="manager-quiet-footer" role="contentinfo"><span><%= storeName %> · <%= managerFooterText('Overview') %></span><span><a href="/admin"><%= managerFooterText('Overview') %></a><% if(user?.role==='manager'){ %> · <a href="/admin/products"><%= managerFooterText('Products') %></a><% } %> · <a href="/shop"><%= managerFooterText('View shop') %></a></span></div><% } else { %><footer class="site-footer"><div class="container footer-grid">
   <div class="footer-brand"><strong translate="no" data-no-translate><%= storeName %></strong><p><%= checkoutCardEnabled
   ? footerText('Clear prices and payment options at checkout.')
   : footerText('Clear prices and available payment methods at checkout.') %></p></div>
