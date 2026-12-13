@@ -403,7 +403,11 @@
   document.querySelectorAll('[data-wishlist-toggle]').forEach(button => {
     button.addEventListener('click', async () => {
       const id = button.dataset.productId;
-      button.disabled = true;
+      if (button.disabled) return;
+      const peers = [...document.querySelectorAll('[data-wishlist-toggle]')].filter(peer => peer.dataset.productId === id);
+      if (!peers.includes(button)) peers.push(button);
+      const enabledPeers = peers.filter(peer => !peer.disabled);
+      enabledPeers.forEach(peer => { peer.disabled = true; });
       try {
         const body = new URLSearchParams({ _csrf: csrf, productId: id });
         const res = await fetch('/wishlist/toggle', {
@@ -421,18 +425,20 @@
         }
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || 'Wishlist error');
-        const feedbackScope = button.closest('.product-card, .product-detail') || button.parentElement;
-        const oldFeedback = feedbackScope?.querySelector('[data-wishlist-feedback]');
-        if (oldFeedback) oldFeedback.remove();
-        button.classList.toggle('saved', data.saved);
-        button.setAttribute('aria-pressed', String(data.saved));
-        const icon = button.querySelector('span[aria-hidden="true"]');
-        if (icon) icon.textContent = data.saved ? '♥' : '♡';
-        else button.textContent = data.saved ? '♥' : '♡';
-        const productName = String(button.dataset.productName || '');
-        const wishlistLabel = data.saved ? `Remove ${productName} from wishlist` : `Add ${productName} to wishlist`;
-        const localizedLabel = data.saved ? button.dataset.wishlistRemoveLabel : button.dataset.wishlistAddLabel;
-        button.setAttribute('aria-label', localizedLabel || window.ShopEasyI18n?.translate(wishlistLabel) || wishlistLabel);
+        for (const peer of peers) {
+          const feedbackScope = peer.closest('.product-card, .product-detail') || peer.parentElement;
+          const oldFeedback = feedbackScope?.querySelector('[data-wishlist-feedback]');
+          if (oldFeedback) oldFeedback.remove();
+          peer.classList.toggle('saved', data.saved);
+          peer.setAttribute('aria-pressed', String(data.saved));
+          const icon = peer.querySelector('span[aria-hidden="true"]');
+          if (icon) icon.textContent = data.saved ? '♥' : '♡';
+          else peer.textContent = data.saved ? '♥' : '♡';
+          const productName = String(peer.dataset.productName || '');
+          const wishlistLabel = data.saved ? `Remove ${productName} from wishlist` : `Add ${productName} to wishlist`;
+          const localizedLabel = data.saved ? peer.dataset.wishlistRemoveLabel : peer.dataset.wishlistAddLabel;
+          peer.setAttribute('aria-label', localizedLabel || window.ShopEasyI18n?.translate(wishlistLabel) || wishlistLabel);
+        }
         document.querySelectorAll('[data-wishlist-count]').forEach(el => { el.textContent = data.count; });
       } catch {
         // Keep the previous visual state, but show an accessible, translated message.
@@ -450,7 +456,7 @@
           }
           feedback.textContent = window.ShopEasyI18n?.translate('Could not update wishlist. Please try again.') || 'Could not update wishlist. Please try again.';
         }
-      } finally { button.disabled = false; }
+      } finally { enabledPeers.forEach(peer => { peer.disabled = false; }); }
     });
   });
 

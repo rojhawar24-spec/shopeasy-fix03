@@ -1,4 +1,3 @@
-<%- include('../partials/header',{title:'Admin overview'}) %>
 <% const limitedAdminCopy = ({
   "en": [
     "Admin navigation",
@@ -10,7 +9,7 @@
     "Account security",
     "LIMITED PERMISSIONS",
     "Manager access is required",
-    "This Admin account cannot view or change Manager-only sections."
+    "This Admin account cannot view or change those sections."
   ],
   "nl": [
     "Beheernavigatie",
@@ -72,8 +71,9 @@
     "يلزم وصول المدير",
     "لا يمكن لهذا الحساب عرض الأقسام المخصصة للمدير أو تعديلها."
   ]
-})[locale] || ["Admin navigation","Overview","ADMIN OVERVIEW","Store overview access","This account has read-only overview access. Store data and configuration can only be changed by the Manager account.","Preview store","Account security","LIMITED PERMISSIONS","Manager access is required","This Admin account cannot view or change Manager-only sections."]; %>
-<nav class="admin-nav container" aria-label="<%= limitedAdminCopy[0] %>"><a class="active" aria-current="page" href="/admin"><%= limitedAdminCopy[1] %></a></nav>
+})[locale] || ["Admin navigation","Overview","ADMIN OVERVIEW","Store overview access","This account has read-only overview access. Store data and configuration can only be changed by the Manager account.","Preview store","Account security","LIMITED PERMISSIONS","Manager access is required","This Admin account cannot view or change those sections."]; %>
+<%- include('../partials/header',{title:limitedAdminCopy[3]}) %>
+<nav class="admin-nav container" data-no-translate aria-label="<%= limitedAdminCopy[0] %>"><a class="active" aria-current="page" href="/admin"><%= limitedAdminCopy[1] %></a></nav>
 <section class="container page-head admin-head" data-no-translate><div><span class="eyebrow"><%= limitedAdminCopy[2] %></span><h1><%= limitedAdminCopy[3] %></h1><p><%= limitedAdminCopy[4] %></p></div><div class="quick-links"><a class="btn btn-light" href="/shop"><%= limitedAdminCopy[5] %> <span aria-hidden="true">↗</span></a><a class="btn btn-light" href="/account/security"><%= limitedAdminCopy[6] %></a></div></section>
 <section class="container section" data-no-translate><div class="panel"><span class="eyebrow"><%= limitedAdminCopy[7] %></span><h2><%= limitedAdminCopy[8] %></h2><p class="muted"><%= limitedAdminCopy[9] %></p></div></section>
 <%- include('../partials/footer') %>

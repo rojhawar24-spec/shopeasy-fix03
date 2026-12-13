@@ -27,7 +27,7 @@ if (product) {
     </span>
     <% } %>
     <% if(isLoggedIn && featureWishlistEnabled){ %>
-      <button type="button" class="product-favorite wishlist-toggle <%= saved?'saved':'' %>" data-wishlist-toggle data-product-id="<%= product.id %>" data-product-name="<%= product.name %>" data-wishlist-add-label="<%= cardText('Add {name} to wishlist', {name:product.name}) %>" data-wishlist-remove-label="<%= cardText('Remove {name} from wishlist', {name:product.name}) %>" aria-label="<%= cardText(saved ? 'Remove {name} from wishlist' : 'Add {name} to wishlist', {name:product.name}) %>" aria-pressed="<%= saved?'true':'false' %>">
+      <button type="button" class="product-favorite wishlist-toggle <%= saved?'saved':'' %>" data-wishlist-toggle data-no-translate data-product-id="<%= product.id %>" data-product-name="<%= product.name %>" data-wishlist-add-label="<%= cardText('Add {name} to wishlist', {name:product.name}) %>" data-wishlist-remove-label="<%= cardText('Remove {name} from wishlist', {name:product.name}) %>" aria-label="<%= cardText(saved ? 'Remove {name} from wishlist' : 'Add {name} to wishlist', {name:product.name}) %>" aria-pressed="<%= saved?'true':'false' %>">
         <span aria-hidden="true"><%= saved ? '♥' : '♡' %></span>
       </button>
     <% } %>
