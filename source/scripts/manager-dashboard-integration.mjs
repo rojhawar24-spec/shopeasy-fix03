@@ -973,8 +973,8 @@ async function main() {
   assert.equal(retainedProduct.rows[0].image_url,createdProduct.image_url);
 
   const customerEmail = 'customer-smoke@example.test';
-  const customerPassword = 'Customer-strong-test-password-2026';
-  const approvedCustomerPassword = 'Customer-approved-private-password-2026';
+  const customerPassword = 'J2u7V9kR';
+  const approvedCustomerPassword = 'N8p4W7tM';
   const registrationPage = await fetch(`${base}/register`);
   const registrationHtml = await registrationPage.text();
   assert.match(registrationHtml,/Create your account/);
@@ -982,8 +982,8 @@ async function main() {
   assert.match(registrationHtml,/name="confirmPassword"/);
   assert.match(registrationHtml,/name="termsAccepted"/);
   assert.match(registrationHtml,/action="\/register"/);
-  assert.match(registrationHtml,/Use 15–200 characters/);
-  assert.match(registrationHtml,/name="password"[^>]*minlength="15"/);
+  assert.match(registrationHtml,/Use 8–200 characters/);
+  assert.match(registrationHtml,/name="password"[^>]*minlength="8"/);
   const registrationCsrf = registrationHtml.match(/name="_csrf" value="([^"]+)"/)?.[1];
   const registrationCookie = responseCookie(registrationPage.headers);
   const invalidRegistration = await fetch(`${base}/register`, {
@@ -993,7 +993,7 @@ async function main() {
   });
   assert.equal(invalidRegistration.status,200);
   const invalidRegistrationHtml = await invalidRegistration.text();
-  assert.match(invalidRegistrationHtml,/password with 15–200 characters that is not common or repeated/);
+  assert.match(invalidRegistrationHtml,/password with 8–200 characters that is not common or repeated/);
   assert.match(invalidRegistrationHtml,/value="customer-smoke@example\.test"/);
   const mismatchedPasswords = await fetch(`${base}/register`, {
     method: 'POST',

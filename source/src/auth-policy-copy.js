@@ -16,7 +16,7 @@ const copy = {
     saveCode: 'Keep this code private. Save it securely to open this guest order on another browser. Anyone with this code and your order details can access the order.'
   },
   kmr: {
-    resetPassword: "Kڕیار: ٨–٢٠٠ پیت. کارمەند: ١٥–٢٠٠ پیت. پەیڤێن نهێنی یێن ناسکری یان دووبارە بکار نەینە.",
+    resetPassword: "کڕیاران: ٨–٢٠٠ پیت. کارمەندان: ١٥–٢٠٠ پیت. پەیڤێن نهێنی یێن ناسکری یان دووبارە بکار نەینە.",
     password: '١٥–٢٠٠ پیتان بکاربینە. پەیڤێن نهێنی یێن ناسکری یان دووبارە بکار نەینە.',
     customerPassword: '٨–٢٠٠ پیتان بکاربینە. پەیڤێن نهێنی یێن ناسکری یان دووبارە بکار نەینە.',
     passwordError: 'پەیڤەکا نهێنی یا ١٥–٢٠٠ پیتان بکاربینە کو ناسکری یان دووبارە نەبیت.',

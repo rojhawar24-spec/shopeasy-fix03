@@ -64,7 +64,7 @@ test('refund, exchange, ownership and cash confirmation safeguards remain unchan
  assert.match(returns,/name="exchangeReference" dir="ltr"/);
  assert.match(returns,/r.refund_max_cents/);
  assert.match(customers,/name="identityConfirmed" value="yes" required/);
- assert.match(customers,/name="password" autocomplete="new-password" required minlength="15"/);
+ assert.match(customers,/name="password" autocomplete="new-password" required minlength="8"/);
  assert.match(read('views/admin/order-cash.ejs'),/name="confirmCashReceived" value="yes" required/);
  for(const route of ['/admin/orders/status','/admin/orders/confirm-bank-transfer','/admin/returns/:id/action','/admin/customers/:id/approve-registration'])assert.ok(server.includes("app.post('"+route+"',requireManager,verifyCsrf"),route);
 });

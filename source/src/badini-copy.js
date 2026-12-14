@@ -720,6 +720,8 @@ export const badiniCopy = Object.freeze({
   "Demo: delivery and tax reviewed. No order or payment has been created.": "نموونە: گەهاندن و باج هاتنە پشکنین. هیچ داواکاری یان پارەدانەک نەهاتە چێکرن.",
   "Test store: use fictional contact details only. Test orders are saved and reserve stock. No shipment or payment.": "فرۆشگەها تاقیکرنێ: ب تنێ پێزانینێن پەیوەندیێ یێن ساختە بکاربینە. داواکاریێن تاقیکرنێ دهێنە پاشەکەفتکرن و بەرهەمان حەجز دکەن. هیچ گەهاندن یان پارەدانەک نینە.",
   "Check your current password and use a new password with 15–200 characters that is not common or repeated.": "پەیڤا نهێنیا نوکە بپشکنە و پەیڤەکا نهێنیا نوی ژ ١٥–٢٠٠ پیتان بکاربینە کو باو یان دووبارە نەبیت.",
+  "Check your current password and use a new password with 8–200 characters that is not common or repeated.": "پەیڤا نهێنیا نوکە بپشکنە و پەیڤەکا نهێنیا نوی ژ ٨–٢٠٠ پیتان بکاربینە کو باو یان دووبارە نەبیت.",
+  "Customers: 8–200 characters. Staff: 15–200 characters. Avoid common or repeated passwords.": "کڕیاران: ٨–٢٠٠ پیت. کارمەندان: ١٥–٢٠٠ پیت. پەیڤێن نهێنی یێن ناسکری یان دووبارە بکار نەینە.",
   "Guest order access code (if saved)": "کۆدێ دەستگەهشتنا داواکاریا میڤانی (ئەگەر پاشەکەفتکری بیت)",
   "Private order access code": "کۆدێ تایبەت یێ دەستگەهشتنا داواکاریێ",
   "Order details require proof of access as well as matching order and email details.": "وردەکاریێن داواکاریێ پێدڤی ب بەڵگەیا دەستگەهشتنێ هەن، دگەل ژمارا داواکاریێ و ئیمێلا گونجای.",

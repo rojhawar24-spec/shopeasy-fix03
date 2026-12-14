@@ -169,7 +169,7 @@ test('FIX03 SEC-004 UI: only pending ownership records offer Manager approval wi
   assert.match(html, /name="identityConfirmed" value="yes" required/);
   for (const name of ['password', 'confirmPassword']) {
     const tag = html.match(new RegExp(`<input type="password" name="${name}"[^>]*>`))[0];
-    assert.match(tag, /autocomplete="new-password"/); assert.match(tag, /required minlength="15" maxlength="200"/); assert.doesNotMatch(tag, /\bvalue=/);
+    assert.match(tag, /autocomplete="new-password"/); assert.match(tag, /required minlength="8" maxlength="200"/); assert.doesNotMatch(tag, /\bvalue=/);
   }
   assert.doesNotMatch(html, /NEVER-RENDER-THIS/); assert.match(plain(html), /Never approve an unknown registration using its original password/);
 });

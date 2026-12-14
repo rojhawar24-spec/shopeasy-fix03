@@ -109,3 +109,17 @@ test('quantity control accessible names resolve on the server for every enabled 
     assert.deepEqual(['Decrease quantity','Increase quantity'].map(key=>customerText(locale,key)),labels,locale);
   }
 });
+
+
+test('account password form requires eight characters for customers and fifteen for staff or missing identity',()=>{
+  for(const [role,minimum] of [['customer',8],['admin',15],['manager',15],[null,15]]) {
+    const html=render('account-security',{changed:false,error:null,...(role?{user:{role}}:{})});
+    for(const name of ['newPassword','confirmPassword']) {
+      const tag=html.match(new RegExp(`<input[^>]+name="${name}"[^>]*>`))?.[0];
+      assert.ok(tag,`${role}: ${name}`);
+      assert.match(tag,new RegExp(`minlength="${minimum}"`));
+      assert.match(tag,/maxlength="200"/);
+      assert.doesNotMatch(tag,/\\bvalue=/);
+    }
+  }
+});
