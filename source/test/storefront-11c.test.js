@@ -61,7 +61,8 @@ test('public catalog polish loads after existing design CSS with accessible targ
 test('catalog filtering keeps GET action and supports mixed-direction search',()=>{
   const shop=read('views/shop.ejs');
   assert.match(shop,/<form id="shop-filter-form" class="shop-controls" method="get" action="\/shop"/);
-  assert.match(shop,/<input id="shop-search"[^>]+dir="auto">/);
+  const renderedMarkup = shop.replace(/<%[\s\S]*?%>/g,'');
+  assert.match(renderedMarkup,/<input id="shop-search"[^>]+dir="auto">/);
   assert.match(shop,/name="minPrice"/);
   assert.match(shop,/name="maxPrice"/);
 });

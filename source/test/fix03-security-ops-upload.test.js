@@ -171,8 +171,8 @@ test('real Manager can extend an existing two-photo product to six without repla
 });
 
 // Verify every main Manager page in an authenticated isolated HTTP session.
-test('all twenty manager navigation destinations and both create forms render without server errors',async()=>{
-  for(const path of ['/admin','/admin/products','/admin/categories','/admin/orders','/admin/returns','/admin/customers','/admin/coupons','/admin/bundles','/admin/gift-cards','/admin/newsletter','/admin/reviews','/admin/stories','/admin/appearance','/admin/branding','/admin/settings','/admin/e-invoicing','/admin/staff','/admin/audit','/admin/gdpr','/admin/license','/admin/products/new','/admin/stories/new']){
+test('all nineteen manager navigation destinations and both create forms render without server errors',async()=>{
+  for(const path of ['/admin','/admin/products','/admin/categories','/admin/orders','/admin/returns','/admin/customers','/admin/coupons','/admin/bundles','/admin/gift-cards','/admin/newsletter','/admin/reviews','/admin/stories','/admin/appearance','/admin/branding','/admin/settings','/admin/e-invoicing','/admin/staff','/admin/audit','/admin/gdpr','/admin/products/new','/admin/stories/new']){
     const response=await fetch(base+path,{headers:{cookie:`sid=${manager.sid}`},redirect:'manual'});
     const html=await response.text();
     assert.equal(response.status,200,path+' '+html.slice(0,180));
@@ -181,6 +181,8 @@ test('all twenty manager navigation destinations and both create forms render wi
     assert.match(html,/manager-workspace-easy\.js/,path);
     assert.doesNotMatch(html,/<title>[^<]*(?:Error|Sign in)/i,path);
   }
+  const retired=await fetch(base+'/admin/license',{headers:{cookie:`sid=${manager.sid}`},redirect:'manual'});
+  assert.equal(retired.status,410,'retired license page must not render');
 });
 
 test('invalid manager sale returns a field-specific recovery link and warns about reselecting files',async()=>{

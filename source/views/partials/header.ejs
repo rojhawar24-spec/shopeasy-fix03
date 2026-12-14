@@ -83,6 +83,7 @@
   <% if(/^\/admin\/products\/(?:new|save|[0-9]+\/edit)$/.test(String(path||''))){ %><link rel="stylesheet" href="/css/product-photo-queue.css?v=1<%= typeof assetRevision === 'string' ? assetRevision : '' %>"><% } %>
   <% if(path==='/shop'||String(path||'').startsWith('/category/')){ %><link rel="stylesheet" href="/css/shop-category-nav.css?v=1<%= typeof assetRevision === 'string' ? assetRevision : '' %>"><% } %>
   <% if(!isAdminRoute && (path==='/'||path==='/shop'||String(path||'').startsWith('/category/')||String(path||'').startsWith('/product/'))){ %><link rel="stylesheet" href="/css/storefront-11c.css?v=1<%= typeof assetRevision === 'string' ? assetRevision : '' %>"><% } %>
+  <% if(!isAdminRoute && (['/cart','/checkout','/account','/login','/register','/forgot-password','/verify-email','/order-lookup','/success','/checkout/success'].includes(routePath)||routePath.startsWith('/account/')||routePath.startsWith('/order/')||routePath.startsWith('/mfa/'))){ %><link rel="stylesheet" href="/css/customer-11d.css?v=1<%= typeof assetRevision === 'string' ? assetRevision : '' %>"><% } %>
 </head>
 <body data-design-version="research-2027" data-page-kind="<%= isAdminRoute ? 'manager' : isCheckoutRoute ? 'checkout' : 'storefront' %>" data-motion="<%= appearance.motion?'on':'off' %>" class="<%= isAdminRoute ? 'is-admin-app' : 'is-storefront-app' %>">
 <a class="skip-link" href="#main-content"><%= customerText('Skip to content') %></a>

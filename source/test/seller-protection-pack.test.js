@@ -24,12 +24,14 @@ test('legal templates warn that they require completion/review and do not claim 
   assert.match(dpa, /only if the software seller actually processes personal data/i);
 });
 
-test('license metadata is Manager-only, key is not rendered, and the package still marks license draft', () => {
+test('retired license is Manager-protected and not rendered; legal draft remains', () => {
   const server = read('src/server.js');
-  const view = read('views/admin/license.ejs');
+  const footer = read('views/partials/footer.ejs');
+  assert.equal(fs.existsSync(path.join(root,'views/admin/license.ejs')), false);
   const license = read('LICENSE.txt');
   assert.match(server, /app\.get\('\/admin\/license',requireManager/);
-  assert.doesNotMatch(view, /licenseInfo\.licenseKey|licenseInfo\.key\b/);
+  assert.doesNotMatch(footer, /licenseInfo|Licensed to:/);
+  assert.match(server, /app\.get\('\/admin\/license',requireManager,[^\n]*sendStatus\(410\)/);
   assert.match(license, /DRAFT ONLY — NOT AN EFFECTIVE LICENSE/);
   assert.match(read('src/license.js'), /does not prove ownership/i);
 });

@@ -16,7 +16,9 @@ export const RUNTIME_STYLES = Object.freeze([
   "/css/home-spotlight.css",
   "/css/product-discovery.css",
   "/css/product-photo-queue.css",
-  "/css/shop-category-nav.css"
+  "/css/shop-category-nav.css",
+  "/css/storefront-11c.css",
+  "/css/customer-11d.css"
 ]);
 export const ROUTE_STYLES = Object.freeze(RUNTIME_STYLES.slice(3));
 export function verifyRuntimeStyles(root, header) {

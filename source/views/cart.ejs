@@ -56,10 +56,10 @@
       <div class="cart-list-heading"><h2><%= bagLabels[0] %></h2><span class="cart-item-count"><span class="sr-only"><%= bagLabels[0] %>: </span><%= bagItemCount %></span></div><p class="cart-studio-status" data-cart-studio-status role="status" aria-live="polite" hidden></p>
     <% items.forEach(i=>{ %>
       <article class="cart-item cart-studio-item">
-        <a class="cart-product-image" href="/product/<%= i.product.slug %>"><img src="<%= safeImageUrl(i.variant?.image_url||i.product.image_url) %>" data-fallback-src="/assets/product-placeholder.svg" alt="<%= i.product.name %>" width="120" height="150" loading="lazy" decoding="async"></a>
+        <a class="cart-product-image" href="/product/<%= encodeURIComponent(i.product.slug) %>"><img src="<%= safeImageUrl(i.variant?.image_url||i.product.image_url) %>" data-fallback-src="/assets/product-placeholder.svg" alt="<%= i.product.name %>" width="120" height="150" loading="lazy" decoding="async"></a>
         <div class="cart-info">
           <span class="muted cart-sku" data-no-translate><%= i.variant?.sku||i.product.sku %></span>
-          <h3 data-no-translate><a href="/product/<%= i.product.slug %>"><%= i.product.name %></a></h3>
+          <h3 data-no-translate><a href="/product/<%= encodeURIComponent(i.product.slug) %>"><%= i.product.name %></a></h3>
           <p class="cart-unit-pricing">
             <% if(i.automaticDiscount>0){ %>
               <span class="cart-before-price"><%= formatPrice(i.basePrice,currency) %><%= customerText(" each before automatic discount") %></span>
@@ -114,7 +114,7 @@
         <input type="hidden" name="_csrf" value="<%= csrf %>">
         <label for="coupon-code"><%= customerText("Discount code") %></label>
         <div class="coupon-input-row">
-          <input id="coupon-code" name="code" maxlength="40" autocomplete="off" autocapitalize="characters" placeholder="<%= customerText("Enter discount code") %>" value="<%= coupon?.code||'' %>">
+          <input id="coupon-code" name="code" dir="ltr" spellcheck="false" maxlength="40" autocomplete="off" autocapitalize="characters" placeholder="<%= customerText("Enter discount code") %>" value="<%= coupon?.code||'' %>">
           <button type="submit" class="btn btn-light" name="action" value="apply"><%= customerText("Apply code") %></button>
         </div>
         <% if(coupon){ %>

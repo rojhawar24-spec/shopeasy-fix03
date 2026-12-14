@@ -1,0 +1,52 @@
+/* EasyShop 11D: real customer purchase/account pages; no payment-state overrides. */
+body.is-storefront-app{--customer-focus:var(--focus,#1d6452);--customer-target:44px}
+html[data-theme="dark"] body.is-storefront-app{--customer-focus:var(--success,#a5f0c7)}
+body.is-storefront-app :is(.cart-studio,.checkout-studio,.account-grid,.account-heading,.auth-card)
+  :is(a[href],button,input,select,textarea,summary):focus-visible {
+  outline:2px solid var(--customer-focus);outline-offset:3px
+}
+body.is-storefront-app :is(.cart-studio,.checkout-studio,.account-grid,.auth-card)
+  :is(button:not([hidden]),.btn,summary,input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]),select,textarea) {
+  min-block-size:var(--customer-target);min-inline-size:0
+}
+body.is-storefront-app :is(.cart-qty-step,.cart-remove-action) {
+  min-inline-size:var(--customer-target)
+}
+body.is-storefront-app .checkout-studio .payment-choice {
+  min-block-size:var(--customer-target);min-inline-size:0;align-items:center
+}
+body.is-storefront-app .checkout-studio :is(.payment-choice input[type="radio"],.checkbox-inline input[type="checkbox"]) {
+  inline-size:24px;block-size:24px;flex-shrink:0
+}
+body.is-storefront-app .checkout-studio .checkbox-inline {
+  min-block-size:var(--customer-target)
+}
+body.is-storefront-app :is(.cart-info,.cart-variant,.checkout-summary-item-copy,.payment-choice-copy,.account-welcome>div,.account-email,.account-grid .panel,.order-row>div,.auth-card) {
+  min-inline-size:0;overflow-wrap:anywhere
+}
+body.is-storefront-app :is(.cart-info h3,.cart-variant,.checkout-summary-item-copy strong,.account-email strong,.account-welcome strong) {
+  unicode-bidi:isolate
+}
+body.is-storefront-app :is(.cart-summary-v5,.checkout-summary-v5) .summary-row {
+  gap:12px;align-items:baseline
+}
+body.is-storefront-app :is(.cart-summary-v5,.checkout-summary-v5) .summary-row>span {
+  min-inline-size:0;overflow-wrap:anywhere
+}
+body.is-storefront-app :is(.cart-summary-v5,.checkout-summary-v5) .summary-row>strong {
+  flex-shrink:0;font-variant-numeric:tabular-nums
+}
+body.is-storefront-app .account-grid :is(.quick-links,.pagination) {
+  flex-wrap:wrap
+}
+@media(max-width:600px){
+  body.is-storefront-app :is(.cart-studio,.checkout-studio,.auth-card)
+    :is(input:not([type="hidden"]):not([type="radio"]):not([type="checkbox"]),select,textarea){font-size:1rem}
+  body.is-storefront-app .checkout-studio .checkout-place-order{white-space:normal;flex-wrap:wrap;gap:8px}
+  body.is-storefront-app .checkout-studio .checkout-place-label{min-inline-size:0;overflow-wrap:anywhere}
+  body.is-storefront-app .account-grid .quick-links .btn{white-space:normal}
+}
+@media(prefers-reduced-motion:reduce){
+  body.is-storefront-app :is(.cart-studio,.checkout-studio,.account-grid,.auth-card)
+    :is(a,button,input,select,textarea,summary){transition:none;animation:none}
+}
