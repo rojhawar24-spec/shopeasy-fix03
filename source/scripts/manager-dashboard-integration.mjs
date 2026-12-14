@@ -584,7 +584,6 @@ async function main() {
     '/admin/branding',
     '/admin/audit',
     '/admin/gdpr',
-    '/admin/license',
     '/admin/settings'
   ];
   const managerContentMarkers = {
@@ -602,7 +601,6 @@ async function main() {
     '/admin/branding': /Storefront appearance/,
     '/admin/audit': /Audit log/,
     '/admin/gdpr': /GDPR tools/,
-    '/admin/license': /License metadata/,
     '/admin/settings': /Store settings/,
   };
   for (const pagePath of managerAllowedPages) {
@@ -622,7 +620,9 @@ async function main() {
     }
   }
 
-  const managerAdditionalPages = ['/admin/audit', '/admin/license', '/admin/settings'];
+  const managerAdditionalPages = ['/admin/audit', '/admin/settings'];
+  const retiredLicensePage=await fetch(`${base}/admin/license`,{headers:{cookie:staffManagerCookie},redirect:'manual'});
+  assert.equal(retiredLicensePage.status,410,'Retired license page must not render for Manager');
   for (const pagePath of managerAdditionalPages) {
     const response = await fetch(`${base}${pagePath}`, { headers: { cookie: staffManagerCookie } });
     assert.equal(response.status, 200, `Manager must have full access to ${pagePath}`);

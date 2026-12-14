@@ -47,7 +47,6 @@ import { MAX_ADDITIONAL_GALLERY_UPLOADS, normalizeProductGallery } from './produ
 import { selectNewDiscoveryProducts, selectRelatedDiscoveryProducts } from './product-discovery.js';
 import { SPOTLIGHT_SLOTS, SPOTLIGHT_INTERVALS, DEFAULT_SPOTLIGHT_INTERVAL, spotlightImageKey, spotlightAltKey, spotlightProductKey, spotlightSlotKeys, spotlightSlotRevision, readSpotlightProductId, normalizeSpotlightProductId, isSpotlightProductImage, isSpotlightUpload, parseSpotlightSlot, normalizeSpotlightInterval, readSpotlightInterval, normalizeSpotlightAlt, makeSpotlightSlides } from './home-spotlight.js';
 import { readImageDimensions } from './image-dimensions.js';
-import { getLicenseInfo, warnIfLicenseMetadataIncomplete } from './license.js';
 import { evaluateLaunchReadiness, launchGateMessage, minimumCustomerTermsLength, MARKET_SETUP_MODES, normalizeMarketSetupMode, effectiveLaunchMode } from './launch-gate.js';
 import { csrfToken, verifyCsrf, cleanText, validId, optionalFormId, moneyCents, formatDateTimeLocal, formatDateTimeDisplay, dateTimeLocalToISOString, isSafeUrl, isSafeLocalPath, assertUploadSignature, isValidCurrency, SUPPORTED_CURRENCIES, currencyMinorUnitFactor, currencyMinorUnitDigits, formatMoneyInput, isStrongEnoughPassword, isValidPhone, normalizeDeliveryCountries, matchDeliveryCountry, escapeHtml, parseStoredTimestamp } from './security.js';
 import { emailEnabled, sendPasswordResetCodeEmail, sendEmailVerificationEmail, sendReturnRequestEmail, prepareOrderNotificationEmail, sendPreparedOrderNotificationEmail, sendEngagementEmail, sendNewsletterCampaignEmail } from './services/email.js';
@@ -247,7 +246,6 @@ const paymentWebhookLimiter=makeRateLimiter('mollie-webhook',{windowMs:60*1000,m
 const uploadAssetLimiter=makeRateLimiter('upload-assets',{windowMs:60*1000,max:120,standardHeaders:true,legacyHeaders:false,message:'Too many image requests. Please slow down.'});
 const storeTimeZone=getStoreTimezone(process.env.STORE_TIMEZONE);
 const storeNameFallback=getStoreName(process.env.STORE_NAME);
-const licenseInfo = warnIfLicenseMetadataIncomplete(getLicenseInfo(process.env));
 if (process.env.NODE_ENV !== 'test' && !emailEnabled()) console.warn('[email] Resend is disabled: configure RESEND_API_KEY and a valid EMAIL_FROM. Orders will continue without email delivery.');
 if (process.env.NODE_ENV !== 'test' && String(process.env.RESET_CODE_SECRET||'').trim().length<24) console.warn('[password-reset] Password-reset emails are disabled until RESET_CODE_SECRET contains at least 24 characters.');
 const upload=multer({
@@ -678,7 +676,6 @@ app.locals.formatDateTimeLocal = formatDateTimeLocal;
 app.locals.formatDateTimeDisplay = formatDateTimeDisplay;
 app.locals.formatRelativeTime = (value)=>{ const timestamp=parseStoredTimestamp(value).getTime(); if(!Number.isFinite(timestamp)) return 'Unknown date'; const seconds=Math.max(0,Math.floor((Date.now()-timestamp)/1000)); if(seconds<60) return 'Just now'; if(seconds<3600){const n=Math.floor(seconds/60);return `${n} ${n===1?'minute':'minutes'} ago`;} if(seconds<86400){const n=Math.floor(seconds/3600);return `${n} ${n===1?'hour':'hours'} ago`;} if(seconds<2592000){const n=Math.floor(seconds/86400);return `${n} ${n===1?'day':'days'} ago`;} if(seconds<31536000){const n=Math.floor(seconds/2592000);return `${n} ${n===1?'month':'months'} ago`;} const n=Math.floor(seconds/31536000);return `${n} ${n===1?'year':'years'} ago`; };
 app.locals.storeTimeZone = storeTimeZone;
-app.locals.licenseInfo = licenseInfo;
 app.locals.formatPrice = createPriceFormatter('en-GB');
 app.locals.formatMoneyInput = formatMoneyInput;
 app.locals.baseEffectivePrice = (p) => baseEffectivePrice(p);
@@ -3915,7 +3912,8 @@ app.post('/admin/gdpr/delete',requireManager,verifyCsrf,async(req,res)=>{
     return res.status(error?.message==='GDPR_CUSTOMER_NOT_FOUND'?404:400).render('admin/gdpr',{privacyCopy,logs:await listGdprAuditLogs(150),error,deleted:false,customerId,email,notice:message,submittedPrivacyMode});
   }
 });
-app.get('/admin/license',requireManager,async(req,res)=>{res.set('Cache-Control','private, no-store, max-age=0');return render(res,'admin/license',{licenseInfo});});
+// Retired Manager page: no entitlement, subscription or billing screen.
+app.get('/admin/license',requireManager,(_req,res)=>{res.set('Cache-Control','private, no-store, max-age=0');return res.sendStatus(410);});
 // Versioned, self-hosted appearance CSS. No inline styles are necessary and CSP stays strict.
 app.get('/theme/shop.css',(req,res)=>{
   res.type('text/css; charset=utf-8').set('Cache-Control','private, no-store');

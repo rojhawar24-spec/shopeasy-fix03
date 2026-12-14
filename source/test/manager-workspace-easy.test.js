@@ -5,8 +5,8 @@ import vm from 'node:vm';
 import ejs from 'ejs';
 import {managerWorkspaceText} from '../src/manager-workspace-copy.js';
 const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
-const routes=['/admin','/admin/products','/admin/categories','/admin/orders','/admin/returns','/admin/customers','/admin/coupons','/admin/bundles','/admin/gift-cards','/admin/newsletter','/admin/reviews','/admin/stories','/admin/appearance','/admin/branding','/admin/settings','/admin/e-invoicing','/admin/staff','/admin/audit','/admin/gdpr','/admin/license'];
-test('all twenty manager destinations render for every locale and identify the current section',()=>{
+const routes=['/admin','/admin/products','/admin/categories','/admin/orders','/admin/returns','/admin/customers','/admin/coupons','/admin/bundles','/admin/gift-cards','/admin/newsletter','/admin/reviews','/admin/stories','/admin/appearance','/admin/branding','/admin/settings','/admin/e-invoicing','/admin/staff','/admin/audit','/admin/gdpr'];
+test('all nineteen manager destinations render for every locale and identify the current section',()=>{
   const view=read('views/partials/admin-nav.ejs');
   for(const locale of ['en','nl','fr','ar','ckb','kmr']){
     const html=ejs.render(view,{user:{role:'manager'},path:'/admin/products/new',locale,managerWorkspaceText});
@@ -16,6 +16,8 @@ test('all twenty manager destinations render for every locale and identify the c
     assert.ok(html.includes(managerWorkspaceText(locale,'Search sections')));
     assert.ok(html.includes(managerWorkspaceText(locale,'Products')));
     assert.match(html,/id="manager-nav-links"/);
+    assert.doesNotMatch(html,/href="\/admin\/license"/);
+    assert.equal((html.match(/<a href="\/admin(?:\/[^\"]+)?"/g)||[]).length,19);
     assert.doesNotMatch(html,/role="menu"/);
   }
   for(const role of ['admin','customer',null])assert.doesNotMatch(ejs.render(view,{path:'/admin',user:role?{role}:null}),/data-manager-nav/);

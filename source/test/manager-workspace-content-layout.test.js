@@ -25,8 +25,7 @@ const managerRoutes = [
   ['/admin/settings', 'Store settings'],
   ['/admin/staff', 'Staff &amp; Manager account'],
   ['/admin/audit', 'Audit log'],
-  ['/admin/gdpr', 'Privacy tools'],
-  ['/admin/license', 'License']
+  ['/admin/gdpr', 'Privacy tools']
 ];
 
 test('Manager desktop layout reserves a dedicated content column beside the navigation rail', () => {

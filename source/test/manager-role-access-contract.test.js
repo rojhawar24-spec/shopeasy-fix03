@@ -17,7 +17,7 @@ test('HTTP Manager integration checks full-access routes', () => {
   for (const page of ['/admin/staff', '/admin/categories', '/admin/products', '/admin/stories', '/admin/orders', '/admin/coupons', '/admin/customers', '/admin/branding']) {
     assert.ok(integration.includes(`'${page}'`), `expected manager-allowed route assertion for ${page}`);
   }
-  for (const page of ['/admin/staff', '/admin/audit', '/admin/license', '/admin/settings']) assert.ok(integration.includes(`'${page}'`), `expected Manager full-access route assertion for ${page}`);
+  for (const page of ['/admin/staff', '/admin/audit', '/admin/settings']) assert.ok(integration.includes(`'${page}'`), `expected Manager full-access route assertion for ${page}`);
   assert.match(integration, /Manager direct POST to Settings must save successfully/);
   assert.match(integration, /Manager Settings POST must persist the submitted legal name/);
 });
@@ -31,4 +31,8 @@ test('HTTP integration explicitly verifies Admin overview-only access and denied
   assert.match(integration, /Manager may change its own login email/);
   assert.match(integration, /Manager may change its own login password/);
   assert.match(integration, /forbidden Admin Settings POST must not mutate data/);
+});
+
+test('HTTP integration checks that the retired license route cannot open a Manager page', () => {
+  assert.match(integration, /retiredLicensePage\.status,410/);
 });

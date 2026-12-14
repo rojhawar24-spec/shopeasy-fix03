@@ -9,7 +9,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const managerViews = [
   'dashboard.ejs', 'products.ejs', 'product-form.ejs', 'categories.ejs',
   'orders.ejs', 'order.ejs', 'order-cash.ejs', 'stories.ejs', 'story-form.ejs',
-  'coupons.ejs', 'customers.ejs', 'branding.ejs', 'settings.ejs', 'audit.ejs', 'license.ejs', 'staff.ejs'
+  'coupons.ejs', 'customers.ejs', 'branding.ejs', 'settings.ejs', 'audit.ejs', 'staff.ejs'
 ];
 
 test('Manager pages share the grouped navigation and retain every full-access destination', () => {
@@ -23,6 +23,7 @@ test('Manager pages share the grouped navigation and retain every full-access de
   assert.match(nav, /if\(user\?\.role===['"]manager['"]\)/);
   const managerHtml = ejs.render(nav, { path: '/admin/branding', user: { role: 'manager' } });
   assert.match(managerHtml, /href="\/admin\/branding" class="active" aria-current="page"/);
+  assert.doesNotMatch(managerHtml, /href="\/admin\/license"/);
   const adminHtml = ejs.render(nav, { path: '/admin/branding', user: { role: 'admin' } });
   assert.doesNotMatch(adminHtml, /href="\/admin\/(?:settings|audit|branding|products|orders)"/);
 });

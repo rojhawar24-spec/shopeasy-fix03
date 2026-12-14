@@ -89,3 +89,19 @@ html[dir="rtl"] body.is-admin-app .admin-nav[data-manager-nav] .admin-nav-label{
   }
   body.is-admin-app .admin-nav[data-manager-nav] :is(button,input,a):focus-visible{outline-color:Highlight;}
 }
+
+/* 11B no-subscription: readable compact navigation and logical sizing. */
+body.is-admin-app .manager-nav-links .admin-nav-label{
+  font-size:.75rem;line-height:1.45;overflow-wrap:anywhere;
+}
+body.is-admin-app .manager-nav-links .admin-nav-group>a{
+  min-inline-size:0;
+}
+@media(max-width:360px){
+  body.is-admin-app .manager-nav-links{grid-template-columns:minmax(0,1fr)}
+}
+@media(prefers-reduced-motion:reduce){
+  body.is-admin-app .admin-nav[data-manager-nav] :is(a,button,input,.manager-nav-chevron){
+    transition:none;animation:none;
+  }
+}

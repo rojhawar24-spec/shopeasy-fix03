@@ -3,7 +3,7 @@
   const navActive = (target) => target === '/admin' ? adminNavPath === '/admin' : (adminNavPath === target || adminNavPath.startsWith(`${target}/`));
   const language=typeof locale==='string'?locale:'en';
   const tr=message=>typeof managerWorkspaceText==='function'?managerWorkspaceText(language,message):message;
-  const destinations={"/admin":"Overview","/admin/products":"Products","/admin/categories":"Categories","/admin/orders":"Orders","/admin/returns":"Returns","/admin/customers":"Customers","/admin/coupons":"Discounts","/admin/bundles":"Bundles","/admin/gift-cards":"Gift cards","/admin/newsletter":"Newsletter","/admin/reviews":"Reviews","/admin/stories":"Stories","/admin/appearance":"Design studio","/admin/branding":"Storefront","/admin/settings":"Settings","/admin/e-invoicing":"E-invoicing","/admin/staff":"Staff & account","/admin/audit":"Audit trail","/admin/gdpr":"Privacy tools","/admin/license":"License"};
+  const destinations={"/admin":"Overview","/admin/products":"Products","/admin/categories":"Categories","/admin/orders":"Orders","/admin/returns":"Returns","/admin/customers":"Customers","/admin/coupons":"Discounts","/admin/bundles":"Bundles","/admin/gift-cards":"Gift cards","/admin/newsletter":"Newsletter","/admin/reviews":"Reviews","/admin/stories":"Stories","/admin/appearance":"Design studio","/admin/branding":"Storefront","/admin/settings":"Settings","/admin/e-invoicing":"E-invoicing","/admin/staff":"Staff & account","/admin/audit":"Audit trail","/admin/gdpr":"Privacy tools"};
   const current=Object.keys(destinations).find(target=>navActive(target))||'/admin';
 %>
 <% if(user?.role==='manager'){ %>
@@ -50,7 +50,6 @@
       <a href="/admin/staff" class="<%= navActive('/admin/staff')?'active':'' %>"<% if(navActive('/admin/staff')){ %> aria-current="page"<% } %>><%= tr('Staff & account') %></a>
       <a href="/admin/audit" class="<%= navActive('/admin/audit')?'active':'' %>"<% if(navActive('/admin/audit')){ %> aria-current="page"<% } %>><%= tr('Audit trail') %></a>
       <a href="/admin/gdpr" class="<%= navActive('/admin/gdpr')?'active':'' %>"<% if(navActive('/admin/gdpr')){ %> aria-current="page"<% } %>><%= tr('Privacy tools') %></a>
-      <a href="/admin/license" class="<%= navActive('/admin/license')?'active':'' %>"<% if(navActive('/admin/license')){ %> aria-current="page"<% } %>><%= tr('License') %></a>
     </div>
   <a class="admin-nav-preview" href="/shop"><%= tr('View shop') %> ↗</a>
   </div>
