@@ -8,7 +8,7 @@ function fixture(fail=false) {
     log.push(q);
     if(fail && text.startsWith('INSERT'))throw Error('fixture failure');
     if(text.startsWith('INSERT'))return {command:'INSERT',rowCount:1,rows:[{id:'42'}],fields:[{name:'id',dataTypeID:20}]};
-    return {command:'SELECT',rowCount:0,rows:[],fields:[]};
+    return {command:['COMMIT','ROLLBACK'].includes(text)?text:'SELECT',rowCount:0,rows:[],fields:[]};
   },release(destroy){log.push({release:true,destroy});}};
   return {log,bridge:createLegacyBridge({async connect(){return client;}})};
 }
@@ -71,4 +71,23 @@ test('failed combined read setup rolls back and discards its connection',async()
   assert.equal(log[1],'ROLLBACK');
   assert.deepEqual(log.at(-1),{destroy:true});
   assert.equal(log.length,3);
+});
+
+test('aborted transaction cannot report successful COMMIT when server returns ROLLBACK',async()=>{
+  for(const command of ['ROLLBACK',undefined]){
+    const log=[];
+    const client={async query(q){
+      log.push(q);
+      if(q==='COMMIT')return {command};
+      if(typeof q==='object'&&q.text==='SELECT 1 / 0 AS bad')throw new Error('division by zero');
+      return {command:'SELECT',rowCount:0,rows:[],fields:[]};
+    },release(destroy){log.push({destroy});}};
+    const bridge=createLegacyBridge({async connect(){return client;}});
+    const tx=await bridge.transaction('write');
+    await assert.rejects(tx.execute('SELECT 1 / 0 AS bad'),/division by zero/);
+    await assert.rejects(tx.commit(),/POSTGRES_COMMIT_NOT_CONFIRMED/);
+    await tx.close();
+    assert.deepEqual(log.at(-1),{destroy:true});
+    assert.equal(log.filter(v=>typeof v==='object'&&Object.hasOwn(v,'destroy')).length,1);
+  }
 });

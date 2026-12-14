@@ -1,7 +1,7 @@
 name: ShopEasy integrated release checks
 on:
   push:
-    branches: ['release-integration-fixes-20261127', 'vercel-preview', 'fix/logic-audit-20261209', 'design/easyshop-11b', 'design/easyshop-11b-no-subscription', 'design/easyshop-11c-no-subscription', 'design/easyshop-11d-no-subscription', 'design/easyshop-11e-no-subscription', 'design/easyshop-11f-no-subscription', 'design/easyshop-11g-no-subscription', 'design/easyshop-11h-no-subscription', 'design/easyshop-11j-no-subscription']
+    branches: ['release-integration-fixes-20261127', 'vercel-preview', 'fix/logic-audit-20261209', 'design/easyshop-11b', 'design/easyshop-11b-no-subscription', 'design/easyshop-11c-no-subscription', 'design/easyshop-11d-no-subscription', 'design/easyshop-11e-no-subscription', 'design/easyshop-11f-no-subscription', 'design/easyshop-11g-no-subscription', 'design/easyshop-11h-no-subscription', 'design/easyshop-11j-no-subscription', 'audit/easyshop-12-backend-no-subscription']
   workflow_dispatch:
 permissions:
   contents: read
@@ -57,6 +57,8 @@ jobs:
           node scripts/release-test-evidence.mjs test-output "$RUNNER_TEMP/shopeasy-sqlite-tests.log" > "$RUNNER_TEMP/shopeasy-sqlite-evidence.json"
           cat "$RUNNER_TEMP/shopeasy-sqlite-evidence.json"
           node --input-type=module -e 'import fs from "node:fs";const evidence=JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP+"/shopeasy-sqlite-evidence.json","utf8"));fs.appendFileSync(process.env.GITHUB_OUTPUT,"test_count="+evidence.counts.tests+"\n");'
+      - name: Verify local file-backed database configuration without requiring hosted services
+        run: npm run audit:free-db
       - name: Source security and release audit
         if: ${{ always() }}
         run: npm run audit:static
@@ -192,9 +194,20 @@ jobs:
           psql "$SHOP_POSTGRES_TEST_URL" -v ON_ERROR_STOP=1 -c 'CREATE SCHEMA extensions; CREATE ROLE anon NOLOGIN; CREATE ROLE authenticated NOLOGIN; CREATE ROLE service_role NOLOGIN;'
           psql "$SHOP_POSTGRES_TEST_URL" -v ON_ERROR_STOP=1 -f postgres/schema-candidate.sql
           psql "$SHOP_POSTGRES_TEST_URL" -v ON_ERROR_STOP=1 -f postgres/runtime-compat.sql
+          psql "$SHOP_POSTGRES_TEST_URL" -v ON_ERROR_STOP=1 -f postgres/request-rate-limits.sql
+          psql "$SHOP_POSTGRES_TEST_URL" -v ON_ERROR_STOP=1 -f postgres/runtime-role.sql
+          psql "$SHOP_POSTGRES_TEST_URL" -v ON_ERROR_STOP=1 -c "ALTER ROLE shopeasy_runtime LOGIN PASSWORD 'local-ci-runtime-only';"
           psql "$SHOP_POSTGRES_TEST_URL" -v ON_ERROR_STOP=1 -c 'INSERT INTO shopeasy.asset_storage_quota(id,used_bytes,max_bytes) VALUES(1,0,67108864) ON CONFLICT (id) DO NOTHING;'
-      - name: Test exact checked-out PostgreSQL source
-        run: node --test postgres/legacy-query.test.mjs postgres/bridge.test.mjs postgres/settings-batcher.test.mjs postgres/backend.integration.test.mjs test/product-photo-preview-regression.test.js test/design-v15-image-resilience.test.js test/legacy-backup-backend.test.js
+          psql "$SHOP_POSTGRES_TEST_URL" -XAt -v ON_ERROR_STOP=1 -c "SELECT NOT EXISTS (SELECT 1 FROM pg_tables t WHERE t.schemaname='shopeasy' AND (has_table_privilege('anon',format('%I.%I',t.schemaname,t.tablename),'SELECT') OR has_table_privilege('authenticated',format('%I.%I',t.schemaname,t.tablename),'SELECT')))" | grep -Fx t
+      - name: Test exact checked-out PostgreSQL source as restricted runtime role with no skipped tests
+        env:
+          SHOP_POSTGRES_TEST_URL: postgresql://shopeasy_runtime:local-ci-runtime-only@127.0.0.1:5432/shopeasy_ci
+        run: |
+          set -euo pipefail
+          psql "$SHOP_POSTGRES_TEST_URL" -XAt -v ON_ERROR_STOP=1 -c "SELECT current_user='shopeasy_runtime' AND NOT rolsuper AND NOT rolbypassrls AND NOT rolcreaterole AND NOT rolcreatedb AND NOT has_schema_privilege('shopeasy','CREATE') FROM pg_roles WHERE rolname=current_user" | grep -Fx t
+          psql "$SHOP_POSTGRES_TEST_URL" -XAt -v ON_ERROR_STOP=1 -c "SELECT NOT EXISTS(SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='shopeasy' AND c.relkind='r' AND NOT c.relrowsecurity)" | grep -Fx t
+          node --test --test-reporter=spec postgres/legacy-query.test.mjs postgres/bridge.test.mjs postgres/settings-batcher.test.mjs postgres/backend.integration.test.mjs test/product-photo-preview-regression.test.js test/design-v15-image-resilience.test.js test/legacy-backup-backend.test.js 2>&1 | tee "$RUNNER_TEMP/shopeasy-postgres-tests.log"
+          node scripts/release-test-evidence.mjs test-output "$RUNNER_TEMP/shopeasy-postgres-tests.log"
       - name: Native backup and restore drill with synthetic data only
         env:
           PG_CONTAINER: ${{ job.services.postgres.id }}
@@ -205,11 +218,34 @@ jobs:
           docker exec "$PG_CONTAINER" createdb -U postgres shopeasy_restore_ci
           docker exec "$PG_CONTAINER" psql -U postgres -d shopeasy_restore_ci -v ON_ERROR_STOP=1 -c 'CREATE SCHEMA extensions; CREATE EXTENSION citext WITH SCHEMA extensions;'
           docker exec -i "$PG_CONTAINER" pg_restore -U postgres -d shopeasy_restore_ci --exit-on-error --no-owner --no-acl < "$RUNNER_TEMP/shopeasy-ci.dump"
-          for table in products categories users sessions orders order_items; do
-            original=$(docker exec "$PG_CONTAINER" psql -U postgres -d shopeasy_ci -At -c "SELECT count(*) FROM shopeasy.$table")
-            restored=$(docker exec "$PG_CONTAINER" psql -U postgres -d shopeasy_restore_ci -At -c "SELECT count(*) FROM shopeasy.$table")
+          list_objects() {
+            docker exec "$PG_CONTAINER" psql -XqAt -U postgres -d "$1" -v ON_ERROR_STOP=1 -c "SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='shopeasy' AND c.relkind='$2' ORDER BY c.relname"
+          }
+          tables=$(list_objects shopeasy_ci r)
+          test -n "$tables"
+          test "$tables" = "$(list_objects shopeasy_restore_ci r)"
+          for table in $tables; do
+            [[ "$table" =~ ^[a-z_][a-z0-9_]*$ ]]
+            original=$(docker exec "$PG_CONTAINER" psql -XqAt -U postgres -d shopeasy_ci -v ON_ERROR_STOP=1 -c "SELECT count(*) FROM shopeasy.$table")
+            restored=$(docker exec "$PG_CONTAINER" psql -XqAt -U postgres -d shopeasy_restore_ci -v ON_ERROR_STOP=1 -c "SELECT count(*) FROM shopeasy.$table")
+            test "$original" = "$restored"
+            query="COPY (SELECT row_to_json(t)::text FROM shopeasy.$table t ORDER BY row_to_json(t)::text COLLATE \"C\") TO STDOUT"
+            original_hash=$(docker exec "$PG_CONTAINER" psql -XqAt -U postgres -d shopeasy_ci -v ON_ERROR_STOP=1 -c "$query" | sha256sum)
+            restored_hash=$(docker exec "$PG_CONTAINER" psql -XqAt -U postgres -d shopeasy_restore_ci -v ON_ERROR_STOP=1 -c "$query" | sha256sum)
+            test "$original_hash" = "$restored_hash"
+            printf 'Restored table verified: %s (%s rows)\n' "$table" "$original"
+          done
+          sequences=$(list_objects shopeasy_ci S)
+          test -n "$sequences"
+          test "$sequences" = "$(list_objects shopeasy_restore_ci S)"
+          for sequence in $sequences; do
+            [[ "$sequence" =~ ^[a-z_][a-z0-9_]*$ ]]
+            query="SELECT last_value,is_called FROM shopeasy.$sequence"
+            original=$(docker exec "$PG_CONTAINER" psql -XqAt -U postgres -d shopeasy_ci -v ON_ERROR_STOP=1 -c "$query")
+            restored=$(docker exec "$PG_CONTAINER" psql -XqAt -U postgres -d shopeasy_restore_ci -v ON_ERROR_STOP=1 -c "$query")
             test "$original" = "$restored"
           done
+          printf 'Verified all %s tables and %s sequences in the disposable restore.\n' "$(wc -l <<< "$tables")" "$(wc -l <<< "$sequences")"
           docker exec "$PG_CONTAINER" psql -U postgres -d shopeasy_restore_ci -At -c "SELECT count(*) FROM shopeasy.products WHERE sku='WISH-CI-001'" | grep -Fx 1
           rm -f "$RUNNER_TEMP/shopeasy-ci.dump"
 

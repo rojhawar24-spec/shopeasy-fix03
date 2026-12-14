@@ -11,7 +11,21 @@ import {verifyCheckoutFulfillmentContract} from '../test/helpers/checkout-fulfil
 import {verifyCartProductReadContract} from '../test/helpers/cart-product-read-contract.mjs';
 import {measureCartReads} from '../test/helpers/cart-read-benchmark.mjs';
 import {verifyHomepageReadContract,verifyStorefrontCategoryReadContract} from '../test/helpers/homepage-read-contract.mjs';
+import {verifyDatabaseIntegrityContract} from '../test/helpers/database-integrity-contract.mjs';
 const core = await import('../src/db.js');
+test('real PostgreSQL: integrity audit detects synthetic corruption and rolls back all fixture writes',()=>verifyDatabaseIntegrityContract(connection));
+test('real PostgreSQL: failed statement cannot produce false transaction success',async()=>{
+  const key='backend_audit_12_rollback_marker';
+  const tx=await connection.transaction('write');
+  try{
+    await tx.execute({sql:'INSERT INTO settings(key,value) VALUES(?,?)',args:[key,'synthetic-only']});
+    await assert.rejects(tx.execute('SELECT 1 / 0 AS bad'),/division by zero/i);
+    await assert.rejects(tx.commit(),/POSTGRES_COMMIT_NOT_CONFIRMED/);
+  }finally{await tx.close();}
+  const result=await connection.executeRead({sql:'SELECT COUNT(*) AS n FROM settings WHERE key=?',args:[key]});
+  assert.equal(Number(result.rows[0].n),0,'aborted write did not persist');
+  assert.equal(Number((await connection.executeRead('SELECT 1 AS n')).rows[0].n),1,'pool remains usable');
+});
 test('real PostgreSQL: settings, account, session, category, catalog', async () => {
   assert.equal(await core.getSetting('currency'), 'EUR');
   await core.setSettings([['integration_marker','ok'],['integration_marker2','ok']]);

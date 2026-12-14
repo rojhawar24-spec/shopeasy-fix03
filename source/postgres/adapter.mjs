@@ -41,7 +41,15 @@ export function createPostgresAdapter(pool) {
     async function finish(commit) {
       if (closed) throw new Error('Transaction already closed');
       closed = true;
-      try { await client.query(commit ? 'COMMIT' : 'ROLLBACK'); }
+      try {
+        const result = await client.query(commit ? 'COMMIT' : 'ROLLBACK');
+        // An aborted PostgreSQL transaction can return a successful protocol
+        // response whose command tag is ROLLBACK, even for an explicit COMMIT.
+        // Never tell the application that its writes were persisted in that case.
+        if (commit && result?.command !== 'COMMIT') {
+          throw new Error('POSTGRES_COMMIT_NOT_CONFIRMED');
+        }
+      }
       catch (error) { client.release(true); throw error; }
       client.release();
     }
