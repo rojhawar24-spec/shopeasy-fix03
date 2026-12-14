@@ -1,5 +1,15 @@
 <%- include('partials/header',{title:product.name}) %>
 <% const actualGallery=Array.isArray(images)?images:[]; const productImagesForPage=actualGallery.length?actualGallery:(product.image_url?[{image_url:product.image_url,is_primary:1,alt_text:product.name}]:[]); const primaryProductImage=productImagesForPage.find(image=>Number(image.is_primary)===1)||productImagesForPage[0]||null; const productVariantsForPage=Array.isArray(variants)?variants:[]; const selectedVariantForPage=productVariantsForPage.find(variant=>Number(variant.id)===Number(selectedVariantId))||null; const optionOneName=productVariantsForPage[0]?.option_name||'Option'; const optionTwoName=productVariantsForPage[0]?.option_name_2||''; const variantClientData=JSON.stringify(productVariantsForPage.map(variant=>({id:Number(variant.id),value:String(variant.option_value||''),value2:String(variant.option_value_2||''),sku:String(variant.sku||''),stock:Number(variant.available_stock)||0,imageUrl:safeImageUrl(variant.image_url,'')}))); %>
+<%
+const productStockCopy = ({
+  en:['In stock','Sold out','Choose options','{count} available in total','{count} available for this combination','This combination is currently unavailable','Currently unavailable'],
+  nl:['Op voorraad','Uitverkocht','Kies opties','{count} in totaal beschikbaar','{count} beschikbaar voor deze combinatie','Deze combinatie is momenteel niet beschikbaar','Momenteel niet beschikbaar'],
+  fr:['En stock','Épuisé','Choisissez vos options','{count} disponibles au total','{count} disponibles pour cette combinaison','Cette combinaison est actuellement indisponible','Actuellement indisponible'],
+  ckb:['لە کۆگادا هەیە','تەواو بووە','هەڵبژاردنەکان دیاری بکە','کۆی بەردەست: {count}','بەردەست بۆ ئەم هەڵبژاردنە: {count}','ئەم هەڵبژاردنە ئێستا بەردەست نییە','ئێستا بەردەست نییە'],
+  kmr:['ل کۆگەهێ هەیە','تەڤ بوویە','هەلبژارتنان دیار بکە','کۆما بەردەست: {count}','بەردەست بۆ ڤێ هەلبژارتنێ: {count}','ئەڤ هەلبژارتنە نوکە بەردەست نینە','نوکە بەردەست نینە'],
+  ar:['متوفر في المخزون','نفد المخزون','اختر الخيارات','المتاح إجمالاً: {count}','المتاح لهذا الخيار: {count}','هذا الخيار غير متوفر حالياً','غير متوفر حالياً']
+})[locale] || ['In stock','Sold out','Choose options','{count} available in total','{count} available for this combination','This combination is currently unavailable','Currently unavailable'];
+%>
 <div class="container product-return-navigation"><%- include('partials/back-button',{fallback:'/shop'}) %></div>
 <section class="container product-detail product-detail-v5 product-detail-refined product-detail-studio">
   <%- include('partials/cart-confirmation') %>
@@ -46,7 +56,7 @@
         <span><%= formatPrice(app.locals.effectivePrice(product),currency) %></span>
         <% if(app.locals.effectivePrice(product)<product.price_cents){ %><del><%= formatPrice(product.price_cents,currency) %></del><span class="discount">-<%= app.locals.discountPercent(product) %>%</span><% } %>
       </div>
-      <div class="stock-line stock-line-v5" data-product-stock-line><span class="dot <%= product.available_stock>0?'ok':'bad' %>" data-product-stock-dot></span><strong data-product-stock-label><%= customerText(product.available_stock>0?(variants.length?'Choose options':'In stock'):'Sold out') %></strong><span data-product-stock-count><%= product.available_stock>0?`${product.available_stock} available in total`:'Currently unavailable' %></span></div>
+      <div class="stock-line stock-line-v5" data-product-stock-line><span class="dot <%= product.available_stock>0?'ok':'bad' %>" data-product-stock-dot></span><strong data-product-stock-label data-no-translate data-stock-in="<%= productStockCopy[0] %>" data-stock-out="<%= productStockCopy[1] %>" data-stock-choose="<%= productStockCopy[2] %>"><%= product.available_stock>0?(variants.length?productStockCopy[2]:productStockCopy[0]):productStockCopy[1] %></strong><span data-product-stock-count data-no-translate data-stock-total="<%= productStockCopy[3] %>" data-stock-combination="<%= productStockCopy[4] %>" data-stock-unavailable="<%= productStockCopy[5] %>" data-stock-empty="<%= productStockCopy[6] %>"><%= product.available_stock>0?productStockCopy[3].replace('{count}',String(product.available_stock)):productStockCopy[6] %></span></div>
     </div>
 
     <% if(product.description){ %>

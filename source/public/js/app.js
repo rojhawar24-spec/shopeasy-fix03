@@ -620,8 +620,18 @@
         const label = available ? 'Add to cart' : (chosen ? 'Sold out' : 'Choose options');
         if (textNode) textNode.textContent = `${window.ShopEasyI18n?.translate(label) || label} `;
       }
-      if (stockLabel) stockLabel.textContent = available ? 'In stock' : chosen ? 'Sold out' : (originalAggregateStock > 0 ? 'Choose options' : 'Sold out');
-      if (stockCount) stockCount.textContent = available ? `${availableStock} available for this combination` : chosen ? 'This combination is currently unavailable' : `${originalAggregateStock} available in total`;
+      if (stockLabel) {
+        const labels = stockLabel.dataset || {};
+        stockLabel.textContent = available ? (labels.stockIn || 'In stock') : chosen || originalAggregateStock <= 0 ? (labels.stockOut || 'Sold out') : (labels.stockChoose || 'Choose options');
+      }
+      if (stockCount) {
+        const labels = stockCount.dataset || {};
+        const withCount = (template, count) => template.replace('{count}', String(count));
+        stockCount.textContent = available ? withCount(labels.stockCombination || '{count} available for this combination', availableStock) :
+          chosen ? (labels.stockUnavailable || 'This combination is currently unavailable') :
+          originalAggregateStock > 0 ? withCount(labels.stockTotal || '{count} available in total', originalAggregateStock) :
+          (labels.stockEmpty || 'Currently unavailable');
+      }
       if (stockDot) { stockDot.classList.toggle('ok', available || (!complete && originalAggregateStock > 0)); stockDot.classList.toggle('bad', !available && complete || originalAggregateStock <= 0); }
       if (optionNote) {const t=window.ShopEasyI18n?.translate;const tr=x=>t?.(x)||x;optionNote.dataset.state=available?'ready':chosen?'unavailable':'pending';optionNote.textContent=available?tr('In stock')+' · '+availableStock:chosen?tr('Sold out'):tr('Choose options');}
       if (chosen?.imageUrl) setMainImage(chosen.imageUrl, `${document.querySelector('h1')?.textContent || 'Product'} · ${chosen.value}${chosen.value2 ? ` · ${chosen.value2}` : ''}`, chosen.imageUrl);

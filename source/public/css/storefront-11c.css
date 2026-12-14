@@ -1,0 +1,73 @@
+/* EasyShop 11C: scoped public catalogue polish from the 10E accessibility goals.
+   Use the existing theme tokens and keep all server-rendered forms and feature flags. */
+body.is-storefront-app {
+  --storefront-focus: var(--focus, #1d6452);
+  --storefront-target: 44px;
+}
+html[data-theme="dark"] body.is-storefront-app {
+  --storefront-focus: var(--success, #a5f0c7);
+}
+body.is-storefront-app :is(.v17-home-hero,.home-category-section,.new-arrivals-section,.product-card,.shop-editorial,.product-detail,.product-discovery-section)
+  :is(a[href],button,input,select,summary,[tabindex]):focus-visible {
+  outline: 2px solid var(--storefront-focus);
+  outline-offset: 3px;
+}
+body.is-storefront-app :is(.v17-home-hero,.home-category-section,.new-arrivals-section,.product-card,.shop-editorial,.product-detail)
+  :is(.v17-spotlight-copy,.home-category-name,.arrival-name,.product-title-block,.product-blurb,.product-category,.detail-description,.product-intro,.product-news-copy) {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+body.is-storefront-app :is(.home-category-name,.arrival-name,.product-title-block h3,.product-blurb,.product-category,.product-intro h1,.product-intro .lead,.detail-description,.v17-spotlight-copy h2,.v17-spotlight-copy p,.product-news-copy h3,.product-news-category) {
+  unicode-bidi: plaintext;
+}
+body.is-storefront-app .product-card .product-title-block h3 {
+  font-size: 1rem;
+  line-height: 1.4;
+}
+body.is-storefront-app .product-card :is(.product-category,.product-blurb,.product-card-meta-row,.product-stock-pill) {
+  font-size: .8125rem;
+  line-height: 1.5;
+}
+body.is-storefront-app :is(.home-category-arrow,.arrival-pause,.product-card .product-main-cta,.product-card .product-card-tools button,.product-card .product-favorite,.product-photo-expand,.product-gallery-thumbnail,.product-detail .product-quantity-stepper button,.product-detail .configurator-buy,.product-detail .product-wishlist,.shop-editorial .shop-filter-toggle,.shop-editorial .shop-sort-submit,.shop-editorial .shop-filter-close,.shop-editorial .shop-filter-actions button,.shop-editorial .shop-category-arrow,.shop-editorial .pagination a) {
+  min-block-size: var(--storefront-target);
+}
+body.is-storefront-app :is(.home-category-arrow,.arrival-pause,.product-card .product-favorite,.product-gallery-thumbnail,.product-detail .product-quantity-stepper button,.product-detail .product-wishlist,.shop-editorial .shop-sort-submit,.shop-editorial .shop-filter-close,.shop-editorial .shop-category-arrow) {
+  min-inline-size: var(--storefront-target);
+}
+body.is-storefront-app .shop-editorial :is(.shop-controls,.shop-sort-control) :is(input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]),select) {
+  min-block-size: var(--storefront-target);
+  min-inline-size: 0;
+}
+body.is-storefront-app .shop-editorial .shop-stock-switch {
+  min-block-size: var(--storefront-target);
+  align-items: center;
+}
+body.is-storefront-app .shop-editorial .shop-stock-switch input[type="checkbox"] {
+  inline-size: 24px;
+  block-size: 24px;
+  flex-shrink: 0;
+}
+body.is-storefront-app .product-detail :is(.product-attribute-select select,.product-quantity-stepper input) {
+  min-block-size: var(--storefront-target);
+  min-inline-size: 0;
+}
+body.is-storefront-app .product-detail .stock-line {
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 560px) {
+  body.is-storefront-app .shop-editorial :is(.shop-controls,.shop-sort-control) :is(input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]),select),
+  body.is-storefront-app .product-detail :is(.product-attribute-select select,.product-quantity-stepper input) {
+    font-size: 1rem;
+  }
+  body.is-storefront-app .product-card .product-title-block h3 {
+    font-size: .9375rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  body.is-storefront-app :is(.home-category-section,.new-arrivals-section,.product-card,.shop-editorial,.product-detail)
+    :is(a,button,input,select,summary) {
+    transition: none;
+    scroll-behavior: auto;
+  }
+}
