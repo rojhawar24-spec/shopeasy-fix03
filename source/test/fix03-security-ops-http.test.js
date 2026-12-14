@@ -7,8 +7,8 @@ import {once} from 'node:events';
 // The isolated launcher supplies a disposable local database. This suite checks
 // production middleware over loopback HTTP, not TLS or a deployed environment.
 const activePassword='Active-Customer-Credentials-2026!';
-const pendingPassword='Untrusted-Registration-Pass-2026!';
-const approvedPassword='Fresh-Approved-Customer-Pass-2026!';
+const pendingPassword='J2u7V9kR';
+const approvedPassword='N8p4W7tM';
 const activeEmail='active@fix03-security.example.test';
 const pendingEmail='pending@fix03-security.example.test';
 let store,server,base,ids,passwords,pendingId;
@@ -264,4 +264,19 @@ test('SEC004 verification mail in all supported locales explains original-passwo
   const ignoreWords=[/did not create this account, ignore/,/niet zelf aangemaakt, negeer/,/n’avez pas créé ce compte, ignorez/,/لم تنشئ هذا الحساب بنفسك، فتجاهل/,/خۆت ئەم هەژمارەت دروست نەکردووە/];
   assert.equal(sent.length,5);
   for(let i=0;i<sent.length;i++){assert.match(sent[i].text,proofWords[i]);assert.match(sent[i].text,ignoreWords[i]);assert.equal(sent[i].text.includes(pendingPassword),false);}
+});
+
+
+test('customer-only reset permits a short-policy customer but never a staff account',async()=>{
+  const previous=await passwords.hashPassword('previous secure passphrase');
+  const next=await passwords.hashPassword('R6z4T8qL');
+  for(const role of ['customer','admin','manager']){
+    const email=`short-reset-${role}@fix03-security.example.test`;
+    const id=await store.createUser(email,previous,role,'Synthetic Password Test');
+    const digest=crypto.randomBytes(32).toString('hex');
+    assert.ok(await store.createPasswordResetToken(id,digest,Date.now()+60000));
+    const result=await store.resetPasswordWithCode(email,digest,next,{customerOnly:true});
+    assert.equal(result.ok,role==='customer');
+    assert.equal((await store.getUserAuthByEmail(email)).password_hash,role==='customer'?next:previous);
+  }
 });

@@ -1326,11 +1326,11 @@ export async function createPasswordResetToken(userId, tokenHash, expiresAtMs) {
     return true;
   } catch(error) { await tx.rollback(); throw error; }
 }
-export async function resetPasswordWithCode(email, submittedHash, passwordHash) {
+export async function resetPasswordWithCode(email, submittedHash, passwordHash, {customerOnly=false}={}) {
   const normalized=String(email||'').trim().toLowerCase();
   const tx=await db.transaction('write');
   try {
-    const token=await getRow(`SELECT t.token_hash,t.user_id,t.expires_at_ms,t.attempts FROM password_reset_tokens t JOIN users u ON u.id=t.user_id WHERE lower(u.email)=? ORDER BY t.created_at_ms DESC LIMIT 1`,[normalized],tx);
+    const token=await getRow(`SELECT t.token_hash,t.user_id,t.expires_at_ms,t.attempts FROM password_reset_tokens t JOIN users u ON u.id=t.user_id WHERE lower(u.email)=?${customerOnly?" AND u.role='customer'":""} ORDER BY t.created_at_ms DESC LIMIT 1`,[normalized],tx);
     const now=Date.now();
     if(!token || Number(token.expires_at_ms)<=now || Number(token.attempts||0)>=5) {
       if(token && (Number(token.expires_at_ms)<=now || Number(token.attempts||0)>=5)) await run('DELETE FROM password_reset_tokens WHERE user_id=?',[token.user_id],tx);
@@ -1345,7 +1345,7 @@ export async function resetPasswordWithCode(email, submittedHash, passwordHash) 
       else await run('UPDATE password_reset_tokens SET attempts=? WHERE token_hash=?',[attempts,token.token_hash],tx);
       await tx.commit(); return {ok:false,attemptsRemaining:Math.max(0,5-attempts)};
     }
-    const changed=(await run('UPDATE users SET password_hash=? WHERE id=?',[passwordHash,token.user_id],tx)).changes;
+    const changed=(await run(`UPDATE users SET password_hash=? WHERE id=?${customerOnly?" AND role='customer'":""}`,[passwordHash,token.user_id],tx)).changes;
     if(changed!==1) { await tx.rollback(); return {ok:false,attemptsRemaining:0}; }
     await run('DELETE FROM password_reset_tokens WHERE user_id=?',[token.user_id],tx);
     await revokeCredentialSessions(token.user_id,'',tx);

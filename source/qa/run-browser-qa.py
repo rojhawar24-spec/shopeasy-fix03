@@ -326,7 +326,7 @@ class Audit:
     def customer_auth(self):
         self.customer = self.context()
         self.customer_page = page = self.customer.new_page()
-        self.credentials = {"email": "customer-" + secrets.token_hex(8) + "@example.test", "password": secrets.token_urlsafe(24)}
+        self.credentials = {"email": "customer-" + secrets.token_hex(8) + "@example.test", "password": secrets.token_urlsafe(6)}
         self.secret_values.update(self.credentials.values())
         require(self.goto(page, "/register").status == 200, "signup-form-status")
         self.observed_workflow_locale(page, "registration")
@@ -363,7 +363,7 @@ class Audit:
             require(row.count() == 1, "pending-customer-exact-row")
             row.locator("details > summary").click()
             approval = row.locator('form[action$="/approve-registration"]')
-            fresh_password = secrets.token_urlsafe(24)
+            fresh_password = secrets.token_urlsafe(6)
             self.secret_values.add(fresh_password)
             approval.locator('[name="password"]').fill(fresh_password)
             approval.locator('[name="confirmPassword"]').fill(fresh_password)
@@ -381,7 +381,7 @@ class Audit:
         self.record("Customer signup and verified login", registration_pending=True, signed_in_after_verification=True)
         self.goto(page, "/account/security")
         form = page.locator('form[action="/account/security"]')
-        changed = secrets.token_urlsafe(24)
+        changed = secrets.token_urlsafe(6)
         self.secret_values.add(changed)
         for key, value in {"currentPassword": self.credentials["password"], "newPassword": changed, "confirmPassword": changed}.items():
             form.locator(f'[name="{key}"]').fill(value)
@@ -402,7 +402,7 @@ class Audit:
             require(page.locator(".auth-next-step").is_visible(), "reset-generic-notice")
             mail = self.fixture.mail(self.credentials["email"], "reset")
             self.secret_values.add(mail["code"])
-            reset = secrets.token_urlsafe(24)
+            reset = secrets.token_urlsafe(6)
             self.secret_values.add(reset)
             form = page.locator('form[action="/forgot-password"]').filter(has=page.locator('input[name="action"][value="reset"]'))
             for key, value in {"code": mail["code"], "password": reset, "confirmPassword": reset}.items():

@@ -2008,7 +2008,7 @@ app.post('/register',registerLimiter,async(req,res)=>{
   const notice=registrationNotice(res.locals.locale,emailEnabled());
   if(!fullName) return render(res,'login',{...registrationLocals,error:'Enter your full name.'});
   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return render(res,'login',{...registrationLocals,error:'Enter a valid email address.'});
-  if(!isStrongEnoughPassword(password)) return render(res,'login',{...registrationLocals,error:'Use a password with 15–200 characters that is not common or repeated.'});
+  if(!isStrongEnoughPassword(password,8)) return render(res,'login',{...registrationLocals,error:'Use a password with 8–200 characters that is not common or repeated.'});
   if(password!==confirmPassword) return render(res,'login',{...registrationLocals,error:'The passwords do not match. Please enter them again.'});
   if(!termsAccepted) return render(res,'login',{...registrationLocals,error:'Accept the Terms & Conditions and Privacy Policy to create an account.'});
   let userId, passwordHash;
@@ -2126,9 +2126,9 @@ app.post('/forgot-password',passwordResetLimiter,async(req,res)=>{
     const confirm=typeof req.body.confirmPassword==='string'?req.body.confirmPassword:'';
     if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return res.status(400).render('forgot-password',{sent:true,email,next,error:'Enter the same email address you requested the code for.'});
     if(!/^\d{6}$/.test(code)) return res.status(400).render('forgot-password',{sent:true,email,next,error:'Enter the six-digit code from your email.'});
-    if(!isStrongEnoughPassword(password)||password!==confirm) return res.status(400).render('forgot-password',{sent:true,email,next,error:password!==confirm?'The passwords do not match.':'Use a password with 15–200 characters that is not common or repeated.'});
+    if(!isStrongEnoughPassword(password,8)||password!==confirm) return res.status(400).render('forgot-password',{sent:true,email,next,error:password!==confirm?'The passwords do not match.':'Use a password with 8–200 characters that is not common or repeated.'});
     let result={ok:false};
-    try { result=await resetPasswordWithCode(email,resetCodeDigest(email,code),await hashPassword(password)); } catch(error) { console.error('[password-reset] code validation failed'); }
+    try { result=await resetPasswordWithCode(email,resetCodeDigest(email,code),await hashPassword(password),{customerOnly:!isStrongEnoughPassword(password)}); } catch(error) { console.error('[password-reset] code validation failed'); }
     if(!result.ok) return res.status(400).render('forgot-password',{sent:true,email,next,error:'That code is incorrect, expired or has reached its attempt limit. Request a new code and try again.'});
     await safeAudit(result.userId,'password_reset','user',result.userId);
     return res.redirect(303,`/login?reset=1&next=${encodeURIComponent(next)}`);
@@ -2190,7 +2190,8 @@ app.get('/account/security',requireAuth,async(req,res)=>render(res,'account-secu
 app.post('/account/security',loginLimiter,requireAuth,async(req,res)=>{
   const current=typeof req.body.currentPassword==='string'?req.body.currentPassword:'',nextPassword=typeof req.body.newPassword==='string'?req.body.newPassword:'',confirm=typeof req.body.confirmPassword==='string'?req.body.confirmPassword:'';
   const auth=await getUserAuthByEmail(req.user.email);
-  if(!auth || !await verifyPassword(current,auth.password_hash) || !isStrongEnoughPassword(nextPassword) || nextPassword!==confirm) return res.status(400).render('account-security',{error:'Check your current password and use a new password with 15–200 characters that is not common or repeated.',changed:false});
+  const customerPasswordPolicy=req.user.role==='customer'&&auth?.role==='customer';
+  if(!auth || !await verifyPassword(current,auth.password_hash) || !isStrongEnoughPassword(nextPassword,customerPasswordPolicy?8:15) || nextPassword!==confirm) return res.status(400).render('account-security',{error:customerPasswordPolicy?'Check your current password and use a new password with 8–200 characters that is not common or repeated.':'Check your current password and use a new password with 15–200 characters that is not common or repeated.',changed:false});
   if(!await updateUserPassword(req.user.id,await hashPassword(nextPassword),{keepSessionId:req.sessionId,expectedPasswordHash:auth.password_hash})) return res.status(500).render('account-security',{error:'The password could not be changed. Please try again.',changed:false});
   await safeAudit(req.user.id,'password_changed','user',req.user.id);
   return res.redirect(303,'/account/security?changed=1');
@@ -3846,7 +3847,7 @@ app.post('/admin/customers/:id/approve-registration',requireManager,verifyCsrf,a
   if(!userId)return redirect('unavailable');
   if(req.body.identityConfirmed!=='yes')return redirect('confirmation-required');
   const password=typeof req.body.password==='string'?req.body.password:'';
-  if(!isStrongEnoughPassword(password)||password!==req.body.confirmPassword)return redirect('invalid-password');
+  if(!isStrongEnoughPassword(password,8)||password!==req.body.confirmPassword)return redirect('invalid-password');
   try {
     const pending=await getRow("SELECT password_hash FROM users WHERE id=? AND role='customer' AND email_verification_required=1 AND email_verified_at IS NULL",[userId]);
     if(!pending)return redirect('unavailable');

@@ -44,3 +44,18 @@ test('new security-flow copy renders in every supported server-side locale',()=>
     assert.equal(customerText(locale,key),pageText(locale,key),`${locale} shared customer fallback`);
   }
 });
+
+
+test('customer minimum is eight characters without changing the staff minimum',()=>{
+  assert.equal(isStrongEnoughPassword('V6k3pR8z',8),true);
+  assert.equal(isStrongEnoughPassword('V6k3pR8z'),false);
+  for(const candidate of ['V6k3pR8','password','12345678','abababab','        ']) assert.equal(isStrongEnoughPassword(candidate,8),false);
+  assert.equal(isStrongEnoughPassword('unique orchard walk'),true);
+});
+test('customer-specific password hints are localized without weakening staff copy',()=>{
+  const keys=['Use 8–200 characters. Avoid common or repeated passwords.','Use a password with 8–200 characters that is not common or repeated.','Check your current password and use a new password with 8–200 characters that is not common or repeated.','Customers: 8–200 characters. Staff: 15–200 characters. Avoid common or repeated passwords.'];
+  for(const locale of ['ckb','kmr','ar','nl','fr'])for(const key of keys){
+    const translated=pageText(locale,key);assert.notEqual(translated,key,`${locale}: ${key}`);
+    assert.equal(customerText(locale,key),translated);
+  }
+});
