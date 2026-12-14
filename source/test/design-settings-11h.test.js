@@ -69,7 +69,17 @@ test('Branding preserves image revisions and all language-specific form fields',
  const branding=view('branding'),spotlight=view('homepage-spotlight-settings');
  assert.match(branding,/name="storeName" dir="auto"/);
  assert.match(branding,/data-branding-preview-name dir="auto"/);
- assert.match(branding,/name="heroTitle_<%= language.code %>"[^>]*dir="<%= language.dir %>"/);
+ for(const code of locales){
+  const dir=['ckb','kmr','ar'].includes(code)?'rtl':'ltr';
+  const language={code,dir,eyebrow:'Example',title:'Example title',accent:'Example accent',description:'Example description'};
+  for(const field of ['Eyebrow','Title','Accent','Description']){
+   const sourceLine=branding.split('\n').find(line=>line.includes('name="hero'+field+'_<%= language.code %>"'));
+   assert.ok(sourceLine,field);
+   const html=ejs.render(sourceLine,{language});
+   assert.match(html,new RegExp('name="hero'+field+'_'+code+'"[^>]*dir="'+dir+'"'));
+   assert.match(html,/\brequired\b/);
+  }
+ }
  assert.match(spotlight,/data-spotlight-search dir="auto"/);
  assert.match(spotlight,/name="alt" dir="auto"/);
  assert.match(spotlight,/name="expectedRevision"/);
