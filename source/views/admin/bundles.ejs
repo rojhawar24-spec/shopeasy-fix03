@@ -19,7 +19,7 @@ const savedProduct=id=>choices.find(p=>String(p.id)===String(id));
     <form method="post" action="/admin/bundles" class="form-stack" data-refresh-csrf data-bundle-editor>
       <input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="bundleAction" value="save">
       <label class="checkbox-inline manager-payment-confirmation"><input type="checkbox" name="enabled" <%= enabled?'checked':'' %>> Enable automatic bundle discounts</label>
-      <label data-bundle-search-wrap hidden>Find products<input type="search" data-bundle-search maxlength="120" placeholder="Search by product name" autocomplete="off"></label>
+      <label data-bundle-search-wrap hidden>Find products<input type="search" data-bundle-search dir="auto" maxlength="120" placeholder="Search by product name" autocomplete="off"></label>
       <div class="manager-bundle-grid">
         <% for(const [side,value,title] of [['A',a,'First product'],['B',b,'Second product']]){const p=savedProduct(value); %>
         <div class="manager-bundle-product">

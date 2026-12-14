@@ -28,3 +28,13 @@ body.is-admin-app .manager-engagement-workspace :is(a,button,summary,input,texta
 body.is-admin-app #gift-ledger{scroll-margin-block-start:calc(var(--header-desktop,90px) + 14px)}
 @media(max-width:850px){body.is-admin-app .manager-engagement-grid{grid-template-columns:1fr}body.is-admin-app .manager-engagement-metrics{grid-template-columns:repeat(auto-fit,minmax(min(100%,165px),1fr))}}
 @media(max-width:420px){body.is-admin-app .manager-review-actions{grid-template-columns:1fr}body.is-admin-app .manager-engagement-form{padding:12px}}
+
+/* 11G: gift-card, consent-based email and review controls. */
+body.is-admin-app .manager-engagement-workspace :is(.btn,input:not([type=hidden]):not([type=checkbox]):not([type=radio]),select,summary){min-block-size:44px}
+body.is-admin-app .manager-engagement-workspace :is(input[type=checkbox],input[type=radio]){inline-size:24px;block-size:24px;flex-shrink:0}
+body.is-admin-app .manager-engagement-workspace :is(.form-stack,.manager-engagement-head>div,.manager-engagement-form,.manager-campaign-message,.manager-review-meta dd){min-inline-size:0;overflow-wrap:anywhere}
+body.is-admin-app .manager-engagement-workspace :is(input,textarea,select){max-inline-size:100%;min-inline-size:0}
+body.is-admin-app .manager-engagement-workspace .table-wrap{max-inline-size:100%;overflow-x:auto;overscroll-behavior-inline:contain}
+body.is-admin-app .manager-engagement-workspace :is(a,button,input,textarea,select,summary,.table-wrap):focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+@media(max-width:600px){body.is-admin-app .manager-engagement-workspace :is(input:not([type=hidden]),select,textarea){font-size:1rem}body.is-admin-app .manager-engagement-workspace .form-actions{flex-wrap:wrap}}
+@media(prefers-reduced-motion:reduce){body.is-admin-app .manager-engagement-workspace :is(a,button,input,textarea,select,summary){transition:none;animation:none}}

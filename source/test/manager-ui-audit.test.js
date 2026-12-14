@@ -26,7 +26,23 @@ test('Manager data tables are named and keyboard reachable when their content ne
     ['views/admin/e-invoicing.ejs', 'Invoice submission records'],
   ]) {
     const source = read(file);
-    assert.ok(source.includes(`aria-label="${phrase}`), `${file} needs a meaningful table region name`);
+    const localized = file.endsWith('/customers.ejs') ? ['customerTableCopyMap','customerTableCopy[0]',0] : file.endsWith('/orders.ejs') ? ['orderListCopyMap','orderListCopy.table','table'] : null;
+    if(localized){
+      const [mapName,expression,key]=localized;
+      const start=source.indexOf('const '+mapName+'=');
+      assert.ok(start>=0,mapName);
+      const json=source.slice(start+('const '+mapName+'=').length).match(/^\{.*?\};/);
+      assert.ok(json,mapName);
+      const map=JSON.parse(json[0].slice(0,-1));
+      assert.ok(source.includes('aria-label="<%= '+expression+' %>"'));
+      assert.ok(map.en[key].startsWith(phrase));
+      for(const locale of ['en','nl','fr','ckb','kmr','ar']){
+        assert.ok(typeof map[locale][key]==='string'&&map[locale][key].trim().length>8);
+        if(locale!=='en')assert.notEqual(map[locale][key],map.en[key]);
+      }
+    }else{
+      assert.ok(source.includes(`aria-label="${phrase}`), `${file} needs a meaningful table region name`);
+    }
     assert.match(source, /class="[^"]*table-wrap[^"]*"[^>]*tabindex="0"|class="[^"]*table-wrap[^"]*"[^>]*role="region"[^>]*tabindex="0"/);
   }
   assert.match(read('public/css/app.css'), /\.table-wrap\[tabindex="0"\]:focus-visible/);

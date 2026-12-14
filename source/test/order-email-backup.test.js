@@ -206,7 +206,9 @@ test('order status and return mutations require CSRF and return/refund transitio
   assert.match(dbSource,/WHERE id=\? AND user_id IS NULL/);
   assert.match(dbSource,/request_type IN \('return','refund','exchange'\)/);
   assert.match(dbSource,/exchangeReference\.length<3/);
-  assert.match(returnView,/recording a refund here is an audit record only/);
+  assert.match(returnView,/recording a refund here is an audit record only/i);
+  assert.match(returnView,/It does not move money, contact a bank, send a payment, or call a payment provider/);
+  assert.match(returnView,/role="note" data-no-translate><strong><%= returnWarning\[0\] %><\/strong> <%= returnWarning\[1\] %>/);
   assert.match(accountView,/ORDER HISTORY|مێژووی داواکاری/);
   assert.match(accountView,/name="requestType"/);
   assert.match(accountView,/value="exchange"/);

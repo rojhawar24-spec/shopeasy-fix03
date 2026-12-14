@@ -28,3 +28,12 @@ body.is-admin-app .manager-promotion-workspace :is(a,button,input,select,summary
 body.is-admin-app .manager-promotion-workspace .btn{min-height:44px;white-space:normal}
 @media(max-width:1100px){body.is-admin-app .manager-promotion-layout{grid-template-columns:1fr}}
 @media(max-width:600px){body.is-admin-app .manager-bundle-grid{grid-template-columns:1fr}}
+
+/* 11G: responsive promotion forms and keyboard navigation. */
+body.is-admin-app .manager-promotion-workspace :is(.btn,input:not([type=hidden]):not([type=checkbox]):not([type=radio]),select,summary){min-block-size:44px}
+body.is-admin-app .manager-promotion-workspace :is(input[type=checkbox],input[type=radio]){inline-size:24px;block-size:24px;flex-shrink:0}
+body.is-admin-app .manager-promotion-workspace :is(.form-two,.manager-promotion-editor,.manager-bundle-product,.manager-promotion-list-head>div,.manager-promotion-list-head>label){min-inline-size:0;max-inline-size:100%;overflow-wrap:anywhere}
+body.is-admin-app .manager-promotion-workspace :is(input,select,textarea){max-inline-size:100%;min-inline-size:0}
+body.is-admin-app .manager-promotion-workspace :is(a,button,input,select,textarea,summary):focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+@media(max-width:600px){body.is-admin-app .manager-promotion-workspace :is(input:not([type=hidden]),select,textarea){font-size:1rem}body.is-admin-app .manager-promotion-workspace .form-actions{flex-wrap:wrap}}
+@media(prefers-reduced-motion:reduce){body.is-admin-app .manager-promotion-workspace :is(a,button,input,select,textarea,summary){transition:none;animation:none}}

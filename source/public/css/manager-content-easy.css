@@ -63,3 +63,12 @@ body.is-admin-app :is(#manager-account,#manager-create-admin,#manager-admin-acco
 body.is-admin-app :is(#privacy-export,#privacy-action,#gdpr-audit-log){scroll-margin-block-start:90px}
 body.is-admin-app #privacy-action{border-inline-start:4px solid var(--line)}
 body.is-admin-app .manager-ops-summary small{line-height:1.5}
+
+/* 11G: story editor and story cards only. */
+body.is-admin-app :is(.story-studio,.manager-content-workspace .manager-story-card) :is(.btn,input:not([type=hidden]):not([type=checkbox]):not([type=radio]),select,summary){min-block-size:44px}
+body.is-admin-app .story-studio :is(input[type=checkbox],input[type=radio]){inline-size:24px;block-size:24px;flex-shrink:0}
+body.is-admin-app .story-studio :is(.story-studio-form,.story-studio-preview,.story-studio-preview-copy,.story-studio-section,.manager-story-product-preview>div){min-inline-size:0;overflow-wrap:anywhere}
+body.is-admin-app .story-studio :is(input,textarea,select){max-inline-size:100%;min-inline-size:0}
+body.is-admin-app :is(.story-studio,.manager-content-workspace .manager-story-card) :is(a,button,input,textarea,select,summary):focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+@media(max-width:600px){body.is-admin-app .story-studio :is(input:not([type=hidden]),select,textarea){font-size:1rem}body.is-admin-app .story-studio .story-studio-save{flex-wrap:wrap}}
+@media(prefers-reduced-motion:reduce){body.is-admin-app :is(.story-studio,.manager-content-workspace .manager-story-card) :is(a,button,input,textarea,select,summary){transition:none;animation:none}}
