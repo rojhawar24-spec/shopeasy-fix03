@@ -72,3 +72,18 @@ body.is-admin-app .story-studio :is(input,textarea,select){max-inline-size:100%;
 body.is-admin-app :is(.story-studio,.manager-content-workspace .manager-story-card) :is(a,button,input,textarea,select,summary):focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 @media(max-width:600px){body.is-admin-app .story-studio :is(input:not([type=hidden]),select,textarea){font-size:1rem}body.is-admin-app .story-studio .story-studio-save{flex-wrap:wrap}}
 @media(prefers-reduced-motion:reduce){body.is-admin-app :is(.story-studio,.manager-content-workspace .manager-story-card) :is(a,button,input,textarea,select,summary){transition:none;animation:none}}
+
+/* 11H: design, branding, settings and invoice forms. Scoped to Manager. */
+body.is-admin-app :is(.appearance-form,[data-branding-form],.spotlight-manager,.settings-form-v271,.e-invoicing-page) :is(.btn,input:not([type=hidden]):not([type=checkbox]):not([type=radio]),select,summary){min-block-size:44px}
+body.is-admin-app :is(.appearance-form,[data-branding-form],.spotlight-manager,.settings-form-v271,.e-invoicing-page) :is(input[type=checkbox],input[type=radio]){inline-size:24px;block-size:24px;flex-shrink:0}
+body.is-admin-app :is(.appearance-form,[data-branding-form],.spotlight-manager,.settings-form-v271,.e-invoicing-page) :is(input,textarea,select){min-inline-size:0;max-inline-size:100%}
+body.is-admin-app :is(.appearance-form,[data-branding-form],.spotlight-manager,.settings-form-v271,.e-invoicing-page) :is(a,button,input,textarea,select,summary):focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+body.is-admin-app :is(.appearance-form,[data-branding-form],.spotlight-manager,.settings-form-v271,.e-invoicing-page) :is(.form-section,.form-two,.form-grid,.field-note,.manager-ops-fieldset,.manager-ops-action,.appearance-toggle>span,.manager-design-preview-head>div,.branding-hero-preview>div,.settings-save-copy){min-inline-size:0;overflow-wrap:anywhere}
+body.is-admin-app .appearance-form input[type=color]{min-inline-size:44px;cursor:pointer}
+body.is-admin-app .e-invoicing-page .table-wrap{max-inline-size:100%;overflow-x:auto;overscroll-behavior-inline:contain}
+body.is-admin-app .settings-validation-summary a{overflow-wrap:anywhere}
+body.is-admin-app .manager-branding-preview-surface [data-branding-preview-name]{unicode-bidi:plaintext}
+body.is-admin-app .manager-design-sample-surface{min-inline-size:0;overflow-wrap:anywhere}
+@media(max-width:600px){body.is-admin-app :is(.appearance-form,[data-branding-form],.spotlight-manager,.settings-form-v271,.e-invoicing-page) :is(input:not([type=hidden]),select,textarea){font-size:1rem}body.is-admin-app .settings-save-dock{flex-wrap:wrap}body.is-admin-app .manager-design-preview-head .btn{max-inline-size:100%;white-space:normal}}
+@media(max-width:360px){body.is-admin-app .manager-content-jump{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){body.is-admin-app :is(.appearance-form,[data-branding-form],.spotlight-manager,.settings-form-v271,.e-invoicing-page) :is(a,button,input,textarea,select,summary){transition:none;animation:none}}

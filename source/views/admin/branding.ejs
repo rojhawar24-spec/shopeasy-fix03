@@ -24,7 +24,7 @@
     <div class="form-section" id="branding-identity">
       <span class="eyebrow">01 · SHOP IDENTITY</span><h2>Company name</h2>
       <label for="store-name">Store name <span class="field-note">Shown in the header, page titles and footer.</span></label>
-      <input id="store-name" name="storeName" maxlength="100" minlength="2" required value="<%= branding.storeName %>">
+      <input id="store-name" name="storeName" dir="auto" maxlength="100" minlength="2" required value="<%= branding.storeName %>">
     </div>
     <details class="form-section form-options" id="branding-banner">
       <summary><strong>General shop banner (optional, advanced)</strong></summary>
@@ -34,7 +34,7 @@
     <section class="form-section manager-branding-preview" id="branding-text" data-no-translate>
       <div class="manager-branding-preview-head"><h2><%= brandingNav[4] %></h2><label><%= brandingNav[5] %><select data-branding-locale><% branding.locales.forEach(item=>{ %><option value="<%= item.code %>" data-dir="<%= item.dir %>" <%= item.code===initialBrandLanguage.code?'selected':'' %>><%= item.label %></option><% }) %></select></label></div>
       <p class="field-note"><%= brandingNav[6] %></p>
-      <div class="manager-branding-preview-surface" data-branding-preview dir="<%= initialBrandLanguage.dir %>" lang="<%= initialBrandLanguage.code==='kmr'?'kmr-Arab':initialBrandLanguage.code %>"><span data-branding-preview-name><%= branding.storeName %></span><span class="eyebrow" data-branding-preview-eyebrow><%= initialBrandLanguage.eyebrow %></span><strong data-branding-preview-title><%= initialBrandLanguage.title %></strong><strong data-branding-preview-accent><%= initialBrandLanguage.accent %></strong><p data-branding-preview-description><%= initialBrandLanguage.description %></p></div>
+      <div class="manager-branding-preview-surface" data-branding-preview dir="<%= initialBrandLanguage.dir %>" lang="<%= initialBrandLanguage.code==='kmr'?'kmr-Arab':initialBrandLanguage.code %>"><span data-branding-preview-name dir="auto"><%= branding.storeName %></span><span class="eyebrow" data-branding-preview-eyebrow><%= initialBrandLanguage.eyebrow %></span><strong data-branding-preview-title><%= initialBrandLanguage.title %></strong><strong data-branding-preview-accent><%= initialBrandLanguage.accent %></strong><p data-branding-preview-description><%= initialBrandLanguage.description %></p></div>
     </section>
     <% branding.locales.forEach(language => { %>
       <div class="form-section" lang="<%= language.code==='kmr'?'kmr-Arab':language.code==='ckb'?'ckb':language.code==='ar'?'ar':language.code==='nl'?'nl-BE':language.code==='fr'?'fr-BE':'en' %>" dir="<%= language.dir %>">

@@ -16,7 +16,7 @@ const liveCount=slots.filter(s=>s.product&&realPhoto(s.image||s.product.image_ur
 <section id="homepage-spotlight" class="panel form-stack spotlight-manager spotlight-manager-v2" aria-labelledby="spotlight-manager-title" data-no-translate data-spotlight-manager data-empty-text="<%= empty %>" data-choose-text="<%= chooseFirst %>" data-no-results="<%= noResults %>" data-search-label="<%= search %>" data-file-hint="<%= fileHint %>">
   <div class="spotlight-manager-heading"><div><span class="eyebrow"><%= linkedLabel %> · <%= liveCount %> / 8</span><h2 id="spotlight-manager-title"><%= heading %></h2><p><%= intro %></p></div><a class="btn btn-light" href="/" target="_blank" rel="noopener noreferrer"><%= preview %> ↗</a></div>
   <% if(spotlightSaved){ %><div class="alert success-alert" role="status"><%= success %></div><% } %>
-  <div class="spotlight-manager-toolbar"><label class="spotlight-search-label"><%= search %><input type="search" data-spotlight-search placeholder="<%= search %>" autocomplete="off" aria-describedby="spotlight-search-status"><small id="spotlight-search-status" data-spotlight-search-status role="status"><%= search %> · <%= choices.length %></small></label>
+  <div class="spotlight-manager-toolbar"><label class="spotlight-search-label"><%= search %><input type="search" data-spotlight-search dir="auto" placeholder="<%= search %>" autocomplete="off" aria-describedby="spotlight-search-status"><small id="spotlight-search-status" data-spotlight-search-status role="status"><%= search %> · <%= choices.length %></small></label>
   <form class="spotlight-timing" action="/admin/branding/spotlight" method="post" enctype="multipart/form-data"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="spotlightAction" value="timing"><label for="spotlight-interval"><%= rotation %></label><select id="spotlight-interval" name="interval"><% spotlight.intervals.forEach(value=>{ %><option value="<%= value %>" <%= value===spotlight.interval?'selected':'' %>><%= value==='0'?manual:value+' '+seconds %></option><% }) %></select><button class="btn btn-light" type="submit"><%= saveSpeed %></button></form></div>
   <p class="field-note"><%= fallback %></p>
   <div class="spotlight-manager-grid">
@@ -38,7 +38,7 @@ const liveCount=slots.filter(s=>s.product&&realPhoto(s.image||s.product.image_ur
         <details class="spotlight-photo-options"><summary><%= otherPhoto %></summary>
           <label for="spotlight-file-<%= item.slot %>"><%= otherPhoto %></label><input id="spotlight-file-<%= item.slot %>" name="spotlightImage" type="file" accept="image/jpeg,image/png,image/webp" data-slot-file><small class="field-note"><%= fileHint %></small>
           <% if(item.image){ %><label class="checkbox-inline"><input type="checkbox" name="useProductPhoto" value="1" data-slot-use-cover><%= useCover %></label><% } %>
-          <label for="spotlight-alt-<%= item.slot %>"><%= description %></label><input id="spotlight-alt-<%= item.slot %>" name="alt" value="<%= item.alt %>" maxlength="180">
+          <label for="spotlight-alt-<%= item.slot %>"><%= description %></label><input id="spotlight-alt-<%= item.slot %>" name="alt" dir="auto" value="<%= item.alt %>" maxlength="180">
         </details>
         <small class="field-note" data-slot-feedback role="status"><%= previewHint %></small>
         <button class="btn btn-dark" type="submit"><%= occupied?save:publish %></button>
