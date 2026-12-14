@@ -23,6 +23,7 @@
       <input
         id="product-search"
         name="search"
+        dir="auto" autocomplete="off"
         value="<%= search %>"
         maxlength="80"
         placeholder="Name, SKU or keyword"
@@ -77,7 +78,8 @@
     </span>
   </div>
 
-  <div class="panel table-wrap admin-products-table-wrap" role="region" tabindex="0" aria-label="<%= locale === 'nl' ? 'Productlijst — horizontaal scrollbaar' : locale === 'ckb' ? 'لیستی بەرهەمەکان — بە ئاسۆیی دەگوازرێتەوە' : locale === 'ar' ? 'قائمة المنتجات — قابلة للتمرير أفقيًا' : 'Products table — horizontally scrollable' %>">
+<% const productTableCopy=({en:['Products table — horizontally scrollable','Scroll horizontally to view all product details.'],nl:['Productlijst — horizontaal scrollbaar','Veeg horizontaal om alle productgegevens te bekijken.'],fr:['Liste des produits — défilement horizontal','Faites défiler horizontalement pour afficher tous les détails des produits.'],ckb:['لیستی بەرهەمەکان — بە ئاسۆیی دەگوازرێتەوە','بۆ بینینی هەموو وردەکارییەکانی بەرهەم، بە ئاسۆیی بگەڕێ.'],kmr:['لیستا بەرهەمان — دشیێی ب ئاسۆیی بجولینی','ژ بۆ دیتنا هەمی وردەکاریێن بەرهەمان ب ئاسۆیی بجولینە.'],ar:['قائمة المنتجات — قابلة للتمرير أفقيًا','مرّر أفقيًا لعرض جميع تفاصيل المنتج.']})[locale]||['Products table — horizontally scrollable','Scroll horizontally to view all product details.']; %>
+  <div class="panel table-wrap admin-products-table-wrap" role="region" tabindex="0" aria-label="<%= productTableCopy[0] %>" aria-describedby="product-table-scroll-hint">
     <table class="admin-products-table">
       <colgroup><col class="products-col-product"><col class="products-col-price"><col class="products-col-stock"><col class="products-col-status"><col class="products-col-actions"></colgroup>
       <thead>
@@ -256,7 +258,7 @@
       </tbody>
     </table>
   </div>
-  <p class="table-scroll-hint" role="note"><%= locale === 'nl' ? 'Veeg horizontaal om alle productgegevens te bekijken.' : locale === 'ckb' ? 'بۆ بینینی هەموو وردەکارییەکانی بەرهەم، بە ئاسۆیی بگەڕێ.' : locale === 'ar' ? 'مرّر أفقيًا لعرض جميع تفاصيل المنتج.' : 'Scroll horizontally to view all product details.' %></p>
+  <p id="product-table-scroll-hint" class="table-scroll-hint" role="note" data-no-translate><%= productTableCopy[1] %></p>
 
   <div class="pagination">
 

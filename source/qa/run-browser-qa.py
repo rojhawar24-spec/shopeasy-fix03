@@ -964,7 +964,7 @@ class Audit:
 
     def manager_smoke(self):
         page = self.manager_page
-        routes = ["/admin", "/admin/products", "/admin/products/new", f'/admin/products/{self.fixture.metadata["products"][0]}/edit', "/admin/categories", "/admin/stories", "/admin/stories/new", "/admin/orders", "/admin/returns", "/admin/coupons", "/admin/bundles", "/admin/gift-cards", "/admin/customers", "/admin/reviews", "/admin/newsletter", "/admin/e-invoicing", "/admin/audit", "/admin/gdpr", "/admin/license", "/admin/staff", "/admin/appearance", "/admin/branding", "/admin/settings"]
+        routes = ["/admin", "/admin/products", "/admin/products/new", f'/admin/products/{self.fixture.metadata["products"][0]}/edit', "/admin/categories", "/admin/stories", "/admin/stories/new", "/admin/orders", "/admin/returns", "/admin/coupons", "/admin/bundles", "/admin/gift-cards", "/admin/customers", "/admin/reviews", "/admin/newsletter", "/admin/e-invoicing", "/admin/audit", "/admin/gdpr", "/admin/staff", "/admin/appearance", "/admin/branding", "/admin/settings"]
         if hasattr(self, "order_id"):
             routes.append("/admin/orders/" + self.order_id)
         for locale in self.args.locales:
@@ -986,6 +986,12 @@ class Audit:
                         page.set_viewport_size({"width": min(self.args.widths), "height": 900})
                         self.axe(page, f"axe Manager {locale} {report_route}")
                 self.run(f"Manager smoke {locale} {route}", check)
+            def retired_license():
+                require(self.goto(page, "/admin").status == 200, "manager-dashboard-http-200")
+                require(page.locator('a[href="/admin/license"]').count() == 0, "retired-license-link-absent")
+                require(self.goto(page, "/admin/license").status == 410, "retired-license-http-410")
+                self.record("Retired license route", locale=locale, http_status=410, link_absent=True)
+            self.run(f"Retired license route {locale}", retired_license)
 
     def security(self):
         context = self.context(bypass_csp=False)

@@ -14,8 +14,9 @@ test('R16: integration checkout assertion matches the actual legally explicit su
   const checkout = read('views/checkout.ejs');
   const integration = read('scripts/manager-dashboard-integration.mjs');
   assert.ok(checkout.includes('class="checkout-place-label" data-final-label='));
-  assert.ok(checkout.includes("(demoCheckoutOnly||pricingRulesActive)&&!quoteReady?'Review delivery & tax →':"));
-  assert.match(checkout, /'Order with obligation to pay'\)\) %><\/span>/);
+  assert.ok(checkout.includes("(demoCheckoutOnly||pricingRulesActive)&&!quoteReady?customerText('Review delivery & tax →'):checkoutFinalLabel"));
+  assert.match(checkout, /const checkoutFinalLabel = checkoutManagerTest \? checkoutModeCopy\[4\] : customerText\([^\n]*'Order with obligation to pay'\);/);
+  assert.match(checkout, /data-final-label="<%= checkoutFinalLabel %>"/);
   assert.ok(integration.includes(String.raw`class="checkout-place-label"[^>]*>Order with obligation to pay<\/span>`));
   assert.doesNotMatch(integration, /Order with payment obligation/, 'old English label must not reappear in the HTTP integration test');
 });

@@ -10,7 +10,7 @@ MANAGER_ROUTES = {
     "/admin/categories", "/admin/stories", "/admin/stories/new", "/admin/orders",
     "/admin/returns", "/admin/coupons", "/admin/bundles", "/admin/gift-cards",
     "/admin/customers", "/admin/reviews", "/admin/newsletter", "/admin/e-invoicing",
-    "/admin/audit", "/admin/gdpr", "/admin/license", "/admin/staff", "/admin/appearance",
+    "/admin/audit", "/admin/gdpr", "/admin/staff", "/admin/appearance",
     "/admin/branding", "/admin/settings", "/admin/orders/:synthetic-id",
 }
 PUBLIC_AXE = {"/", "/shop", "/product/qa-product-11", "/login", "/register", "/contact", "/faq"}
@@ -59,6 +59,9 @@ def missing_full_coverage(report):
     missing.extend(f"Observed workflow locale {workflow_locale} {stage}" for stage in sorted(WORKFLOW_LOCALE_STAGES - observed_stages))
     missing.extend(name for name in sorted(COMMERCE_AXE) if not has_axe(checks, name, workflow_locale))
     for locale in locales:
+        if not any(item["check"] == "Retired license route" and item.get("locale") == locale
+                   and item.get("http_status") == 410 and item.get("link_absent") is True for item in checks):
+            missing.append(f"Retired license route {locale}")
         for label, routes in (("Public route responsive smoke", PUBLIC_ROUTES),
                               ("Manager route responsive smoke", MANAGER_ROUTES)):
             actual = {

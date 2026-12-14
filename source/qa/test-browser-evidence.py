@@ -22,6 +22,7 @@ def complete(simulated=False, drawer=False):
     for label, routes in (("Public route responsive smoke", PUBLIC_ROUTES), ("Manager route responsive smoke", MANAGER_ROUTES)):
         for route in routes:
             add(label, locale=locale, route=route, widths=widths, http_status=200, javascript_errors=0)
+    add("Retired license route", locale=locale, http_status=410, link_absent=True)
     for kind, routes in (("public", PUBLIC_AXE), ("Manager", MANAGER_AXE)):
         for route in routes:
             axe(f"axe {kind} {locale} {route}")

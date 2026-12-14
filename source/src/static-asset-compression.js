@@ -12,6 +12,7 @@ const brotli = promisify(brotliCompress);
 // Allow only reviewed shipped paths; never derive paths from request input.
 const ASSETS = new Set([
   "/css/app.css",
+  "/css/customer-11d.css",
   "/css/design-foundation.min.css",
   "/css/design-polish.min.css",
   "/css/design-tokens.css",
@@ -30,6 +31,7 @@ const ASSETS = new Set([
   "/css/research-polish-2027.css",
   "/css/retail-2027.css",
   "/css/shop-category-nav.css",
+  "/css/storefront-11c.css",
   "/js/admin-settings-ux.js",
   "/js/app.js",
   "/js/cart-studio.js",

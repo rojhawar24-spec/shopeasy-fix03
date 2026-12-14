@@ -28,3 +28,19 @@ body.is-admin-app .manager-categories-layout [hidden]{display:none!important}
 body.is-admin-app .manager-categories-layout :is(a,button,summary,input,select):focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 @media(max-width:1100px){body.is-admin-app .manager-categories-layout{grid-template-columns:1fr}}
 @media(max-width:480px){body.is-admin-app .manager-category-filter label{flex-basis:100%}body.is-admin-app .manager-category-facts dt{font-size:.74rem}}
+
+/* 11E: shared accessibility and mixed-direction form rules. */
+body.is-admin-app .manager-categories-layout :is(input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]),textarea,select,.btn,summary){
+  min-block-size:44px;min-inline-size:0
+}
+body.is-admin-app .manager-category-editor .checkbox-inline{min-block-size:44px}
+body.is-admin-app .manager-category-editor input[type="checkbox"]{inline-size:24px;block-size:24px;flex-shrink:0}
+body.is-admin-app .manager-categories-layout :is(.manager-category-card h3,.manager-category-facts dt,.manager-category-card .field-note,.manager-category-editor label){overflow-wrap:anywhere}
+body.is-admin-app .manager-category-card h3{unicode-bidi:plaintext}
+body.is-admin-app .manager-categories-layout textarea:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+@media(max-width:600px){
+ body.is-admin-app .manager-categories-layout :is(input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]),textarea,select){font-size:1rem}
+}
+@media(prefers-reduced-motion:reduce){
+ body.is-admin-app .manager-categories-layout :is(a,button,input,select,textarea,summary){transition:none;animation:none}
+}
