@@ -542,3 +542,54 @@ test('live capability evidence requires both methods activated, not a pending or
     assert.equal((await verifyMollieBancontactAvailability(opts)).mode,'live');
   }finally{globalThis.fetch=original;}
 });
+
+test('step 13: payment amounts reject coercion and round-trip exact safe integers', () => {
+  for (const value of [true, false, [1234], { valueOf: () => 1234 }, '1e3', ' 1234 ', '1234\n', '01234', null, undefined, 0, -1, 1.5, Number.MAX_SAFE_INTEGER + 1]) {
+    assert.throws(() => formatProviderAmount(value, 'EUR'), /PAYMENT_AMOUNT_INVALID/);
+  }
+  for (const value of [12.34, ['12.34'], { toString: () => '12.34' }, true, null, '12.34\n', '12.34\r', '1e3', ' 12.34', '90071992547409.92', '9'.repeat(500)]) {
+    assert.throws(() => parseProviderAmount(value, 'EUR'), /PAYMENT_AMOUNT_INVALID/);
+  }
+  assert.equal(formatProviderAmount('1234', 'EUR'), '12.34');
+  assert.equal(formatProviderAmount(Number.MAX_SAFE_INTEGER, 'EUR'), '90071992547409.91');
+  assert.equal(parseProviderAmount('90071992547409.91', 'EUR'), Number.MAX_SAFE_INTEGER);
+  assert.equal(parseProviderAmount('9007199254740991', 'JPY'), Number.MAX_SAFE_INTEGER);
+  assert.equal(parseProviderAmount('0.00', 'EUR'), 0);
+  assert.throws(() => parseProviderAmount('9007199254740992', 'JPY'), /PAYMENT_AMOUNT_INVALID/);
+  assert.throws(() => formatProviderAmount(1234, ['EUR']), /PAYMENT_CURRENCY_UNSUPPORTED/);
+  assert.throws(() => parseProviderAmount('12.34', ['EUR']), /PAYMENT_CURRENCY_UNSUPPORTED/);
+});
+
+test('step 13: malformed payment configuration never enables hosted checkout', () => {
+  for (const patch of [{provider:['mollie']}, {merchantCountry:['BE']}, {currency:['EUR']}, {apiKey:['live_example123']}, {baseUrl:['https://shop.example.com']}]) {
+    assert.equal(getPaymentProviderStatus({...valid,...patch}).checkoutCardEnabled,false);
+  }
+  assert.throws(() => buildMollieCredentialFingerprint(['test_example123']), /PAYMENT_PROVIDER_NOT_CONFIGURED/);
+  const token='abcdefgh12345678_abcdefgh12345678';
+  for(const value of [[token], {toString:()=>token}, token+'\n']) {
+    assert.throws(() => buildMollieIdempotencyKey(value), /PAYMENT_IDEMPOTENCY_KEY_INVALID/);
+  }
+});
+
+test('step 13: malformed payment creation inputs fail before any provider request', async () => {
+  const original=globalThis.fetch;
+  let requests=0;
+  try {
+    globalThis.fetch=async()=>{requests++;throw new Error('unexpected provider call');};
+    const options={orderId:41,totalMinorUnits:1234,currency:'EUR',baseUrl:'https://shop.example.com',apiKey:'test_example123',clientToken:'abcdefgh12345678_abcdefgh12345678'};
+    for(const [patch,error] of [
+      [{orderId:true},/PAYMENT_ORDER_INVALID/],
+      [{orderId:[41]},/PAYMENT_ORDER_INVALID/],
+      [{orderId:'4.1e1'},/PAYMENT_ORDER_INVALID/],
+      [{totalMinorUnits:true},/PAYMENT_AMOUNT_INVALID/],
+      [{totalMinorUnits:[1234]},/PAYMENT_AMOUNT_INVALID/],
+      [{currency:['EUR']},/PAYMENT_CURRENCY_UNSUPPORTED/],
+      [{baseUrl:['https://shop.example.com']},/PAYMENT_PUBLIC_HTTPS_URL_REQUIRED/],
+      [{clientToken:[options.clientToken]},/PAYMENT_IDEMPOTENCY_KEY_INVALID/],
+      [{apiKey:['test_example123']},/PAYMENT_PROVIDER_NOT_CONFIGURED/]
+    ]) {
+      await assert.rejects(()=>createMollieCardPayment({...options,...patch}),error);
+    }
+    assert.equal(requests,0);
+  } finally {globalThis.fetch=original;}
+});

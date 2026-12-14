@@ -77,13 +77,14 @@ export function normalizePaymentMode(value) {
 }
 
 export function normalizePaymentProvider(value) {
-  const normalized = String(value || '').trim().toLowerCase();
+  const normalized = typeof value === 'string' ? value.trim().toLowerCase() : '';
   return PAYMENT_PROVIDER_IDS.includes(normalized) ? normalized : 'none';
 }
 
 export function isPublicHttpsBaseUrl(value) {
   try {
-    const url = new URL(String(value || '').trim());
+    if (typeof value !== 'string') return false;
+    const url = new URL(value.trim());
     if (url.protocol !== 'https:' || url.username || url.password || !url.hostname || url.port) return false;
     const hostname = url.hostname.toLowerCase();
     if (hostname === 'localhost' || hostname.endsWith('.localhost') || !hostname.includes('.')) return false;
@@ -100,9 +101,9 @@ export function getPaymentProviderStatus({
 }={}) {
   const normalizedMode = normalizePaymentMode(mode);
   const normalizedProvider = normalizePaymentProvider(provider);
-  const country = String(merchantCountry || '').trim().toUpperCase();
-  const currencyCode = String(currency || '').trim().toUpperCase();
-  const key = String(apiKey || '').trim();
+  const country = typeof merchantCountry === 'string' ? merchantCountry.trim().toUpperCase() : '';
+  const currencyCode = typeof currency === 'string' ? currency.trim().toUpperCase() : '';
+  const key = typeof apiKey === 'string' ? apiKey.trim() : '';
   const production = nodeEnv === 'production';
   const keyLooksValid = /^(?:test|live)_[A-Za-z0-9]+$/.test(key);
   const liveKey = keyLooksValid && key.startsWith('live_');
@@ -157,31 +158,44 @@ export function getPaymentProviderStatus({
   });
 }
 
-export function formatProviderAmount(minorUnits, currency) {
-  const code = String(currency || '').trim().toUpperCase();
+// Accept canonical integer strings for database-driver compatibility, but never
+// let booleans, arrays, objects or exponent notation turn into a payment amount.
+function positiveSafeInteger(value) {
+  const n = typeof value === 'number' ? value
+    : typeof value === 'string' && /^[1-9][0-9]{0,15}$/.test(value) && value.trim() === value
+      ? Number(value) : NaN;
+  return Number.isSafeInteger(n) && n > 0 ? n : null;
+}
+
+function providerCurrency(value) {
+  const code = typeof value === 'string' ? value.trim().toUpperCase() : '';
   if (!isValidCurrency(code) || !MOLLIE_CARD_CURRENCIES.has(code)) throw new Error('PAYMENT_CURRENCY_UNSUPPORTED');
-  const amount = Number(minorUnits);
-  if (!Number.isSafeInteger(amount) || amount < 1) throw new Error('PAYMENT_AMOUNT_INVALID');
-  const factor = currencyMinorUnitFactor(code);
+  return code;
+}
+
+export function formatProviderAmount(minorUnits, currency) {
+  const code = providerCurrency(currency);
+  const amount = positiveSafeInteger(minorUnits);
+  if (amount === null) throw new Error('PAYMENT_AMOUNT_INVALID');
+  const factor = BigInt(currencyMinorUnitFactor(code));
   const digits = currencyMinorUnitDigits(code);
-  const major = Math.floor(amount / factor);
-  const fraction = String(amount % factor).padStart(digits, '0');
+  const units = BigInt(amount);
+  const major = units / factor;
+  const fraction = String(units % factor).padStart(digits, '0');
   return digits ? `${major}.${fraction}` : String(major);
 }
 
 export function parseProviderAmount(value, currency) {
-  const code = String(currency || '').trim().toUpperCase();
-  if (!isValidCurrency(code) || !MOLLIE_CARD_CURRENCIES.has(code)) throw new Error('PAYMENT_CURRENCY_UNSUPPORTED');
+  const code = providerCurrency(currency);
   const digits = currencyMinorUnitDigits(code);
-  const text = String(value ?? '');
-  const pattern = digits ? new RegExp(`^(0|[1-9]\\d*)(?:\\.(\\d{1,${digits}}))?$`) : /^(0|[1-9]\d*)$/;
-  const match = pattern.exec(text);
-  if (!match) throw new Error('PAYMENT_AMOUNT_INVALID');
-  const whole = Number(match[1]);
-  const fraction = digits ? Number(String(match[2] || '').padEnd(digits, '0') || '0') : 0;
-  const minor = whole * currencyMinorUnitFactor(code) + fraction;
-  if (!Number.isSafeInteger(minor)) throw new Error('PAYMENT_AMOUNT_INVALID');
-  return minor;
+  if (typeof value !== 'string' || value.length > 16 + (digits ? digits + 1 : 0)) throw new Error('PAYMENT_AMOUNT_INVALID');
+  const pattern = digits ? new RegExp(`^(0|[1-9]\\d{0,15})(?:\\.(\\d{1,${digits}}))?$`) : /^(0|[1-9]\d{0,15})$/;
+  const match = pattern.exec(value);
+  if (!match || match[0] !== value) throw new Error('PAYMENT_AMOUNT_INVALID');
+  const fraction = digits ? BigInt(String(match[2] || '').padEnd(digits, '0') || '0') : 0n;
+  const minor = BigInt(match[1]) * BigInt(currencyMinorUnitFactor(code)) + fraction;
+  if (minor > BigInt(Number.MAX_SAFE_INTEGER)) throw new Error('PAYMENT_AMOUNT_INVALID');
+  return Number(minor);
 }
 
 // NODE_ENV is often production in an optimized Vercel Preview build, but that
@@ -192,7 +206,7 @@ export function resolveMollieNodeEnvironment({nodeEnv='',vercelEnv='',cloudflare
 }
 
 function apiKeyOrThrow(apiKey, nodeEnv) {
-  const key = String(apiKey || '').trim();
+  const key = typeof apiKey === 'string' ? apiKey.trim() : '';
   const requiredPrefix = nodeEnv === 'production' ? 'live_' : 'test_';
   if (!/^(?:test|live)_[A-Za-z0-9]+$/.test(key) || !key.startsWith(requiredPrefix)) {
     throw new Error('PAYMENT_PROVIDER_NOT_CONFIGURED');
@@ -277,7 +291,7 @@ async function mollieRequest(path, { apiKey, nodeEnv, method='GET', body, idempo
 }
 
 export function buildMollieCredentialFingerprint(apiKey) {
-  const key=String(apiKey||'').trim();
+  const key=typeof apiKey==='string'?apiKey.trim():'';
   if(!/^(?:test|live)_[A-Za-z0-9]+$/.test(key)) throw new Error('PAYMENT_PROVIDER_NOT_CONFIGURED');
   // Store only a one-way fingerprint, never the API credential. Mollie scopes
   // idempotency records to the credential used for the first request; a rotated
@@ -286,8 +300,8 @@ export function buildMollieCredentialFingerprint(apiKey) {
 }
 
 export function buildMollieIdempotencyKey(clientToken) {
-  const token=String(clientToken||'');
-  if(!/^[A-Za-z0-9_-]{24,100}$/.test(token)) throw new Error('PAYMENT_IDEMPOTENCY_KEY_INVALID');
+  const token=typeof clientToken==='string'?clientToken:'';
+  if(token.trim()!==token||!/^[A-Za-z0-9_-]{24,100}$/.test(token)) throw new Error('PAYMENT_IDEMPOTENCY_KEY_INVALID');
   // One ShopEasy client token represents one immutable order intent. Hash it so
   // the provider header has a fixed length and never exposes the browser token.
   return crypto.createHash('sha256').update(`shopeasy:mollie:create-payment:v1:${token}`).digest('hex');
@@ -307,7 +321,7 @@ function mollieMethodParameter(method,currency,totalMinorUnits){
   throw new Error('PAYMENT_METHOD_SET_INVALID');
 }
 export function buildMollieCheckoutPlan({currency,totalMinorUnits,baseUrl,locale='en',bancontactEnabled=false}={}){
-  const code=String(currency||'').trim().toUpperCase();
+  const code=providerCurrency(currency);
   formatProviderAmount(totalMinorUnits,code);
   if(!isPublicHttpsBaseUrl(baseUrl))throw new Error('PAYMENT_PUBLIC_HTTPS_URL_REQUIRED');
   const normalizedLocale=String(locale||'').toLowerCase();
@@ -364,12 +378,12 @@ export async function verifyMollieBancontactAvailability({apiKey,nodeEnv='develo
 
 export async function createMollieCardPayment({ orderId, totalMinorUnits, currency, baseUrl, apiKey, clientToken, nodeEnv='development', locale='en', liveMerchantApproved=false, paymentMethodSet='creditcard' }={}) {
   if (nodeEnv === 'production' && liveMerchantApproved !== true) throw new Error('PAYMENT_LIVE_MERCHANT_APPROVAL_REQUIRED');
-  if (!Number.isSafeInteger(Number(orderId)) || Number(orderId) < 1) throw new Error('PAYMENT_ORDER_INVALID');
+  const id = positiveSafeInteger(orderId);
+  if (id === null) throw new Error('PAYMENT_ORDER_INVALID');
   if (!isPublicHttpsBaseUrl(baseUrl)) throw new Error('PAYMENT_PUBLIC_HTTPS_URL_REQUIRED');
-  const currencyCode = String(currency || '').trim().toUpperCase();
+  const currencyCode = providerCurrency(currency);
   const amount = formatProviderAmount(totalMinorUnits, currencyCode);
   const origin = new URL(String(baseUrl).trim()).origin;
-  const id = Number(orderId);
   const checkoutKey = buildMollieIdempotencyKey(clientToken);
   const safeLocale = ({en:'en_US',ckb:'en_GB',ar:'en_GB',nl:'nl_BE',fr:'fr_BE'})[String(locale || '').toLowerCase()] || 'en_US';
   const payment = await mollieRequest('payments', {
