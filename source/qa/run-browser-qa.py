@@ -248,6 +248,32 @@ class Audit:
             response = page.goto(self.fixture.base + route, wait_until="domcontentloaded")
         return response
 
+    def ensure_request_budget(self, context, admin_order_id=None):
+        # The whole fixture shares a real loopback IP. An extended suite can
+        # exhaust its ordinary rate budget even while all app behavior is correct.
+        # Probe only safe GET endpoints and wait for the real server reset.
+        # Never change production limits, spoof an IP, or retry a mutation.
+        from request_budget import request_budget_delay
+        routes = ["/session/csrf"]
+        if admin_order_id is not None:
+            require(str(admin_order_id).isdigit(), "budget-synthetic-order-id")
+            routes.append("/admin/orders/" + str(admin_order_id))
+        for route in routes:
+            for _ in range(3):
+                response = context.request.get(self.fixture.base + route, max_redirects=0)
+                status, headers = response.status, response.headers
+                response.dispose()
+                require(status in (200, 429), "budget-probe-http-" + str(status))
+                try:
+                    delay = request_budget_delay(status, headers)
+                except ValueError:
+                    raise QaFailure("budget-invalid-rate-limit-evidence") from None
+                if delay == 0:
+                    break
+                time.sleep(delay)
+            else:
+                raise QaFailure("budget-window-not-restored")
+
     def context(self, **options):
         context = self.browser.new_context(**options)
         # Block all non-fixture browser traffic, including remote images and analytics.
@@ -532,6 +558,8 @@ class Audit:
     def rejected_cod_action(self, order_id, state, error, *, customer=False, confirm=False):
         page = self.customer_page if customer else self.manager_page
         context = self.customer if customer else self.manager
+        self.checkpoint = "cod-reject-" + state + ("-customer" if customer else "-" + str(error))
+        self.ensure_request_budget(context, None if customer else order_id)
         token = page.locator('meta[name="csrf-token"]').get_attribute("content")
         require(isinstance(token, str) and len(token) >= 20, "cod-action-csrf")
         self.secret_values.add(token)
@@ -540,14 +568,17 @@ class Audit:
             fields["confirmCashReceived"] = "yes"
         response = context.request.post(self.fixture.base + "/admin/orders/status", form=fields, max_redirects=0)
         if customer:
-            require(response.status == 403, "cod-customer-mutation-denied")
+            require(response.status == 403, "cod-customer-mutation-http-" + str(response.status))
         else:
             location = urlsplit(response.headers.get("location", ""))
-            require(response.status == 303 and location.path == "/admin/orders/" + order_id
-                    and parse_qs(location.query).get("statusError") == [error], "cod-invalid-action-rejected")
+            require(response.status == 303, "cod-invalid-action-http-" + str(response.status))
+            require(location.path == "/admin/orders/" + order_id, "cod-invalid-action-redirect")
+            require(parse_qs(location.query).get("statusError") == [error], "cod-invalid-action-error-code")
 
     def submit_cod_action(self, order_id, state, *, confirm=False):
+        self.checkpoint = "cod-submit-" + state
         page = self.manager_page
+        self.ensure_request_budget(self.manager, order_id)
         require(self.goto(page, "/admin/orders/" + order_id).status == 200, "cod-manager-action-page")
         form = page.locator('form[action="/admin/orders/status"]').filter(
             has=page.locator('input[name="status"][value="' + state + '"]'))
@@ -595,6 +626,8 @@ class Audit:
 
     def manager_cancellation(self):
         page = self.customer_page
+        self.checkpoint = "cod-second-order"
+        self.ensure_request_budget(self.customer)
         require(self.goto(page, "/product/qa-product-11").status == 200, "cod-second-product")
         page.locator("[data-option-one-select]").select_option(value="Small")
         self.submit(page, page.locator('form[action="/cart/add"]'))
@@ -858,6 +891,7 @@ class Audit:
             require(page.locator("html").get_attribute("lang") == expected_lang, "arrival-destination-locale")
             require(page.locator("html").get_attribute("dir") == ("rtl" if locale in ("ckb", "kmr", "ar") else "ltr"), "arrival-destination-direction")
         self.checkpoint = "arrival-open"
+        self.ensure_request_budget(page.context)
         require(self.goto(page, route).status == 200, "arrival-product-http200")
         require(page.url == route_url, "arrival-canonical-fixture-url")
         verify_locale()
@@ -907,8 +941,13 @@ class Audit:
         require(card.evaluate("e=>e===document.activeElement"), "arrival-native-focus")
         target = card.get_attribute("href")
         self.checkpoint = "arrival-original-click"
-        card.click()
-        page.wait_for_url(destination(target), wait_until="domcontentloaded")
+        self.ensure_request_budget(page.context)
+        with page.expect_navigation(wait_until="domcontentloaded") as navigation:
+            card.click()
+        response = navigation.value
+        require(response is not None and response.status == 200,
+                "arrival-original-http-" + str(response.status if response else "none"))
+        require(page.url == destination(target), "arrival-original-canonical-destination")
         verify_locale()
         require(page.locator("h1").count()==1, "arrival-real-destination")
         # A two-product response is a browser-only fixture: retain the exact
@@ -927,6 +966,7 @@ class Audit:
             require(count==1, "arrival-short-fixture-section")
             route.fulfill(response=response, body=html)
         self.checkpoint = "arrival-two-product-fixture"
+        self.ensure_request_budget(page.context)
         page.route(route_url, short_catalogue)
         try:
             require(self.goto(page, route).status == 200, "arrival-short-http200")
@@ -951,12 +991,17 @@ class Audit:
         require(abs(viewport.evaluate("e=>e.scrollLeft")-paused)<2, "arrival-short-pause")
         # Click an actual repeated link, with the pointer freezing movement.
         self.checkpoint = "arrival-repeat-click"
+        self.ensure_request_budget(page.context)
         repeated = rail.locator("[data-news-visual-copy] [data-news-card]").first
         repeated.scroll_into_view_if_needed()
         repeated.hover()
         target = repeated.get_attribute("href")
-        repeated.click()
-        page.wait_for_url(destination(target), wait_until="domcontentloaded")
+        with page.expect_navigation(wait_until="domcontentloaded") as navigation:
+            repeated.click()
+        response = navigation.value
+        require(response is not None and response.status == 200,
+                "arrival-repeat-http-" + str(response.status if response else "none"))
+        require(page.url == destination(target), "arrival-repeat-canonical-destination")
         verify_locale()
         require(page.locator("h1").count()==1, "arrival-repeat-click-destination")
         self.record("Product arrival rail", locale=locale, width=width, unique_links=True,
@@ -1304,6 +1349,8 @@ class Audit:
         self.results["runtime"]["qa_runner_sha256"] = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
         self.results["runtime"]["fixture_server_sha256"] = hashlib.sha256(Path(__file__).with_name("fixture-server.mjs").read_bytes()).hexdigest()
         self.results["runtime"]["login_oracle_sha256"] = hashlib.sha256(Path(__file__).with_name("login_oracle.py").read_bytes()).hexdigest()
+        self.results["runtime"]["request_budget_sha256"] = hashlib.sha256(Path(__file__).with_name("request_budget.py").read_bytes()).hexdigest()
+        self.results["runtime"]["browser_coverage_sha256"] = hashlib.sha256(Path(__file__).with_name("browser_coverage.py").read_bytes()).hexdigest()
         self.axe_source = self.args.axe_path.read_text(encoding="utf-8") if self.args.axe_path else ""
         if self.axe_source:
             self.results["runtime"]["axe_sha256"] = hashlib.sha256(self.axe_source.encode()).hexdigest()

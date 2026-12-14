@@ -1,4 +1,5 @@
 import unittest
+from request_budget import request_budget_delay
 from browser_coverage import BASE_CHECKS, COD_EVIDENCE, COMMERCE_AXE, MANAGER_AXE, MANAGER_CONTROL_CASES, MANAGER_ROUTES, PUBLIC_AXE, PUBLIC_ROUTES, WORKFLOW_LOCALE_STAGES, missing_full_coverage
 
 
@@ -51,6 +52,25 @@ def complete(simulated=False, drawer=False):
                 escape_returns_visible_control=True, button_returns_visible_control=True,
                 queued_close_preserves_focus=True, cycles=6)
     return {"configuration": {"locales": [locale], "workflow_locale": locale, "widths": widths, "simulated_email": simulated, "cart_drawer": drawer}, "checks": checks}
+
+
+class RequestBudgetTests(unittest.TestCase):
+    def headers(self, remaining="25", limit="300", reset="17", retry="17"):
+        return {"ratelimit-limit": limit, "ratelimit-remaining": remaining,
+                "ratelimit-reset": reset, "retry-after": retry}
+
+    def test_budget_waits_for_real_policy(self):
+        self.assertEqual(request_budget_delay(200, self.headers()), 0)
+        self.assertEqual(request_budget_delay(200, self.headers(remaining="19")), 18)
+        self.assertEqual(request_budget_delay(200, self.headers(remaining="0", limit="120")), 18)
+        self.assertEqual(request_budget_delay(429, self.headers(remaining="0", retry="30")), 31)
+
+    def test_budget_rejects_non_limit_errors_and_invalid_evidence(self):
+        for status, headers in ((403, self.headers()), (500, self.headers()), (200, {}),
+                                (200, self.headers(limit="999")), (200, self.headers(reset="61")),
+                                (200, self.headers(remaining="301")), (429, self.headers(retry="999"))):
+            with self.assertRaises(ValueError):
+                request_budget_delay(status, headers)
 
 
 class CoverageTests(unittest.TestCase):

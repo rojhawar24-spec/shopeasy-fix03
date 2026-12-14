@@ -12,3 +12,7 @@ Baseline commit e03e0f7c0b7064d8397b5cc3c8c7feaa3ac4820f passed all 13 CI jobs i
 ## Acceptance and release boundaries
 
 Require 13/13 successful jobs with no failed/skipped tests for the final commit, complete browser evidence and verified release ZIP. Do not equate fixture success with real orders, physical shipment, cash receipt, real provider settlement or refunds. Live provider approval, deployment environment, private operational configuration, independent security scan and manual accessibility review remain separate launch conditions. No production deployment is performed by this branch.
+
+## First Step 14 CI remediation
+
+Run 49388681336: ten jobs passed, two browser jobs failed and the dependent release job was skipped. English offline failed the repeated arrival-link destination locale assertion; Badini simulated-email failed a COD rejection assertion without an HTTP status. The expanded fixture may exhaust the actual shared loopback ingress budget; the original logs do not establish that as the root cause. The remediation keeps all existing assertions, adds actual navigation response/status and rejection checkpoints, and proactively respects the server's real general/admin rate-limit headers before sensitive fixture operations. Only read-only readiness probes can repeat; no POST replay, production limit increase, locale fallback, expected-result relaxation or test skip. New oracle tests cover valid and malformed rate-limit evidence. Require a fresh complete 13-job CI run to verify the remediation.
