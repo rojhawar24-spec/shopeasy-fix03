@@ -962,6 +962,126 @@ class Audit:
             self.run(f"No-JavaScript product arrival rail {locale}", nojs_arrivals)
             context.close()
 
+    def manager_frontend_controls(self, page, route, locale):
+        # Exercise rendered browser controls with synthetic data only. No sensitive form is submitted.
+        cases = {
+            "/admin/orders": "orders-table",
+            "/admin/customers": "customers-table",
+            "/admin/gift-cards": "gift-confirmations",
+            "/admin/newsletter": "newsletter-draft",
+            "/admin/appearance": "design-contrast",
+            "/admin/settings": "settings-dirty",
+            "/admin/staff": "staff-password-match",
+            "/admin/gdpr": "privacy-confirmations",
+            "/admin/e-invoicing": "invoice-safety",
+        }
+        case = cases.get(route)
+        if not case:
+            return
+        self.checkpoint = "11J-" + case
+        page.set_viewport_size({"width": min(self.args.widths), "height": 900})
+        page.wait_for_load_state("load")
+        if case in ("orders-table", "customers-table"):
+            prefix = "order" if case == "orders-table" else "customer"
+            region = page.locator('[aria-describedby="' + prefix + '-table-scroll-hint"]')
+            require(region.count() == 1, "11J-table-region-present")
+            require(region.get_attribute("role") == "region" and region.get_attribute("tabindex") == "0", "11J-table-keyboard-contract")
+            require(bool((region.get_attribute("aria-label") or "").strip()), "11J-table-accessible-name")
+            require(bool(page.locator("#" + prefix + "-table-scroll-hint").text_content().strip()), "11J-table-hint")
+            region.focus()
+            require(region.evaluate("e=>document.activeElement===e"), "11J-table-real-focus")
+        elif case == "gift-confirmations":
+            for action, name in (("issue", "confirmPayment"), ("refund", "confirmRefund")):
+                form = page.locator('form[action="/admin/gift-cards/' + action + '"]')
+                control = form.locator('[name="' + name + '"]')
+                require(form.count() == 1 and control.count() == 1, "11J-gift-form-present")
+                require(control.evaluate("e=>e.required&&!e.checked&&e.validity.valueMissing"), "11J-gift-confirmation-required-unchecked")
+                control.check()
+                require(control.evaluate("e=>e.validity.valid"), "11J-gift-confirmation-valid-when-checked")
+                control.uncheck()
+        elif case == "newsletter-draft":
+            draft = page.locator('form[action="/admin/newsletter/create"]')
+            require(draft.count() == 1, "11J-newsletter-draft-form")
+            for name in ("subject", "body"):
+                control = draft.locator('[name="' + name + '"]')
+                require(control.get_attribute("dir") == "auto" and control.evaluate("e=>e.required"), "11J-newsletter-field")
+            require(draft.locator('button[type="submit"]').count() == 1, "11J-draft-submit")
+            require(draft.locator('[name="confirmSend"]').count() == 0, "11J-no-send-action-in-draft")
+            for form in page.locator('form[action="/admin/newsletter/send-batch"]').all():
+                require(form.locator('[name="confirmSend"]').evaluate("e=>e.required&&!e.checked"), "11J-send-confirmation")
+        elif case == "design-contrast":
+            primary = page.locator('[data-design-form] [name="brandPrimary"]')
+            reset = page.locator("[data-design-reset]")
+            status = page.locator("[data-design-contrast]")
+            reset.wait_for(state="visible")
+            primary.evaluate("e=>{e.value='#ffffff';e.dispatchEvent(new Event('input',{bubbles:true}))}")
+            require(primary.evaluate("e=>!e.validity.valid"), "11J-white-brand-rejected")
+            require(status.get_attribute("data-contrast-fail") in status.text_content(), "11J-localized-contrast-error")
+            reset.click()
+            require(primary.input_value() == "#244c40" and primary.evaluate("e=>e.validity.valid"), "11J-design-reset-valid")
+            require(status.get_attribute("data-contrast-pass") in status.text_content(), "11J-localized-contrast-pass")
+        elif case == "settings-dirty":
+            form = page.locator("[data-settings-form]")
+            page.wait_for_function("document.querySelector('[data-settings-form]').dataset.dirty==='false'")
+            field = form.locator('[name="legalName"]')
+            original = field.input_value()
+            field.fill("QA temporary unsaved business name")
+            require(form.get_attribute("data-dirty") == "true", "11J-settings-unsaved")
+            field.fill(original)
+            require(form.get_attribute("data-dirty") == "false", "11J-settings-restored")
+        elif case == "staff-password-match":
+            form = page.locator('form[action="/admin/staff/create-admin"]')
+            first = form.locator('[name="password"]')
+            second = form.locator('[name="confirmPassword"]')
+            first.fill("QA-only-password-12345")
+            second.fill("QA-different-password-67890")
+            require(second.evaluate("e=>e.validity.customError"), "11J-staff-mismatch-rejected")
+            second.fill("QA-only-password-12345")
+            require(second.evaluate("e=>e.validity.valid"), "11J-staff-matching-valid")
+            first.fill("")
+            second.fill("")
+        elif case == "privacy-confirmations":
+            form = page.locator('[data-privacy-action]')
+            identity = form.locator('[name="customerId"]')
+            email = form.locator('[name="email"]')
+            mode = form.locator('[name="privacyMode"]')
+            policy = form.locator('[name="retentionPolicyReference"]')
+            ack = form.locator('[name="retentionAcknowledged"]')
+            confirm = form.locator('[name="confirmation"]')
+            identity.fill("")
+            email.fill("")
+            require(identity.evaluate("e=>e.validity.customError"), "11J-privacy-empty-identity-rejected")
+            identity.fill("123456")
+            require(identity.evaluate("e=>!e.validity.customError"), "11J-privacy-single-identity")
+            email.fill("synthetic@example.test")
+            require(identity.evaluate("e=>e.validity.customError"), "11J-privacy-dual-identity-rejected")
+            identity.fill("")
+            require(identity.evaluate("e=>!e.validity.customError"), "11J-privacy-email-only")
+            mode.select_option("minimize-retain-financial")
+            require(policy.evaluate("e=>e.required") and ack.evaluate("e=>e.required"), "11J-retention-confirmations-required")
+            mode.select_option("delete")
+            require(not policy.evaluate("e=>e.required") and not ack.evaluate("e=>e.required"), "11J-delete-mode-retention-not-required")
+            confirm.fill("WRONG")
+            require(confirm.evaluate("e=>e.validity.patternMismatch"), "11J-privacy-explicit-confirmation")
+            confirm.fill("")
+            email.fill("")
+        elif case == "invoice-safety":
+            form = page.locator("[data-peppol-form]")
+            issue = form.locator('[name="issueDate"]')
+            due = form.locator('[name="dueDate"]')
+            issue.fill("2026-12-01")
+            due.fill("2026-11-30")
+            require(due.evaluate("e=>e.validity.customError"), "11J-invoice-date-order-rejected")
+            due.fill("2026-12-31")
+            require(due.evaluate("e=>e.validity.valid"), "11J-invoice-valid-dates")
+            validate = form.locator('[name="action"][value="validate"]')
+            send = form.locator('[name="action"][value="send"]')
+            require(validate.count() == 1 and send.count() == 1, "11J-invoice-distinct-actions")
+            require(send.is_disabled(), "11J-unconfigured-fixture-cannot-send")
+            require(form.locator('[name="confirmation"]').is_disabled(), "11J-unconfigured-confirmation-disabled")
+        require(not self.manager_errors, "11J-controls-no-javascript-errors")
+        self.record("Manager frontend controls", locale=locale, route=route, case=case, width=min(self.args.widths), http_status=200, javascript_errors=0, no_submission=True)
+
     def manager_smoke(self):
         page = self.manager_page
         routes = ["/admin", "/admin/products", "/admin/products/new", f'/admin/products/{self.fixture.metadata["products"][0]}/edit', "/admin/categories", "/admin/stories", "/admin/stories/new", "/admin/orders", "/admin/returns", "/admin/coupons", "/admin/bundles", "/admin/gift-cards", "/admin/customers", "/admin/reviews", "/admin/newsletter", "/admin/e-invoicing", "/admin/audit", "/admin/gdpr", "/admin/staff", "/admin/appearance", "/admin/branding", "/admin/settings"]
@@ -985,6 +1105,7 @@ class Audit:
                     if route in ("/admin/products", "/admin/gift-cards", "/admin/settings") or route.startswith("/admin/orders/"):
                         page.set_viewport_size({"width": min(self.args.widths), "height": 900})
                         self.axe(page, f"axe Manager {locale} {report_route}")
+                    self.manager_frontend_controls(page, route, locale)
                 self.run(f"Manager smoke {locale} {route}", check)
             def retired_license():
                 require(self.goto(page, "/admin").status == 200, "manager-dashboard-http-200")

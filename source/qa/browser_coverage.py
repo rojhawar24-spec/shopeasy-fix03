@@ -13,6 +13,13 @@ MANAGER_ROUTES = {
     "/admin/audit", "/admin/gdpr", "/admin/staff", "/admin/appearance",
     "/admin/branding", "/admin/settings", "/admin/orders/:synthetic-id",
 }
+MANAGER_CONTROL_CASES = {
+    "/admin/orders": "orders-table", "/admin/customers": "customers-table",
+    "/admin/gift-cards": "gift-confirmations", "/admin/newsletter": "newsletter-draft",
+    "/admin/appearance": "design-contrast", "/admin/settings": "settings-dirty",
+    "/admin/staff": "staff-password-match", "/admin/gdpr": "privacy-confirmations",
+    "/admin/e-invoicing": "invoice-safety",
+}
 PUBLIC_AXE = {"/", "/shop", "/product/qa-product-11", "/login", "/register", "/contact", "/faq"}
 MANAGER_AXE = {"/admin/products", "/admin/gift-cards", "/admin/settings", "/admin/orders/:synthetic-id"}
 BASE_CHECKS = {
@@ -62,6 +69,12 @@ def missing_full_coverage(report):
         if not any(item["check"] == "Retired license route" and item.get("locale") == locale
                    and item.get("http_status") == 410 and item.get("link_absent") is True for item in checks):
             missing.append(f"Retired license route {locale}")
+        for route, case in MANAGER_CONTROL_CASES.items():
+            if not any(item["check"] == "Manager frontend controls" and item.get("locale") == locale
+                       and item.get("route") == route and item.get("case") == case
+                       and item.get("width") == min(widths) and item.get("http_status") == 200
+                       and item.get("javascript_errors") == 0 and item.get("no_submission") is True for item in checks):
+                missing.append(f"Manager frontend controls {locale} {route}")
         for label, routes in (("Public route responsive smoke", PUBLIC_ROUTES),
                               ("Manager route responsive smoke", MANAGER_ROUTES)):
             actual = {

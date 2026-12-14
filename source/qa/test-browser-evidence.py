@@ -1,5 +1,5 @@
 import unittest
-from browser_coverage import BASE_CHECKS, COMMERCE_AXE, MANAGER_AXE, MANAGER_ROUTES, PUBLIC_AXE, PUBLIC_ROUTES, WORKFLOW_LOCALE_STAGES, missing_full_coverage
+from browser_coverage import BASE_CHECKS, COMMERCE_AXE, MANAGER_AXE, MANAGER_CONTROL_CASES, MANAGER_ROUTES, PUBLIC_AXE, PUBLIC_ROUTES, WORKFLOW_LOCALE_STAGES, missing_full_coverage
 
 
 def complete(simulated=False, drawer=False):
@@ -23,6 +23,8 @@ def complete(simulated=False, drawer=False):
         for route in routes:
             add(label, locale=locale, route=route, widths=widths, http_status=200, javascript_errors=0)
     add("Retired license route", locale=locale, http_status=410, link_absent=True)
+    for route, case in MANAGER_CONTROL_CASES.items():
+        add("Manager frontend controls", locale=locale, route=route, case=case, width=min(widths), http_status=200, javascript_errors=0, no_submission=True)
     for kind, routes in (("public", PUBLIC_AXE), ("Manager", MANAGER_AXE)):
         for route in routes:
             axe(f"axe {kind} {locale} {route}")
@@ -94,6 +96,12 @@ class CoverageTests(unittest.TestCase):
             report = complete()
             next(item for item in report["checks"] if item["check"] == "Product arrival rail" and item["width"] == 390).pop(flag)
             self.assertIn("Product arrival rail kmr 390", missing_full_coverage(report))
+
+    def test_manager_control_evidence_must_be_complete(self):
+        for key, invalid in (("case", "wrong"), ("width", 1440), ("http_status", 500), ("javascript_errors", 1), ("no_submission", False)):
+            report = complete()
+            next(item for item in report["checks"] if item["check"] == "Manager frontend controls" and item["route"] == "/admin/gdpr")[key] = invalid
+            self.assertIn("Manager frontend controls kmr /admin/gdpr", missing_full_coverage(report))
 
     def test_axe_placeholder_not_counted(self):
         report = complete()
