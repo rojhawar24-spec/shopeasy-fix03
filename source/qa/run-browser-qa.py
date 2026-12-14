@@ -1007,8 +1007,9 @@ class Audit:
                 require(control.get_attribute("dir") == "auto" and control.evaluate("e=>e.required"), "11J-newsletter-field")
             require(draft.locator('button[type="submit"]').count() == 1, "11J-draft-submit")
             require(draft.locator('[name="confirmSend"]').count() == 0, "11J-no-send-action-in-draft")
-            for form in page.locator('form[action="/admin/newsletter/send-batch"]').all():
-                require(form.locator('[name="confirmSend"]').evaluate("e=>e.required&&!e.checked"), "11J-send-confirmation")
+            # This isolated fixture has no newsletter sending secret or eligible subscribers.
+            # Do not silently pass a vacuous per-form loop: verify sending is absent.
+            require(page.locator('form[action="/admin/newsletter/send-batch"]').count() == 0, "11J-newsletter-unconfigured-send-blocked")
         elif case == "design-contrast":
             primary = page.locator('[data-design-form] [name="brandPrimary"]')
             reset = page.locator("[data-design-reset]")

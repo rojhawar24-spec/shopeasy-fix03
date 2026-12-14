@@ -94,3 +94,25 @@ test('Marketing mutations remain manager protected and CSRF verified, with scope
  }
  assert.doesNotMatch(read('views/partials/admin-nav.ejs'),/\/admin\/license/);
 });
+
+test('newsletter renders both disabled and enabled modes, and sending requires provider plus eligible recipients',()=>{
+ const source=view('newsletter');
+ const campaign={id:1,subject:'Synthetic QA campaign',body:'Synthetic content only.',created_at:'2026-01-01',delivered:0,eligible:1,failed:0,uncertain:0};
+ for(const locale of locales){
+  for(const enabled of [false,true]){
+   for(const configured of [false,true]){
+    for(const eligible of [0,1]){
+     const html=ejs.render(source,{locale,appearance:{newsletter:enabled},sendingConfigured:configured,draft:null,error:null,created:false,sent:'',subscriberCount:eligible,campaigns:[{...campaign,eligible}],formatDateTimeDisplay:v=>v,storeTimeZone:'Europe/Brussels',csrf:'synthetic',user:{role:'manager'},include:()=>''});
+     assert.equal(html.includes('action="/admin/newsletter/create"'),enabled);
+     const canSend=enabled&&configured&&eligible>0;
+     assert.equal(html.includes('action="/admin/newsletter/send-batch"'),canSend);
+     assert.equal(/name="confirmSend" value="yes" required/.test(html),canSend);
+     if(enabled){
+      assert.match(html,/name="subject" dir="auto" maxlength="140" minlength="5" required/);
+      assert.match(html,/name="body" dir="auto"[^>]*required/);
+     }
+    }
+   }
+  }
+ }
+});
