@@ -12,3 +12,13 @@ body.is-admin-app .manager-return-next p{margin:0;line-height:1.5}
 body.is-admin-app .manager-return-card :is(button,input,select,textarea):focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 body.is-admin-app .manager-return-card .btn{min-height:44px;white-space:normal}
 @media(max-width:700px){body.is-admin-app .manager-return-card .form-two{grid-template-columns:1fr}body.is-admin-app .manager-return-card .btn{width:100%}body.is-admin-app .manager-payment-confirmation{flex-wrap:wrap}}
+
+/* 11F: return form readability and accessible confirmation controls. */
+body.is-admin-app :is(.manager-returns-workspace,.manager-order-layout) .manager-payment-confirmation input{inline-size:24px;block-size:24px}
+body.is-admin-app .manager-returns-workspace :is(.btn,input:not([type=hidden]):not([type=checkbox]):not([type=radio]),select,summary){min-block-size:44px}
+body.is-admin-app .manager-returns-workspace :is(input[type=checkbox],input[type=radio]){inline-size:24px;block-size:24px;flex-shrink:0}
+body.is-admin-app .manager-returns-workspace :is(a,button,input,select,textarea,summary):focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+body.is-admin-app .manager-returns-workspace :is(.panel,.form-stack,.form-two,.panel-head>div,.summary-row,.tip-box){min-inline-size:0;overflow-wrap:anywhere}
+body.is-admin-app .manager-returns-workspace textarea{max-inline-size:100%;min-inline-size:0}
+@media(max-width:700px){body.is-admin-app .manager-returns-workspace :is(input:not([type=hidden]),select,textarea){font-size:1rem}body.is-admin-app .manager-returns-workspace .form-actions{flex-wrap:wrap}}
+@media(prefers-reduced-motion:reduce){body.is-admin-app .manager-returns-workspace :is(a,button,input,select,textarea,summary){animation:none;transition:none}}

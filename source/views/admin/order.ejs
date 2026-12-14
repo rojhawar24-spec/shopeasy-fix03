@@ -8,7 +8,7 @@
     <span class="eyebrow">ORDER # <%= order.id %></span>
     <h1>Customer order.</h1>
     <p>
-      <%= order.email %> ·
+      <bdi dir="ltr" data-no-translate><%= order.email %></bdi> ·
       <time datetime="<%= order.created_at %>" title="<%= formatDateTimeDisplay(order.created_at, storeTimeZone) %>">
         <%= formatDateTimeDisplay(order.created_at, storeTimeZone) %> · <%= formatRelativeTime(order.created_at) %>
       </time>
@@ -122,20 +122,20 @@
   <section class="panel" aria-labelledby="delivery-details-heading">
     <div class="panel-head"><div><span class="eyebrow">CUSTOMER</span><h2 id="delivery-details-heading">Contact</h2></div></div>
     <div class="customer-detail">
-      <div><span>Email</span><strong data-no-translate><%= order.email %></strong></div>
-      <div><span>Phone</span><strong><%= order.customer_phone || 'Not provided' %></strong></div>
-      <div><span>Full name</span><strong data-no-translate><%= order.shipping_name %></strong></div>
+      <div><span>Email</span><strong dir="ltr" data-no-translate><%= order.email %></strong></div>
+      <div><span>Phone</span><strong dir="auto"><%= order.customer_phone || 'Not provided' %></strong></div>
+      <div><span>Full name</span><strong dir="auto" data-no-translate><%= order.shipping_name %></strong></div>
     </div>
     <div class="rule"></div>
     <h2>Delivery location</h2>
-    <p data-no-translate>
-      <strong data-no-translate><%= order.shipping_name %></strong><br>
+    <p dir="auto" data-no-translate>
+      <strong dir="auto" data-no-translate><%= order.shipping_name %></strong><br>
       <%= order.shipping_address %><br>
       <%= order.shipping_postal_code %> <%= order.shipping_city %><br>
       <%= order.shipping_country %>
     </p>
     <% if (order.customer_note) { %>
-      <div class="tip-box"><strong>Customer note</strong><br><span class="policy-copy" data-no-translate><%= order.customer_note %></span></div>
+      <div class="tip-box"><strong>Customer note</strong><br><span class="policy-copy" dir="auto" data-no-translate><%= order.customer_note %></span></div>
     <% } %>
 
     <div class="rule"></div>
@@ -194,7 +194,7 @@
           <input type="hidden" name="_csrf" value="<%= csrf %>">
           <input type="hidden" name="id" value="<%= order.id %>">
           <label>Amount actually received (<%= order.currency %>)<input name="receivedAmount" inputmode="decimal" value="<%= formatMoneyInput(order.total_cents,order.currency) %>" required></label>
-          <label>Bank transaction reference<input name="bankReference" maxlength="100" required autocomplete="off" placeholder="Exact reference from your bank statement"></label>
+          <label>Bank transaction reference<input name="bankReference" dir="ltr" spellcheck="false" maxlength="100" required autocomplete="off" placeholder="Exact reference from your bank statement"></label>
           <label class="checkbox-inline"><input type="checkbox" name="confirmReceived" required> I checked the actual bank account and received the full exact amount for this order.</label>
           <p class="field-note">ShopEasy checks the saved order amount, currency, reservation integrity and duplicate transaction references. This does not connect to your bank or verify the statement automatically.</p>
           <button type="submit" class="btn btn-dark" <%= bankTransferInfo?'':'disabled' %>>Confirm bank transfer received</button>
@@ -214,7 +214,7 @@
         <input type="hidden" name="_csrf" value="<%= csrf %>">
         <input type="hidden" name="id" value="<%= order.id %>">
         <label for="mollie-payment-id">Mollie payment ID</label>
-        <input id="mollie-payment-id" name="paymentId" value="<%= order.payment_reference || '' %>" required pattern="tr_[A-Za-z0-9]+" maxlength="80" autocomplete="off" spellcheck="false" placeholder="tr_…">
+        <input id="mollie-payment-id" name="paymentId" dir="ltr" value="<%= order.payment_reference || '' %>" required pattern="tr_[A-Za-z0-9]+" maxlength="80" autocomplete="off" spellcheck="false" placeholder="tr_…">
         <p class="field-note">Enter the exact ID from the Mollie Dashboard. Never guess the ID. If the payment was never created, do not enter an unrelated payment.</p>
         <button type="submit" class="btn btn-dark">Verify payment with Mollie</button>
       </form>

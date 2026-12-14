@@ -25,3 +25,16 @@ body.is-admin-app #manager-order-fulfilment{scroll-margin-block-start:calc(var(-
 body.is-admin-app .manager-order-layout .btn{min-height:44px;white-space:normal}
 body.is-admin-app :is(.manager-order-overview,.manager-order-filters) :is(a,summary,button):focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 @media(max-width:700px){body.is-admin-app .manager-order-facts{grid-template-columns:1fr}body.is-admin-app .manager-order-status-tabs a{flex:1 1 auto;justify-content:center;text-align:center}body.is-admin-app .manager-order-next .btn{width:100%}}
+
+/* 11F: order and customer workspaces, preserving server-side action contracts. */
+body.is-admin-app :is(.admin-orders-table-wrap,.manager-customers-table-wrap){max-inline-size:100%;min-inline-size:0;overflow-x:auto;overscroll-behavior-inline:contain}
+body.is-admin-app :is(.admin-orders-table-wrap,.manager-customers-table-wrap):focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+body.is-admin-app :is(.manager-order-layout,.manager-order-filters,.manager-order-overview,.manager-customers-table-wrap) :is(a,button,input,select,textarea,summary):focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+body.is-admin-app :is(.manager-order-layout,.manager-order-filters,.manager-customers-table-wrap) :is(.btn,input:not([type=hidden]):not([type=checkbox]):not([type=radio]),select,summary){min-block-size:44px}
+body.is-admin-app :is(.manager-order-layout,.manager-customers-table-wrap) :is(input[type=checkbox],input[type=radio]){inline-size:24px;block-size:24px;flex-shrink:0}
+body.is-admin-app :is(.manager-order-layout,.manager-order-overview,.manager-customers-table-wrap) :is(.customer-detail,.order-item,.manager-recorded-payment,.policy-copy){min-inline-size:0;overflow-wrap:anywhere}
+body.is-admin-app .manager-customers-table-wrap .manager-registration-form{min-inline-size:0;max-inline-size:100%}
+body.is-admin-app .manager-customers-table-wrap .manager-registration-form input:not([type=checkbox]):not([type=hidden]){min-inline-size:0;max-inline-size:100%}
+body.is-admin-app :is(.manager-order-layout,.manager-customers-table-wrap) .btn{white-space:normal}
+@media(max-width:700px){body.is-admin-app :is(.manager-order-layout,.manager-order-filters,.manager-customers-table-wrap) :is(input:not([type=hidden]),select,textarea){font-size:1rem}body.is-admin-app .manager-order-layout .form-actions{flex-wrap:wrap}}
+@media(prefers-reduced-motion:reduce){body.is-admin-app :is(.manager-order-layout,.manager-order-filters,.manager-order-overview,.manager-customers-table-wrap){scroll-behavior:auto}body.is-admin-app :is(.manager-order-layout,.manager-order-filters,.manager-order-overview,.manager-customers-table-wrap) :is(a,button,input,select,textarea,summary){transition:none;animation:none}}
