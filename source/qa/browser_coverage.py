@@ -31,6 +31,19 @@ BASE_CHECKS = {
     "Stale Login form recovery", "No-JavaScript oracle negative controls",
 }
 COMMERCE_AXE = {"axe filled cart", "axe filled checkout", "axe COD success", "axe customer owned order"}
+COD_EVIDENCE = {
+    "Manager COD fulfilment and cash confirmation": (
+        ("customer_mutation_denied", "premature_completion_denied", "missing_cash_confirmation_denied",
+         "receipt_confirmed", "completion_replay_denied", "inventory_deducted_once",
+         "customer_and_manager_status_match", "synthetic_only"),
+        ["pending", "processing", "shipped", "completed"],
+    ),
+    "Manager COD cancellation and reservation release": (
+        ("separate_order", "reservation_released", "physical_stock_unchanged", "cancellation_replay_denied",
+         "customer_and_manager_status_match", "synthetic_only"),
+        ["pending", "cancelled"],
+    ),
+}
 WORKFLOW_LOCALE_STAGES = {"login", "registration", "customer-account", "manager-mfa", "manager-dashboard", "variant-product", "filled-cart", "filled-checkout", "cod-success", "owned-order"}
 
 
@@ -39,7 +52,14 @@ def has_axe(checks, name, locale):
                and item.get("direction") == ("rtl" if locale in ("ckb", "ar", "kmr") else "ltr")
                and isinstance(item.get("axe"), dict)
                and item["axe"].get("version") == "4.11.0"
-               and item["axe"].get("violations") == [] for item in checks)
+               and type(item["axe"].get("rule_count")) is int
+               and item["axe"]["rule_count"] > 0
+               and item["axe"].get("label_content_name_mismatch_included") is True
+               and item["axe"].get("violations") == []
+               and isinstance(item["axe"].get("incomplete"), list)
+               and item.get("manual_review") == ("PENDING" if item["axe"]["incomplete"]
+                                                else "No incomplete items returned; manual conformance NOT TESTED")
+               for item in checks)
 
 
 def missing_full_coverage(report):
@@ -57,6 +77,10 @@ def missing_full_coverage(report):
         if config["simulated_email"] else {"Offline Manager ownership approval"}
     )
     missing.extend(sorted(required - names))
+    for label, (flags, history) in COD_EVIDENCE.items():
+        if not any(item["check"] == label and item.get("history") == history
+                   and all(item.get(flag) is True for flag in flags) for item in checks):
+            missing.append(label)
     workflow_locale = config["locales"][0]
     if config.get("workflow_locale") != workflow_locale:
         missing.append("Workflow locale configuration")

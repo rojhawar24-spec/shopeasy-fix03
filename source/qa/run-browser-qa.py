@@ -17,6 +17,7 @@ import queue
 import re
 import secrets
 import shutil
+import sqlite3
 import struct
 import subprocess
 import sys
@@ -494,6 +495,124 @@ class Audit:
         require(other.request.get(self.fixture.base + "/checkout/success?order=" + self.order_id, max_redirects=0).status in (302, 303, 403, 404), "other-customer-success-denied")
         other.close()
         self.record("Order access boundaries", guest_login_required=True, other_customer_denied=True)
+
+    def cod_snapshot(self, order_id):
+        # Independent, read-only observation of the disposable fixture database.
+        # Do not export order/customer identifiers, addresses, tokens or row contents.
+        database = self.fixture.private / "fixture.db"
+        require(database.is_file() and (self.fixture.private / ".qa-owner").is_file(), "cod-private-fixture-database")
+        connection = sqlite3.connect(database.resolve().as_uri() + "?mode=ro", uri=True, timeout=10)
+        try:
+            connection.execute("PRAGMA query_only=ON")
+            rows = connection.execute("""
+                SELECT o.status, o.payment_reference, o.payment_provider, oi.quantity,
+                       v.stock, v.reserved_stock, v.option_value
+                FROM orders o JOIN order_items oi ON oi.order_id=o.id
+                JOIN product_variants v ON v.id=oi.variant_id AND v.product_id=oi.product_id
+                WHERE o.id=?
+            """, (int(order_id),)).fetchall()
+            require(len(rows) == 1, "cod-single-variant-line")
+            state, reference, provider, quantity, stock, reserved, variant = rows[0]
+            require(provider == "cash_on_delivery" and quantity == 1 and variant == "Small", "cod-expected-variant-order")
+            history = [row[0] for row in connection.execute(
+                "SELECT to_status FROM order_status_history WHERE order_id=? ORDER BY id", (int(order_id),))]
+            return state, reference or "", stock, reserved, history
+        finally:
+            connection.close()
+
+    def assert_cod_state(self, order_id, state, stock, reserved, history, received=False):
+        actual = self.cod_snapshot(order_id)
+        require(actual == (state, "cash_received:" + order_id if received else "", stock, reserved, history),
+                "cod-persisted-" + state)
+        for page, path in ((self.manager_page, "/admin/orders/"), (self.customer_page, "/account/order/")):
+            require(self.goto(page, path + order_id).status == 200, "cod-order-page-" + state)
+            require(page.locator("section.page-head .status.status-" + state).first.is_visible(),
+                    "cod-role-visible-" + state)
+
+    def rejected_cod_action(self, order_id, state, error, *, customer=False, confirm=False):
+        page = self.customer_page if customer else self.manager_page
+        context = self.customer if customer else self.manager
+        token = page.locator('meta[name="csrf-token"]').get_attribute("content")
+        require(isinstance(token, str) and len(token) >= 20, "cod-action-csrf")
+        self.secret_values.add(token)
+        fields = {"_csrf": token, "id": order_id, "status": state}
+        if confirm:
+            fields["confirmCashReceived"] = "yes"
+        response = context.request.post(self.fixture.base + "/admin/orders/status", form=fields, max_redirects=0)
+        if customer:
+            require(response.status == 403, "cod-customer-mutation-denied")
+        else:
+            location = urlsplit(response.headers.get("location", ""))
+            require(response.status == 303 and location.path == "/admin/orders/" + order_id
+                    and parse_qs(location.query).get("statusError") == [error], "cod-invalid-action-rejected")
+
+    def submit_cod_action(self, order_id, state, *, confirm=False):
+        page = self.manager_page
+        require(self.goto(page, "/admin/orders/" + order_id).status == 200, "cod-manager-action-page")
+        form = page.locator('form[action="/admin/orders/status"]').filter(
+            has=page.locator('input[name="status"][value="' + state + '"]'))
+        require(form.count() == 1 and form.is_visible(), "cod-manager-action-visible")
+        if confirm:
+            checkbox = form.locator('input[name="confirmCashReceived"]')
+            require(checkbox.count() == 1 and checkbox.get_attribute("required") is not None
+                    and not checkbox.is_checked(), "cod-cash-confirmation-required")
+            checkbox.check()
+        page.once("dialog", lambda dialog: dialog.accept())
+        self.submit(page, form)
+        target = urlsplit(page.url)
+        require(target.path == "/admin/orders/" + order_id and not target.query, "cod-manager-action-success")
+
+    def manager_fulfilment(self):
+        # Preserve the original pending-order smoke/axe checks; exercise actual
+        # manager form submissions afterward on the same isolated order.
+        for context in (self.manager, self.customer):
+            context.add_cookies([{"name": "shop_lang", "value": self.workflow_locale, "url": self.fixture.base}])
+        oid = self.order_id
+        self.manager_errors.clear()
+        history = ["pending"]
+        self.assert_cod_state(oid, "pending", 12, 1, history)
+        self.rejected_cod_action(oid, "processing", None, customer=True)
+        self.rejected_cod_action(oid, "completed", "order", confirm=True)
+        self.assert_cod_state(oid, "pending", 12, 1, history)
+        self.submit_cod_action(oid, "processing")
+        history += ["processing"]
+        self.assert_cod_state(oid, "processing", 12, 1, history)
+        self.submit_cod_action(oid, "shipped")
+        history += ["shipped"]
+        self.assert_cod_state(oid, "shipped", 12, 1, history)
+        self.rejected_cod_action(oid, "completed", "cash-confirmation")
+        self.assert_cod_state(oid, "shipped", 12, 1, history)
+        self.submit_cod_action(oid, "completed", confirm=True)
+        history += ["completed"]
+        self.assert_cod_state(oid, "completed", 11, 0, history, received=True)
+        self.rejected_cod_action(oid, "completed", "order", confirm=True)
+        self.assert_cod_state(oid, "completed", 11, 0, history, received=True)
+        require(not self.manager_errors, "cod-manager-no-javascript-errors")
+        self.record("Manager COD fulfilment and cash confirmation", customer_mutation_denied=True,
+                    premature_completion_denied=True, missing_cash_confirmation_denied=True,
+                    receipt_confirmed=True, completion_replay_denied=True, inventory_deducted_once=True,
+                    customer_and_manager_status_match=True, history=history, synthetic_only=True)
+
+    def manager_cancellation(self):
+        page = self.customer_page
+        require(self.goto(page, "/product/qa-product-11").status == 200, "cod-second-product")
+        page.locator("[data-option-one-select]").select_option(value="Small")
+        self.submit(page, page.locator('form[action="/cart/add"]'))
+        require(self.goto(page, "/checkout").status == 200, "cod-second-checkout")
+        self.submit(page, self.fill_checkout(page))
+        target = urlsplit(page.url)
+        require(target.path == "/checkout/success", "cod-second-order-success")
+        oid = parse_qs(target.query).get("order", [""])[0]
+        require(oid.isdigit() and oid != self.order_id, "cod-distinct-second-order")
+        self.assert_cod_state(oid, "pending", 11, 1, ["pending"])
+        self.submit_cod_action(oid, "cancelled")
+        self.assert_cod_state(oid, "cancelled", 11, 0, ["pending", "cancelled"])
+        self.rejected_cod_action(oid, "cancelled", "order")
+        self.assert_cod_state(oid, "cancelled", 11, 0, ["pending", "cancelled"])
+        require(not self.manager_errors, "cod-cancellation-no-javascript-errors")
+        self.record("Manager COD cancellation and reservation release", separate_order=True,
+                    reservation_released=True, physical_stock_unchanged=True, cancellation_replay_denied=True,
+                    customer_and_manager_status_match=True, history=["pending", "cancelled"], synthetic_only=True)
 
     def axe(self, page, name):
         # CDP evaluation instruments axe; normal contexts retain CSP enforcement.
@@ -1247,6 +1366,15 @@ class Audit:
                             self.manager_smoke()
                         else:
                             self.results["checks"].append({"check": "Manager route matrix", "status": "NOT RUN", "reason": "Manager authentication prerequisite failed"})
+                    if suite == "all":
+                        if manager_ok and customer_ok and hasattr(self, "order_id"):
+                            fulfilled = self.run("Manager COD fulfilment workflow", self.manager_fulfilment)
+                            if fulfilled:
+                                self.run("Manager COD cancellation workflow", self.manager_cancellation)
+                            else:
+                                self.results["checks"].append({"check": "Manager COD cancellation workflow", "status": "NOT RUN", "reason": "Fulfilment prerequisite failed"})
+                        else:
+                            self.results["checks"].append({"check": "Manager COD fulfilment workflow", "status": "NOT RUN", "reason": "Order or authentication prerequisite failed"})
                     if suite in ("all", "public"):
                         self.public()
                     if suite in ("all", "security"):

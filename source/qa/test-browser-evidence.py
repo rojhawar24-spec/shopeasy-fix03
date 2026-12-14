@@ -1,5 +1,5 @@
 import unittest
-from browser_coverage import BASE_CHECKS, COMMERCE_AXE, MANAGER_AXE, MANAGER_CONTROL_CASES, MANAGER_ROUTES, PUBLIC_AXE, PUBLIC_ROUTES, WORKFLOW_LOCALE_STAGES, missing_full_coverage
+from browser_coverage import BASE_CHECKS, COD_EVIDENCE, COMMERCE_AXE, MANAGER_AXE, MANAGER_CONTROL_CASES, MANAGER_ROUTES, PUBLIC_AXE, PUBLIC_ROUTES, WORKFLOW_LOCALE_STAGES, missing_full_coverage
 
 
 def complete(simulated=False, drawer=False):
@@ -9,9 +9,13 @@ def complete(simulated=False, drawer=False):
     def add(check, **details):
         checks.append({"check": check, "status": "PASS", **details})
     def axe(name):
-        add(name, locale=locale, direction="rtl", axe={"version": "4.11.0", "violations": []})
+        add(name, locale=locale, direction="rtl",
+            axe={"version": "4.11.0", "rule_count": 100, "label_content_name_mismatch_included": True, "violations": [], "incomplete": []},
+            manual_review="No incomplete items returned; manual conformance NOT TESTED")
     for check in BASE_CHECKS:
         add(check)
+    for label, (flags, history) in COD_EVIDENCE.items():
+        add(label, **{flag: True for flag in flags}, history=history.copy())
     for stage in WORKFLOW_LOCALE_STAGES:
         add("Observed workflow locale", stage=stage, locale=locale, direction="rtl")
     for check in COMMERCE_AXE:
@@ -102,6 +106,30 @@ class CoverageTests(unittest.TestCase):
             report = complete()
             next(item for item in report["checks"] if item["check"] == "Manager frontend controls" and item["route"] == "/admin/gdpr")[key] = invalid
             self.assertIn("Manager frontend controls kmr /admin/gdpr", missing_full_coverage(report))
+
+    def test_cod_evidence_requires_each_actual_assertion_and_ordered_history(self):
+        for label, (flags, history) in COD_EVIDENCE.items():
+            for flag in flags:
+                report = complete()
+                next(item for item in report["checks"] if item["check"] == label).pop(flag)
+                self.assertIn(label, missing_full_coverage(report))
+            report = complete()
+            next(item for item in report["checks"] if item["check"] == label)["history"] = list(reversed(history))
+            self.assertIn(label, missing_full_coverage(report))
+
+    def test_axe_requires_rule_scope_and_manual_review_evidence(self):
+        name = "axe public kmr /shop"
+        for key, invalid in (("rule_count", 0), ("rule_count", True),
+                             ("label_content_name_mismatch_included", False), ("incomplete", None)):
+            report = complete()
+            next(item for item in report["checks"] if item["check"] == name)["axe"][key] = invalid
+            self.assertIn(name, missing_full_coverage(report))
+        report = complete()
+        check = next(item for item in report["checks"] if item["check"] == name)
+        check["axe"]["incomplete"] = [{"id": "contrast"}]
+        self.assertIn(name, missing_full_coverage(report))
+        check["manual_review"] = "PENDING"
+        self.assertNotIn(name, missing_full_coverage(report))
 
     def test_axe_placeholder_not_counted(self):
         report = complete()
