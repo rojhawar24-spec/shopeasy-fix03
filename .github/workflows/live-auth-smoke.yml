@@ -6,7 +6,7 @@ permissions: {}
 jobs:
   public-browser-auth:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - name: Install pinned browser QA runtime
         run: |
@@ -16,14 +16,14 @@ jobs:
         shell: bash
         run: |
           python3 - <<'PY'
-          import secrets, re, threading, time
+          import secrets, re, threading, time, json
           from concurrent.futures import ThreadPoolExecutor
           from urllib.request import urlopen, Request
           from urllib.parse import urlsplit, urljoin
           from playwright.sync_api import sync_playwright
           primary='https://shopeasy-fix03.vercel.app'
           secondary='https://shopeasy-fix0test3.vercel.app'
-          revision='d5d5a89239ac'
+          revision='24d7276f288a'
           email='easyshop-release-auth-qa-'+secrets.token_hex(8)+'@example.invalid'
           password='S9!'+secrets.token_urlsafe(24)
           stage='browser launch'
@@ -76,20 +76,108 @@ jobs:
                   page.locator('#auth-error').wait_for(state='visible',timeout=15000)
                   assert page.locator('#auth-error').inner_text().strip()
           try:
+              stage='wait for exact production revision on both public domains'
+              deadline=time.monotonic()+480
+              while True:
+                  ready=True
+                  for base in (primary,secondary):
+                      try:
+                          with urlopen(Request(base+'/register',headers={'User-Agent':'EasyShop release QA','Cache-Control':'no-cache'}),timeout=10) as response:
+                              html=response.read(512*1024).decode('utf-8')
+                          ready=ready and bool(re.search(r'home-login\.js[^"\s]*'+revision,html))
+                      except Exception:
+                          ready=False
+                  if ready:
+                      print('Both public hosts serve exact candidate revision',revision,flush=True)
+                      break
+                  if time.monotonic()>=deadline:
+                      raise RuntimeError('Candidate revision is not live on both hosts')
+                  time.sleep(10)
               with sync_playwright() as pw:
                   browser=pw.chromium.launch()
                   desktop=browser.new_context(locale='nl-BE',viewport={'width':1366,'height':768})
                   page=desktop.new_page()
                   page.set_default_timeout(20000)
                   page.on('response',safe_response)
+                  stage='all six registration languages and live feedback'
+                  form=prepare(page,primary,'/register')
+                  seen=set()
+                  for lang in ('en','nl','fr','ar','ckb','kmr'):
+                      language=page.locator('#site-language')
+                      if language.input_value()!=lang:
+                          with page.expect_navigation(wait_until='domcontentloaded'):
+                              language.select_option(lang)
+                          page.wait_for_load_state('load')
+                      form=page.locator('form[data-register-feedback]')
+                      words=json.loads(form.get_attribute('data-password-feedback'))
+                      assert len(words)==8 and all(words.values())
+                      assert page.locator('#register-password-hint').inner_text()==words['hint']
+                      form.locator('[name=password]').fill('password123')
+                      assert page.locator('#register-password-feedback').inner_text()==words['common']
+                      assert form.locator('[name=password]').get_attribute('aria-invalid')=='true'
+                      seen.add(words['hint'])
+                  assert len(seen)==6
+                  print('PASS all six languages: actual localized password hints and rejection feedback',flush=True)
+                  stage='server-side password rejection with browser JavaScript disabled'
+                  nojs=browser.new_context(java_script_enabled=False,locale='en-US')
+                  np=nojs.new_page()
+                  assert np.goto(primary+'/register',wait_until='domcontentloaded').status==200
+                  nf=np.locator('form[action="/register"]')
+                  nf.locator('[name=fullName]').fill('Synthetic blocked password QA')
+                  nf.locator('[name=email]').fill('easyshop-blocked-'+secrets.token_hex(8)+'@example.invalid')
+                  nf.locator('[name=password]').fill('password123')
+                  nf.locator('[name=confirmPassword]').fill('password123')
+                  nf.locator('[name=termsAccepted]').check()
+                  with np.expect_response(lambda r:r.request.method=='POST' and urlsplit(r.url).path=='/register') as rejected:
+                      nf.locator('button[type=submit]').click()
+                  assert rejected.value.status==200
+                  np.locator('#auth-error').wait_for(state='visible')
+                  assert 'too common' in np.locator('#register-server-password-feedback').inner_text()
+                  assert np.locator('form[action="/register"]').count()==1
+                  nojs.close()
+                  print('PASS server rejects common passwords even with JavaScript disabled',flush=True)
                   stage='desktop registration and stale CSRF recovery'
                   form=prepare(page,primary,'/register')
                   form.locator('[name=fullName]').fill('EasyShop synthetic release QA')
                   form.locator('[name=email]').fill(email)
-                  form.locator('[name=password]').fill(password)
-                  form.locator('[name=confirmPassword]').fill(password)
+                  stage='register immediate feedback, visibility and blocked submissions'
+                  words=json.loads(form.get_attribute('data-password-feedback'))
+                  pwField=form.locator('[name=password]')
+                  cpField=form.locator('[name=confirmPassword]')
+                  pwField.fill('short')
+                  assert page.locator('#register-password-feedback').inner_text()==words['short']
+                  pwField.fill('abababab')
+                  assert page.locator('#register-password-feedback').inner_text()==words['repeated']
+                  pwField.fill('password123')
+                  cpField.fill('password123')
                   form.locator('[name=termsAccepted]').check()
+                  posts=[]
+                  page.on('request',lambda r:posts.append(r.method) if r.method=='POST' and urlsplit(r.url).path=='/register' else None)
+                  form.locator('button[type=submit]').click()
+                  assert pwField.get_attribute('aria-invalid')=='true'
+                  assert not posts
+                  pwField.fill(password)
+                  cpField.fill('different password 34')
+                  assert page.locator('#register-confirm-feedback').inner_text()==words['mismatch']
+                  form.locator('button[type=submit]').click()
+                  assert not posts
+                  toggle=form.locator('[aria-controls="register-password"]')
+                  toggle.click()
+                  assert pwField.get_attribute('type')=='text'
+                  toggle.click()
+                  assert pwField.get_attribute('type')=='password'
+                  toggle=form.locator('[aria-controls="register-confirm-password"]')
+                  toggle.click()
+                  assert cpField.get_attribute('type')=='text'
+                  toggle.click()
+                  assert cpField.get_attribute('type')=='password'
+                  cpField.fill(password)
+                  assert page.locator('#register-password-feedback').inner_text()==words['valid']
+                  assert page.locator('#register-confirm-feedback').inner_text()==words['match']
                   assert form.evaluate('(form) => form.checkValidity()')
+                  assert len(posts)==0
+                  print('PASS short/common/repeated/mismatch feedback, both show/hide buttons, invalid submits blocked locally',flush=True)
+                  stage='desktop registration and stale CSRF recovery'
                   submit(page,form,'/register',200)
                   page.locator('form[action="/login"]').wait_for(state='visible',timeout=15000)
                   assert page.locator('form[action="/login"]').count()==1
@@ -159,6 +247,26 @@ jobs:
                   page.on('response',safe_response)
                   login(page,secondary,password,True)
                   print('PASS mobile login on second domain, exact revision and stale CSRF refresh',flush=True)
+                  mobile.close()
+                  stage='mobile registration and login on second domain'
+                  email='easyshop-release-auth-mobile-'+secrets.token_hex(8)+'@example.invalid'
+                  mobile=browser.new_context(locale='nl-BE',viewport={'width':390,'height':844},is_mobile=True,has_touch=True,device_scale_factor=2)
+                  page=mobile.new_page()
+                  page.set_default_timeout(20000)
+                  page.on('response',safe_response)
+                  form=prepare(page,secondary,'/register')
+                  bounds=page.locator('.auth-card').bounding_box()
+                  assert bounds['x']>=-2 and bounds['x']+bounds['width']<=392
+                  form.locator('[name=fullName]').fill('EasyShop synthetic mobile QA')
+                  form.locator('[name=email]').fill(email)
+                  form.locator('[name=password]').fill(password)
+                  form.locator('[name=confirmPassword]').fill(password)
+                  form.locator('[name=termsAccepted]').check()
+                  submit(page,form,'/register',200)
+                  page.locator('form[action="/login"]').wait_for(state='visible')
+                  assert not page.locator('#auth-error').count()
+                  login(page,secondary,password,True)
+                  print('PASS mobile register and login on second public domain',flush=True)
                   mobile.close()
                   browser.close()
               print('PRODUCTION_AUTH_RELEASE_PASS',flush=True)
