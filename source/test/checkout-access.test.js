@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {resolveCheckoutAccess,resolvePublicCheckoutStatus} from '../src/services/checkout-access.js';
+import {resolveCheckoutAccess,resolvePublicCheckoutStatus,resolveHostedPaymentPolicy,hostedMutationBlocked,cardCheckoutAvailable} from '../src/services/checkout-access.js';
+import {getPaymentProviderStatus} from '../src/services/payment-providers.js';
 const manager={role:'manager',mfa_enabled:1};
 test('preview always remains quote-only, including Manager sessions',()=>{
   for(const user of [null,{role:'customer'},manager])for(const demoIdentity of [false,true])assert.deepEqual(resolveCheckoutAccess({postgresDeployment:true,environment:'preview',demoIdentity,user}),{managerTest:false,quoteOnly:true});
@@ -22,4 +23,42 @@ test('Manager readiness is the actual public order gate, not a Manager test priv
   assert.deepEqual(resolvePublicCheckoutStatus({postgresDeployment:true,environment:'production',launch:{...ready,ready:false}}),{ready:false,reason:'setup'});
   assert.deepEqual(resolvePublicCheckoutStatus({launch:null}),{ready:false,reason:'setup'});
   assert.deepEqual(resolvePublicCheckoutStatus({launch:ready}),{ready:true,reason:'ready'});
+});
+
+
+test('hosted card checkout remains off by default, in preview, and without exact runtime approval',()=>{
+  const base={postgresDeployment:true,environment:'production',nodeEnvironment:'production',apiKey:'live_fixture123'};
+  for(const cardRuntimeApproved of [undefined,false,'true',1,null])assert.equal(resolveHostedPaymentPolicy({...base,cardRuntimeApproved}).cardCheckoutAllowed,false);
+  for(const environment of ['preview','development','',undefined])assert.equal(resolveHostedPaymentPolicy({...base,environment,cardRuntimeApproved:true}).cardCheckoutAllowed,false);
+  assert.equal(resolveHostedPaymentPolicy({...base,nodeEnvironment:'test',cardRuntimeApproved:true}).cardCheckoutAllowed,false);
+  assert.equal(resolveHostedPaymentPolicy({...base,cardRuntimeApproved:true}).cardCheckoutAllowed,true);
+  assert.equal(resolveHostedPaymentPolicy().cardCheckoutAllowed,true);
+});
+
+test('hosted callback is exact POST only, requires a live credential and survives switching off new checkout',()=>{
+  const base={postgresDeployment:true,environment:'production',nodeEnvironment:'production',apiKey:'live_fixture123',cardRuntimeApproved:false};
+  const policy=resolveHostedPaymentPolicy(base);
+  assert.equal(policy.cardCheckoutAllowed,false);
+  assert.equal(hostedMutationBlocked('POST','/payments/mollie/webhook',policy),false);
+  for(const path of ['/payments/mollie/webhook/','/payments/mollie/other','/checkout/success/cancel','/checkout/success/returns','/admin/peppol','/admin/newsletter/send'])assert.equal(hostedMutationBlocked('POST',path,policy),true);
+  assert.equal(hostedMutationBlocked('PUT','/payments/mollie/webhook',policy),true);
+  for(const apiKey of ['',null,'test_fixture123',{},'live_bad-key'])assert.equal(hostedMutationBlocked('POST','/payments/mollie/webhook',resolveHostedPaymentPolicy({...base,apiKey})),true);
+  for(const environment of ['preview','development',''])assert.equal(hostedMutationBlocked('POST','/payments/mollie/webhook',resolveHostedPaymentPolicy({...base,environment})),true);
+  assert.equal(hostedMutationBlocked('POST','/payments/mollie/webhook',resolveHostedPaymentPolicy({...base,nodeEnvironment:'test'})),true);
+  assert.equal(hostedMutationBlocked('GET','/checkout/success',policy),false);
+});
+
+test('hosted card requires both technical and merchant gates and excludes quote-only and Manager test orders',()=>{
+  const live={mode:'cash_and_card',provider:'mollie',merchantCountry:'BE',currency:'EUR',apiKey:'live_fixture123',baseUrl:'https://shop.example.com',nodeEnv:'production',liveMerchantApproved:true};
+  const hosted={postgresDeployment:true,environment:'production',nodeEnvironment:'production'};
+  const customerAccess=resolveCheckoutAccess({...hosted,demoIdentity:false,user:null});
+  const ready=resolveHostedPaymentPolicy({...hosted,cardRuntimeApproved:true,apiKey:live.apiKey});
+  const status=getPaymentProviderStatus({...live,deploymentAllowsCardCheckout:ready.cardCheckoutAllowed});
+  assert.equal(cardCheckoutAvailable(status,customerAccess),true);
+  for(const changes of [{liveMerchantApproved:false},{apiKey:''},{apiKey:'test_fixture123'},{provider:'none'},{merchantCountry:''},{baseUrl:''},{mode:'cash_on_delivery'},{deploymentAllowsCardCheckout:false}]){
+    assert.equal(cardCheckoutAvailable(getPaymentProviderStatus({...live,deploymentAllowsCardCheckout:true,...changes}),customerAccess),false);
+  }
+  for(const user of [null,manager])assert.equal(cardCheckoutAvailable(status,resolveCheckoutAccess({...hosted,demoIdentity:true,user})),false);
+  assert.equal(cardCheckoutAvailable(status,resolveCheckoutAccess({...hosted,environment:'preview',demoIdentity:false})),false);
+  assert.equal(cardCheckoutAvailable(status,null),false);
 });

@@ -29,3 +29,27 @@ export function testOrderNote(note=''){
 export function mayCreateTestOrder(user){
   return user?.role==='manager'&&Number(user.mfa_enabled)===1;
 }
+
+
+// Hosted PostgreSQL payments need an independent deployment acceptance decision.
+// Turning off new checkout must not stop settlement of existing live payments.
+// Neither preview nor synthetic Manager orders can initiate a real card payment.
+export function resolveHostedPaymentPolicy({postgresDeployment=false,environment='',nodeEnvironment='',cardRuntimeApproved=false,apiKey=''}={}){
+  const hosted=postgresDeployment===true;
+  const production=hosted&&environment==='production'&&nodeEnvironment==='production';
+  const liveCredential=typeof apiKey==='string'&&/^live_[A-Za-z0-9]+$/.test(apiKey.trim());
+  return Object.freeze({
+    cardCheckoutAllowed:!hosted||(production&&cardRuntimeApproved===true),
+    webhookAllowed:!hosted||(production&&liveCredential)
+  });
+}
+
+export function hostedMutationBlocked(method,path,policy){
+  if(['GET','HEAD','OPTIONS'].includes(method))return false;
+  if(method==='POST'&&path==='/payments/mollie/webhook'&&policy?.webhookAllowed===true)return false;
+  return ['/checkout/','/payments/','/admin/peppol','/admin/newsletter/send'].some(prefix=>path.startsWith(prefix));
+}
+
+export function cardCheckoutAvailable(status,access){
+  return status?.checkoutCardEnabled===true&&access?.quoteOnly===false&&access?.managerTest===false;
+}

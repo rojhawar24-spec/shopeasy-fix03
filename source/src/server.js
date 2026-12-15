@@ -38,7 +38,7 @@ import { hashPassword, verifyPassword } from './password-hashing.js';
 import { safeMinorUnitsAdd, safeMinorUnitsMultiply, safePercentOfMinorUnits } from './pricing.js';
 import { calculateBundleDiscount, normalizeBundleRules } from './bundle-promotions.js';
 import { checkoutIntentMatchesOrder } from './services/checkout-intent.js';
-import { resolveCheckoutAccess, resolvePublicCheckoutStatus, isTestOrder, testOrderNote } from './services/checkout-access.js';
+import { resolveCheckoutAccess, resolvePublicCheckoutStatus, isTestOrder, testOrderNote, resolveHostedPaymentPolicy, hostedMutationBlocked, cardCheckoutAvailable } from './services/checkout-access.js';
 import { privatePageRobotsHeader } from './robots-policy.js';
 import { resolveCatalogueSeoPagination, buildIndexableSeoLinks, indexedLocaleFromQuery, isIndexableStorefrontPath, sitemapLocalePaths, withSelectedPublicLanguage } from './seo-locales.js';
 import { selectedAvailableVariantId, parseLegacyVariantRows } from './product-variants.js';
@@ -91,7 +91,11 @@ app.locals.isTestOrder=isTestOrder;
 if(isPostgresPreview) app.enable('view cache');
 app.set('views',path.join(root,'views'));
 app.disable('x-powered-by');
-// This deployment is an authenticated evaluation environment, not a commercial launch.
+// Keep hosted write restrictions, with one narrowly scoped production payment callback.
+// A real provider proof is still required by the existing webhook handler.
+function hostedPaymentPolicy(){
+  return resolveHostedPaymentPolicy({postgresDeployment:isPostgresPreview,environment:process.env.VERCEL_ENV,nodeEnvironment:process.env.NODE_ENV,cardRuntimeApproved:process.env.MOLLIE_HOSTED_POSTGRES_APPROVED==='true',apiKey:process.env.MOLLIE_API_KEY});
+}
 if (isPostgresPreview) {
   app.use((req,res,next)=>{
     res.set('X-Robots-Tag','noindex, nofollow');
@@ -101,7 +105,7 @@ if (isPostgresPreview) {
       if(!this.headersSent) this.setHeader('Server-Timing','app;dur='+(performance.now()-started).toFixed(1));
       return originalWriteHead.apply(this,args);
     };
-    if (!['GET','HEAD','OPTIONS'].includes(req.method) && (req.path.startsWith('/checkout/') || req.path.startsWith('/payments/') || req.path.startsWith('/admin/peppol') || req.path.startsWith('/admin/newsletter/send'))) {
+    if (hostedMutationBlocked(req.method,req.path,hostedPaymentPolicy())) {
       return res.status(503).type('text/plain').send('Live sales and external deliveries are disabled in this staging environment.');
     }
     return next();
@@ -898,7 +902,7 @@ async function readPaymentConfiguration() {
     getSetting('bank_transfer_enabled','0'),getSetting('bank_transfer_bank_name',''),getSetting('bank_transfer_account_holder',''),getSetting('bank_transfer_account',''),getSetting('bank_transfer_bic',''),getSetting('bank_transfer_instructions','')
   ]);
   const mode=normalizePaymentMode(modeSetting),provider=normalizePaymentProvider(providerSetting),merchantCountry=String(merchantCountrySetting||'').trim().toUpperCase();
-  const status=getPaymentProviderStatus({mode,provider,merchantCountry,currency,apiKey:process.env.MOLLIE_API_KEY,baseUrl:process.env.BASE_URL,nodeEnv:paymentNodeEnvironment(),testCheckoutEnabled:process.env.MOLLIE_TEST_CHECKOUT_ENABLED==='true',liveMerchantApproved:process.env.MOLLIE_LIVE_CHECKOUT_APPROVED==='true',deploymentAllowsCardCheckout:!isPostgresPreview});
+  const status=getPaymentProviderStatus({mode,provider,merchantCountry,currency,apiKey:process.env.MOLLIE_API_KEY,baseUrl:process.env.BASE_URL,nodeEnv:paymentNodeEnvironment(),testCheckoutEnabled:process.env.MOLLIE_TEST_CHECKOUT_ENABLED==='true',liveMerchantApproved:process.env.MOLLIE_LIVE_CHECKOUT_APPROVED==='true',deploymentAllowsCardCheckout:hostedPaymentPolicy().cardCheckoutAllowed});
   const bankTransfer=normalizeBankTransferConfig({enabled:bankTransferEnabled,bankName:bankTransferBankName,accountHolder:bankTransferAccountHolder,account:bankTransferAccount,bic:bankTransferBic,instructions:bankTransferInstructions});
   return {mode,provider,merchantCountry,currency,status,bankContactName,bankContactEmail,bankContactPhone,bankContactReference,bankTransfer,bankTransferAvailable:!isPostgresPreview&&bankTransfer.ready};
 }
@@ -2005,7 +2009,9 @@ app.post('/register',registerLimiter,async(req,res)=>{
   const password=typeof req.body.password==='string'?req.body.password:'';
   const fullName=typeof req.body.fullName==='string'&&req.body.fullName.trim().length<=120?cleanText(req.body.fullName,120):'',confirmPassword=typeof req.body.confirmPassword==='string'?req.body.confirmPassword:'',termsAccepted=req.body.termsAccepted==='on';
   const registrationLocals={mode:'register',next:authDestination('customer',req.body.next),email,fullName};
-  const notice=registrationNotice(res.locals.locale,emailEnabled());
+  const emailConfigured=emailEnabled();
+  const base=emailConfigured?siteBase(req):'';
+  const notice=registrationNotice(res.locals.locale,Boolean(base));
   if(!fullName) return render(res,'login',{...registrationLocals,error:'Enter your full name.'});
   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return render(res,'login',{...registrationLocals,error:'Enter a valid email address.'});
   if(!isStrongEnoughPassword(password,8)) return render(res,'login',{...registrationLocals,error:'Use a password with 8–200 characters that is not common or repeated.'});
@@ -2027,8 +2033,7 @@ app.post('/register',registerLimiter,async(req,res)=>{
   // Every public registration remains pending until ownership is verified.
   // Offline approval replaces the pending password; anonymous registration
   // never creates an authenticated session or exposes address availability.
-  if(emailEnabled()) {
-    const base=siteBase(req);
+  if(emailConfigured) {
     // Do not mint a live verification token if there is no safe public origin.
     // The account remains pending and can be sent a link after BASE_URL is corrected.
     if(!base) {
@@ -2093,15 +2098,16 @@ app.post('/verify-email',emailVerificationConfirmLimiter,verifyCsrf,async(req,re
 });
 app.post('/verify-email/resend',emailVerificationResendLimiter,verifyCsrf,async(req,res)=>{
   const email=cleanText(req.body.email,120).toLowerCase();
-  if(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)&&emailEnabled()){
-    const base=siteBase(req);
+  const emailConfigured=emailEnabled();
+  const base=emailConfigured?siteBase(req):'';
+  if(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)&&emailConfigured){
     if(base) {
       try {const user=await getCustomerForVerification(email);if(user&&Number(user.email_verification_required)===1&&!user.email_verified_at){const token=crypto.randomBytes(32).toString('base64url'),tokenHash=crypto.createHash('sha256').update(token).digest('hex');const issued=await createEmailVerificationToken(user.id,tokenHash,Date.now()+24*60*60*1000);if(issued.created){void (async()=>{const storeName=await getSetting('store_name',storeNameFallback);await sendEmailVerificationEmail({email:user.email,token,verifyUrl:`${base}/verify-email?token=${encodeURIComponent(token)}`,storeName,locale:emailLocaleFor(res.locals.locale)});})().catch(error=>logOperationalFailure('Resend verification email',error));}}}catch(error){logOperationalFailure('Resend verification email',error);}
     } else {
       console.error('[email] Verification resend not issued because BASE_URL is not a valid public origin.');
     }
   }
-  return res.status(200).render('login',{mode:'login',next:'',email,error:null,notice:'If this account needs verification, a message will be sent shortly.'});
+  return res.status(200).render('login',{mode:'login',next:'',email,error:null,notice:registrationNotice(res.locals.locale,Boolean(base))});
 });
 app.post('/logout',async(req,res)=>{await logout(req,res);res.redirect(303,'/')});
 function resetCodePepper() {
@@ -2371,11 +2377,12 @@ app.get('/checkout',async(req,res)=>{
   if(summary.hasStockIssues&&!recoveryOrder)return res.redirect(303,'/cart?stockMessage=changed');
   const [launch,termsPolicy,payments]=await Promise.all([storeLaunchConfig(),resolvePolicy('terms',res.locals.locale||'en'),readPaymentConfiguration()]);
   const access=checkoutAccess(req,launch);
+  const cardCheckoutEnabled=cardCheckoutAvailable(payments.status,access);
   res.locals.demoCheckoutOnly=access.quoteOnly;
   res.locals.managerTestCheckout=access.managerTest;
-  const checkoutForm=recoveryOrder&&!isPostgresPreview?{paymentMethod:'card',customerPhone:recoveryOrder.customer_phone,shippingName:recoveryOrder.shipping_name,shippingAddress:recoveryOrder.shipping_address,shippingCity:recoveryOrder.shipping_city,shippingPostalCode:recoveryOrder.shipping_postal_code,shippingCountry:recoveryOrder.shipping_country,customerNote:recoveryOrder.customer_note}:{paymentMethod:'cash_on_delivery'};
+  const checkoutForm=recoveryOrder&&(!isPostgresPreview||cardCheckoutEnabled)?{paymentMethod:'card',customerPhone:recoveryOrder.customer_phone,shippingName:recoveryOrder.shipping_name,shippingAddress:recoveryOrder.shipping_address,shippingCity:recoveryOrder.shipping_city,shippingPostalCode:recoveryOrder.shipping_postal_code,shippingCountry:recoveryOrder.shipping_country,customerNote:recoveryOrder.customer_note}:{paymentMethod:'cash_on_delivery'};
   if(recoveryOrder)res.locals.storeReady=launch.configurationReady;
-  render(res,'checkout',{summary,storeReady:recoveryOrder?launch.configurationReady:launch.ready,paymentMode:payments.mode,checkoutCardEnabled:!isPostgresPreview&&payments.status.checkoutCardEnabled,bankTransferEnabled:!isPostgresPreview&&payments.bankTransfer.ready,giftCardsEnabled:!isPostgresPreview&&(await getSetting('feature_gift_cards_enabled','0'))==='1',customerEmail:recoveryOrder?.email||req.user?.email||'',guestAccessToken,deliveryCountries:launch.deliveryCountries,marketSetupMode:launch.marketSetupMode,pricesIncludeTax:launch.pricesIncludeTax,pricingRulesActive:summary.pricingRulesActive,checkoutRecoveryMode:Boolean(recoveryOrder),checkoutCartFingerprint:checkoutPricingFingerprint(summary,req.session?.coupon),quoteReady:Boolean(recoveryOrder),quoteId:'',quoteMessage:'',checkoutForm,termsFallback:termsPolicy.fallback,termsActualLocale:termsPolicy.actualLocale,error:(recoveryOrder?launch.configurationReady:launch.ready)?null:launch.gateMessage,idempotencyKey,securityNotice:req.query.notice==='security-refresh'});
+  render(res,'checkout',{summary,storeReady:recoveryOrder?launch.configurationReady:launch.ready,paymentMode:payments.mode,checkoutCardEnabled,bankTransferEnabled:!isPostgresPreview&&payments.bankTransfer.ready,giftCardsEnabled:!isPostgresPreview&&(await getSetting('feature_gift_cards_enabled','0'))==='1',customerEmail:recoveryOrder?.email||req.user?.email||'',guestAccessToken,deliveryCountries:launch.deliveryCountries,marketSetupMode:launch.marketSetupMode,pricesIncludeTax:launch.pricesIncludeTax,pricingRulesActive:summary.pricingRulesActive,checkoutRecoveryMode:Boolean(recoveryOrder),checkoutCartFingerprint:checkoutPricingFingerprint(summary,req.session?.coupon),quoteReady:Boolean(recoveryOrder),quoteId:'',quoteMessage:'',checkoutForm,termsFallback:termsPolicy.fallback,termsActualLocale:termsPolicy.actualLocale,error:(recoveryOrder?launch.configurationReady:launch.ready)?null:launch.gateMessage,idempotencyKey,securityNotice:req.query.notice==='security-refresh'});
 });
 app.post('/checkout',checkoutDiagnosticStage('checkout-rate-limit'),checkoutLimiter,async(req,res,next)=>{
   // Catch and label every pre-order operation as well as the order transaction.
@@ -2391,6 +2398,7 @@ app.post('/checkout',checkoutDiagnosticStage('checkout-rate-limit'),checkoutLimi
   setCheckoutStage('store-and-payment-configuration');
   const [launch,payments]=await Promise.all([storeLaunchConfig(),readPaymentConfiguration()]);
   const access=checkoutAccess(req,launch);
+  const cardCheckoutEnabled=cardCheckoutAvailable(payments.status,access);
   res.locals.demoCheckoutOnly=access.quoteOnly;
   res.locals.managerTestCheckout=access.managerTest;
   setCheckoutStage('session-checkout-credentials');
@@ -2413,13 +2421,13 @@ app.post('/checkout',checkoutDiagnosticStage('checkout-rate-limit'),checkoutLimi
   const pricingDestination={country:matchedCountry||submittedCountry,city:cleanText(req.body.shippingCity,100),postalCode:cleanText(req.body.shippingPostalCode,20)};
   setCheckoutStage('recalculate-cart-for-delivery-destination');
   summary=await cartSummary(req,pricingDestination);
-  const checkoutView={summary,paymentMode:payments.mode,checkoutCardEnabled:!isPostgresPreview&&payments.status.checkoutCardEnabled,bankTransferEnabled:!isPostgresPreview&&payments.bankTransfer.ready,giftCardsEnabled:!isPostgresPreview&&(await getSetting('feature_gift_cards_enabled','0'))==='1',customerEmail:email,guestAccessToken,deliveryCountries:launch.deliveryCountries,marketSetupMode:launch.marketSetupMode,pricesIncludeTax:launch.pricesIncludeTax,pricingRulesActive:summary.pricingRulesActive,checkoutRecoveryMode:false,checkoutCartFingerprint:checkoutPricingFingerprint(summary,req.session?.coupon),quoteReady:false,quoteId:'',quoteMessage:'',checkoutForm:{paymentMethod:isPostgresPreview?'cash_on_delivery':requestedPaymentMethod,giftCardCode:'',customerPhone:cleanText(req.body.customerPhone,32),shippingName:cleanText(req.body.shippingName,120),shippingAddress:cleanText(req.body.shippingAddress,200),shippingCity:cleanText(req.body.shippingCity,100),shippingPostalCode:cleanText(req.body.shippingPostalCode,20),shippingCountry:matchedCountry||submittedCountry,customerNote:cleanText(req.body.customerNote,500)},termsFallback:checkoutTermsPolicy.fallback,termsActualLocale:checkoutTermsPolicy.actualLocale,idempotencyKey:activeCheckoutKey,checkoutRecoveryUrl:null,securityNotice:false};
+  const checkoutView={summary,paymentMode:payments.mode,checkoutCardEnabled,bankTransferEnabled:!isPostgresPreview&&payments.bankTransfer.ready,giftCardsEnabled:!isPostgresPreview&&(await getSetting('feature_gift_cards_enabled','0'))==='1',customerEmail:email,guestAccessToken,deliveryCountries:launch.deliveryCountries,marketSetupMode:launch.marketSetupMode,pricesIncludeTax:launch.pricesIncludeTax,pricingRulesActive:summary.pricingRulesActive,checkoutRecoveryMode:false,checkoutCartFingerprint:checkoutPricingFingerprint(summary,req.session?.coupon),quoteReady:false,quoteId:'',quoteMessage:'',checkoutForm:{paymentMethod:isPostgresPreview&&!(requestedPaymentMethod==='card'&&cardCheckoutEnabled)?'cash_on_delivery':requestedPaymentMethod,giftCardCode:'',customerPhone:cleanText(req.body.customerPhone,32),shippingName:cleanText(req.body.shippingName,120),shippingAddress:cleanText(req.body.shippingAddress,200),shippingCity:cleanText(req.body.shippingCity,100),shippingPostalCode:cleanText(req.body.shippingPostalCode,20),shippingCountry:matchedCountry||submittedCountry,customerNote:cleanText(req.body.customerNote,500)},termsFallback:checkoutTermsPolicy.fallback,termsActualLocale:checkoutTermsPolicy.actualLocale,idempotencyKey:activeCheckoutKey,checkoutRecoveryUrl:null,securityNotice:false};
   if(!/^[A-Za-z0-9_-]{32,64}$/.test(activeCheckoutKey)||submittedIdempotencyKey!==activeCheckoutKey) return res.status(409).render('checkout',{...checkoutView,error:'This checkout form is out of date. Refresh checkout and review the current cart before continuing.'});
   if(!req.user&&(!/^[A-Za-z0-9_-]{40,50}$/.test(activeGuestToken)||submittedGuestToken!==activeGuestToken)) return res.status(409).render('checkout',{...checkoutView,error:'This guest checkout form has expired. Refresh checkout and try again.'});
   if(!launch.configurationReady) return render(res,'checkout',{...checkoutView,error:launch.gateMessage});
   if(!['cash_on_delivery','card','bank_transfer','gift_card'].includes(requestedPaymentMethod)) return res.status(400).render('checkout',{...checkoutView,error:'Choose one of the payment methods shown at checkout.'});
-  if(isPostgresPreview&&requestedPaymentMethod!=='cash_on_delivery') return res.status(400).render('checkout',{...checkoutView,error:'Only cash on delivery is enabled for this deployment.'});
-  if(requestedPaymentMethod==='card'&&!payments.status.checkoutCardEnabled) return res.status(400).render('checkout',{...checkoutView,checkoutForm:{...checkoutView.checkoutForm,paymentMethod:'cash_on_delivery'},error:'Card checkout is not available for this store yet. Choose cash on delivery or contact the store.'});
+  if(isPostgresPreview&&['bank_transfer','gift_card'].includes(requestedPaymentMethod)) return res.status(400).render('checkout',{...checkoutView,error:'Choose one of the payment methods shown at checkout.'});
+  if(requestedPaymentMethod==='card'&&!cardCheckoutEnabled) return res.status(400).render('checkout',{...checkoutView,checkoutForm:{...checkoutView.checkoutForm,paymentMethod:'cash_on_delivery'},error:'Card checkout is not available for this store yet. Choose cash on delivery or contact the store.'});
   if(requestedPaymentMethod==='gift_card'&&String(await getSetting('feature_gift_cards_enabled','0'))!=='1')return res.status(400).render('checkout',{...checkoutView,error:'Gift cards are not enabled for this store.'});
   if(requestedPaymentMethod==='bank_transfer'&&!payments.bankTransfer.ready) return res.status(400).render('checkout',{...checkoutView,checkoutForm:{...checkoutView.checkoutForm,paymentMethod:'cash_on_delivery'},error:'Bank transfer is not available until the store manager configures and validates the public bank details.'});
   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return res.status(400).render('checkout',{...checkoutView,error:'Enter a valid email address so the manager can contact you about this order.'});

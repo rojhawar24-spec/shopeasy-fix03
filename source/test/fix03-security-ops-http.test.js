@@ -280,3 +280,20 @@ test('customer-only reset permits a short-policy customer but never a staff acco
     assert.equal((await store.getUserAuthByEmail(email)).password_hash,role==='customer'?next:previous);
   }
 });
+
+
+test('offline verification resend gives identical truthful guidance for pending and unknown addresses',async()=>{
+  const {registrationNotice}=await import('../src/registration-copy.js');
+  const existing=await actor(),unknown=await actor();
+  const address='unknown-verification@fix03-security.example.test';
+  const before=await store.default.execute('SELECT count(*) AS n FROM email_verification_tokens');
+  for(const [a,email] of [[existing,pendingEmail],[unknown,address]]){
+    const response=await request('/verify-email/resend',a,{body:{email}});
+    assert.equal(response.status,200);
+    assert.ok(response.html.includes(registrationNotice('en',false)));
+    assert.doesNotMatch(response.html,/a message will be sent shortly/i);
+    assert.equal((await store.getSession(a.sid)).user_id,null);
+  }
+  assert.equal(Number((await store.default.execute('SELECT count(*) AS n FROM email_verification_tokens')).rows[0].n),Number(before.rows[0].n));
+  assert.equal(await store.getUserAuthByEmail(address),undefined);
+});
