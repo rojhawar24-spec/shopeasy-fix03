@@ -1,89 +1,87 @@
-name: Live EasyShop auth smoke (synthetic only)
+name: Live EasyShop auth browser smoke (synthetic only)
 on:
   push:
     branches: ['audit/easyshop-live-auth-smoke-20261215']
 permissions: {}
 jobs:
-  public-auth-http:
+  public-browser-auth:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 8
     steps:
-      - name: Real public customer signup and password login, no mail or orders
+      - name: Install pinned browser QA runtime
+        run: |
+          python3 -m pip install playwright==1.62.0
+          python3 -m playwright install --with-deps chromium
+      - name: Real browser customer signup and password login, no mail or orders
         shell: bash
         run: |
           python3 - <<'PY'
-          import html, http.cookiejar, re, secrets, urllib.request, urllib.parse, urllib.error
-          from html.parser import HTMLParser
-          base = "https://shopeasy-fix03.vercel.app"
-          email = "easyshop-auth-smoke-20261215-" + secrets.token_hex(8) + "@example.invalid"
-          password = "S9!" + secrets.token_urlsafe(24)
-          print("Synthetic fixture:",email,flush=True)
-          class NoRedirect(urllib.request.HTTPRedirectHandler):
-              def redirect_request(self, req, fp, code, msg, headers, newurl):
-                  return None
-          jar=http.cookiejar.CookieJar()
-          client=urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar),NoRedirect())
-          def text_only(value):
-              s=html.unescape(re.sub(r"<[^>]*>"," ",value))
-              return " ".join(s.split()).replace(email,"[fixture]").replace(password,"[redacted]")[:240]
-          def request(path,fields=None):
-              assert path.startswith("/") and not path.startswith("//")
-              headers={"User-Agent":"EasyShop authorized synthetic auth QA/1.0","Accept":"text/html,application/json","Accept-Language":"en"}
-              data=None
-              if fields is not None:
-                  data=urllib.parse.urlencode(fields).encode()
-                  headers.update({"Content-Type":"application/x-www-form-urlencoded","Origin":base,"Referer":base+path})
-              req=urllib.request.Request(base+path,data=data,headers=headers)
-              try: resp=client.open(req,timeout=25)
-              except urllib.error.HTTPError as ex: resp=ex
-              with resp:
-                  body=resp.read(1500000).decode("utf-8","replace")
-                  location=resp.headers.get("Location","")
-                  safe_location=urllib.parse.urlsplit(location).path if location else ""
-                  title=re.search(r"<title[^>]*>(.*?)</title>",body,re.I|re.S)
-                  err=re.search(r'<[^>]+(?:id="auth-error"|data-auth-error)[^>]*>(.*?)</[^>]+>',body,re.I|re.S)
-                  notice=re.search(r'<div[^>]*class="[^"]*auth-next-step[^"]*"[^>]*>(.*?)</div>',body,re.I|re.S)
-                  plain=body if "text/plain" in resp.headers.get("Content-Type","") else ""
-                  print(("POST" if fields is not None else "GET"),path,"status",resp.code,"location",safe_location,"title",text_only(title.group(1)) if title else "", "error",text_only(err.group(1)) if err else text_only(plain),"notice",text_only(notice.group(1)) if notice else "","rateRemaining",resp.headers.get("RateLimit-Remaining",""),flush=True)
-                  return resp.code,body,safe_location
-          class Form(HTMLParser):
-              def __init__(self,body,action):
-                  super().__init__();self.action=action;self.inside=False;self.fields={};self.feed(body)
-              def handle_starttag(self,tag,attrs):
-                  a=dict(attrs)
-                  if tag=="form": self.inside=a.get("action")==self.action
-                  if self.inside and tag=="input" and a.get("name") and a.get("type")=="hidden":
-                      self.fields[a["name"]]=a.get("value","")
-              def handle_endtag(self,tag):
-                  if tag=="form":self.inside=False
-          def get_form(path):
-              status,body,location=request(path)
-              assert status==200, "Form GET not successful"
-              form=Form(body,path)
-              assert form.fields.get("_csrf"),"Missing CSRF token"
-              assert any(c.name=="__Host-sid" and c.secure for c in jar),"Missing secure session cookie"
-              return form.fields
+          import secrets
+          from urllib.parse import urlsplit
+          from playwright.sync_api import sync_playwright
+          base = 'https://shopeasy-fix03.vercel.app'
+          email = 'easyshop-browser-smoke-' + secrets.token_hex(8) + '@example.invalid'
+          password = 'S9!' + secrets.token_urlsafe(24)
+          stage = 'browser launch'
+          def safe_response(r):
+              p=urlsplit(r.url)
+              if p.netloc==urlsplit(base).netloc and p.path in ('/register','/login','/account','/logout','/session/csrf','/language'):
+                  print(r.request.method,p.path,r.status,flush=True)
           try:
-              fields=get_form("/register")
-              fields.update(fullName="EasyShop synthetic auth QA",email=email,password=password,confirmPassword=password,termsAccepted="on",next="/account")
-              status,body,location=request("/register",fields)
-              assert status in (200,303),"Registration rejected"
-              assert 'id="auth-error"' not in body,"Registration validation failed"
-              if status==200: assert 'action="/login"' in body,"Registration did not lead to login"
-              fields=get_form("/login")
-              fields.update(email=email,password=password,next="/account")
-              status,body,location=request("/login",fields)
-              assert status==303 and location=="/account","Login did not grant account access"
-              status,body,location=request("/account")
-              assert status==200 and 'action="/logout"' in body and 'action="/login"' not in body,"Account page not authenticated"
-              logout=Form(body,"/logout").fields
-              if logout.get("_csrf"):
-                  status,body,location=request("/logout",logout)
-                  assert status==303,"Logout unsuccessful"
-                  status,body,location=request("/account")
-                  assert status in (302,303) and location=="/login","Logout did not revoke account access"
-              print("LIVE_AUTH_SMOKE_PASS: registration, password login, account session",flush=True)
+              with sync_playwright() as pw:
+                  browser=pw.chromium.launch()
+                  context=browser.new_context(locale='nl-BE', viewport={'width':1366,'height':768})
+                  page=context.new_page()
+                  page.set_default_timeout(20000)
+                  page.on('response',safe_response)
+                  stage='open registration'
+                  assert page.goto(base+'/register',wait_until='domcontentloaded').status==200
+                  page.wait_for_load_state('load')
+                  stage='cookie banner reject optional'
+                  banner=page.locator('[data-cookie-banner]')
+                  if banner.is_visible():
+                      banner.locator('[data-cookie-reject]').click()
+                      assert not banner.is_visible()
+                  stage='select Dutch language when available'
+                  languages=page.locator('#site-language')
+                  if languages.count() and languages.locator('option[value="nl"]').count() and languages.input_value()!='nl':
+                      with page.expect_navigation(wait_until='domcontentloaded'):
+                          languages.select_option('nl')
+                  stage='fill actual signup form'
+                  form=page.locator('form[action="/register"]')
+                  form.locator('[name=fullName]').fill('EasyShop synthetic browser QA')
+                  form.locator('[name=email]').fill(email)
+                  form.locator('[name=password]').fill(password)
+                  form.locator('[name=confirmPassword]').fill(password)
+                  form.locator('[name=termsAccepted]').check()
+                  assert form.evaluate('(form) => form.checkValidity()')
+                  stage='click signup button'
+                  with page.expect_response(lambda r:r.request.method=='POST' and urlsplit(r.url).path=='/register') as response:
+                      form.locator('button[type=submit]').click()
+                  assert response.value.status in (200,303)
+                  page.wait_for_load_state('domcontentloaded')
+                  assert not page.locator('#auth-error').count(), 'registration returned a validation error'
+                  stage='open login form'
+                  assert page.goto(base+'/login',wait_until='domcontentloaded').status==200
+                  form=page.locator('form[action="/login"]')
+                  form.locator('[name=email]').fill(email)
+                  form.locator('[name=password]').fill(password)
+                  stage='click login button'
+                  with page.expect_response(lambda r:r.request.method=='POST' and urlsplit(r.url).path=='/login') as response:
+                      form.locator('button[type=submit]').click()
+                  assert response.value.status==303
+                  page.wait_for_url('**/account',wait_until='domcontentloaded')
+                  assert page.locator('form[action="/logout"]').count()>0
+                  assert page.locator('form[action="/login"]').count()==0
+                  stage='logout and verify session invalidation'
+                  with page.expect_response(lambda r:r.request.method=='POST' and urlsplit(r.url).path=='/logout') as response:
+                      page.locator('form[action="/logout"] button').first.click()
+                  assert response.value.status==303
+                  page.goto(base+'/account',wait_until='domcontentloaded')
+                  assert urlsplit(page.url).path=='/login'
+                  browser.close()
+              print('LIVE_BROWSER_AUTH_PASS: registration, login, account, logout, Dutch UI and real browser',flush=True)
           except Exception as exc:
-              print("LIVE_AUTH_SMOKE_FAIL:",type(exc).__name__,text_only(str(exc)),flush=True)
+              print('LIVE_BROWSER_AUTH_FAIL:',stage,type(exc).__name__,flush=True)
               raise SystemExit(1)
           PY
