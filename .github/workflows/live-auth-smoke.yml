@@ -16,8 +16,10 @@ jobs:
         shell: bash
         run: |
           python3 - <<'PY'
-          import secrets
-          from urllib.parse import urlsplit
+          import secrets, re
+          from concurrent.futures import ThreadPoolExecutor
+          from urllib.request import urlopen, Request
+          from urllib.parse import urlsplit, urljoin
           from playwright.sync_api import sync_playwright
           primary='https://shopeasy-fix03.vercel.app'
           secondary='https://shopeasy-fix0test3.vercel.app'
@@ -25,8 +27,13 @@ jobs:
           email='easyshop-release-auth-qa-'+secrets.token_hex(8)+'@example.invalid'
           password='S9!'+secrets.token_urlsafe(24)
           stage='browser launch'
+          image_paths=set()
+          asset_errors=[]
           def safe_response(r):
               p=urlsplit(r.url)
+              if p.netloc==urlsplit(primary).netloc and re.fullmatch(r'/uploads/[a-f0-9]{32}\.(webp|jpg|png)',p.path):
+                  image_paths.add(p.path)
+                  if r.status>=500: asset_errors.append(r.status)
               if p.netloc in (urlsplit(primary).netloc,urlsplit(secondary).netloc) and p.path in ('/register','/login','/account','/logout','/session/csrf','/language','/admin'):
                   print(p.netloc,r.request.method,p.path,r.status,flush=True)
           def prepare(page,base,path):
@@ -91,9 +98,25 @@ jobs:
                   stage='wrong password rejection'
                   login(page,primary,'Wrong!'+secrets.token_urlsafe(16),False)
                   print('PASS wrong password rejected',flush=True)
-                  stage='desktop login and account identity'
-                  login(page,primary,password,True)
+                  stage='discover storefront product images'
+                  assert page.goto(primary+'/shop',wait_until='load').status==200
+                  images=sorted(image_paths)[:6]
+                  assert images, 'No public product image fixture found'
+                  stage='desktop login during bounded concurrent image requests'
+                  def image_probe(path):
+                      with urlopen(Request(urljoin(primary,path),headers={'User-Agent':'EasyShop release QA'}),timeout=15) as result:
+                          content_type=result.headers.get('Content-Type','')
+                          assert result.status==200 and content_type.startswith('image/')
+                          result.read(2*1024*1024+1)
+                          return result.status
+                  with ThreadPoolExecutor(max_workers=4) as executor:
+                      futures=[executor.submit(image_probe,path) for path in images]
+                      login(page,primary,password,True)
+                      statuses=[f.result(timeout=20) for f in futures]
+                  assert not asset_errors, 'Product image failed during real browser load'
+                  assert all(status==200 for status in statuses)
                   print('PASS desktop login and authenticated account',flush=True)
+                  print('PASS bounded concurrent public images:',len(statuses),'of',len(images),flush=True)
                   stage='customer cannot access manager dashboard'
                   denied=page.goto(primary+'/admin',wait_until='domcontentloaded')
                   assert denied.status==403
