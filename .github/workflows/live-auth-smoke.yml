@@ -12,76 +12,110 @@ jobs:
         run: |
           python3 -m pip install playwright==1.62.0
           python3 -m playwright install --with-deps chromium
-      - name: Real browser customer signup and password login, no mail or orders
+      - name: Verify the promoted production revision using actual browser controls
         shell: bash
         run: |
           python3 - <<'PY'
           import secrets
           from urllib.parse import urlsplit
           from playwright.sync_api import sync_playwright
-          base = 'https://shopeasy-fix03.vercel.app'
-          email = 'easyshop-browser-smoke-' + secrets.token_hex(8) + '@example.invalid'
-          password = 'S9!' + secrets.token_urlsafe(24)
-          stage = 'browser launch'
+          primary='https://shopeasy-fix03.vercel.app'
+          secondary='https://shopeasy-fix0test3.vercel.app'
+          revision='e4622cb34cef'
+          email='easyshop-release-auth-qa-'+secrets.token_hex(8)+'@example.invalid'
+          password='S9!'+secrets.token_urlsafe(24)
+          stage='browser launch'
           def safe_response(r):
               p=urlsplit(r.url)
-              if p.netloc==urlsplit(base).netloc and p.path in ('/register','/login','/account','/logout','/session/csrf','/language'):
-                  print(r.request.method,p.path,r.status,flush=True)
+              if p.netloc in (urlsplit(primary).netloc,urlsplit(secondary).netloc) and p.path in ('/register','/login','/account','/logout','/session/csrf','/language','/admin'):
+                  print(p.netloc,r.request.method,p.path,r.status,flush=True)
+          def prepare(page,base,path):
+              assert page.goto(base+path,wait_until='domcontentloaded').status==200
+              page.wait_for_load_state('load')
+              banner=page.locator('[data-cookie-banner]')
+              if banner.is_visible():
+                  banner.locator('[data-cookie-reject]').click()
+                  assert not banner.is_visible()
+              languages=page.locator('#site-language')
+              if languages.count() and languages.locator('option[value="nl"]').count() and languages.input_value()!='nl':
+                  with page.expect_navigation(wait_until='domcontentloaded'):
+                      languages.select_option('nl')
+                  page.wait_for_load_state('load')
+              assert page.locator('script[src*="home-login.js"][src*="'+revision+'"]').count()==1,'wrong production revision'
+              form=page.locator('form[action="'+path+'"]')
+              assert form.count()==1
+              assert form.get_attribute('data-refresh-csrf') is not None
+              return form
+          def submit(page,form,path,status):
+              # Simulate a stale hidden token in a real browser: the existing
+              # refresh hook must recover it before the POST, not bypass CSRF.
+              form.locator('[name=_csrf]').evaluate("(el) => { el.value = 'stale-browser-form-token-qa-123456'; }")
+              with page.expect_response(lambda r:r.request.method=='GET' and urlsplit(r.url).path=='/session/csrf') as refresh:
+                  with page.expect_response(lambda r:r.request.method=='POST' and urlsplit(r.url).path==path) as post:
+                      form.locator('button[type=submit]').click()
+              assert refresh.value.status==200
+              assert post.value.status==status
+              page.wait_for_load_state('domcontentloaded')
+          def login(page,base,secret,valid):
+              form=prepare(page,base,'/login')
+              form.locator('[name=email]').fill(email)
+              form.locator('[name=password]').fill(secret)
+              submit(page,form,'/login',303 if valid else 200)
+              if valid:
+                  page.wait_for_url('**/account',wait_until='domcontentloaded')
+                  assert page.locator('.account-email strong').inner_text()==email
+                  assert page.locator('form[action="/login"]').count()==0
+              else:
+                  assert page.locator('#auth-error').is_visible()
           try:
               with sync_playwright() as pw:
                   browser=pw.chromium.launch()
-                  context=browser.new_context(locale='nl-BE', viewport={'width':1366,'height':768})
-                  page=context.new_page()
+                  desktop=browser.new_context(locale='nl-BE',viewport={'width':1366,'height':768})
+                  page=desktop.new_page()
                   page.set_default_timeout(20000)
                   page.on('response',safe_response)
-                  stage='open registration'
-                  assert page.goto(base+'/register',wait_until='domcontentloaded').status==200
-                  page.wait_for_load_state('load')
-                  stage='cookie banner reject optional'
-                  banner=page.locator('[data-cookie-banner]')
-                  if banner.is_visible():
-                      banner.locator('[data-cookie-reject]').click()
-                      assert not banner.is_visible()
-                  stage='select Dutch language when available'
-                  languages=page.locator('#site-language')
-                  if languages.count() and languages.locator('option[value="nl"]').count() and languages.input_value()!='nl':
-                      with page.expect_navigation(wait_until='domcontentloaded'):
-                          languages.select_option('nl')
-                  stage='fill actual signup form'
-                  form=page.locator('form[action="/register"]')
-                  form.locator('[name=fullName]').fill('EasyShop synthetic browser QA')
+                  stage='desktop registration and stale CSRF recovery'
+                  form=prepare(page,primary,'/register')
+                  form.locator('[name=fullName]').fill('EasyShop synthetic release QA')
                   form.locator('[name=email]').fill(email)
                   form.locator('[name=password]').fill(password)
                   form.locator('[name=confirmPassword]').fill(password)
                   form.locator('[name=termsAccepted]').check()
                   assert form.evaluate('(form) => form.checkValidity()')
-                  stage='click signup button'
-                  with page.expect_response(lambda r:r.request.method=='POST' and urlsplit(r.url).path=='/register') as response:
-                      form.locator('button[type=submit]').click()
-                  assert response.value.status in (200,303)
-                  page.wait_for_load_state('domcontentloaded')
-                  assert not page.locator('#auth-error').count(), 'registration returned a validation error'
-                  stage='open login form'
-                  assert page.goto(base+'/login',wait_until='domcontentloaded').status==200
-                  form=page.locator('form[action="/login"]')
-                  form.locator('[name=email]').fill(email)
-                  form.locator('[name=password]').fill(password)
-                  stage='click login button'
-                  with page.expect_response(lambda r:r.request.method=='POST' and urlsplit(r.url).path=='/login') as response:
-                      form.locator('button[type=submit]').click()
-                  assert response.value.status==303
-                  page.wait_for_url('**/account',wait_until='domcontentloaded')
-                  assert page.locator('form[action="/logout"]').count()>0
-                  assert page.locator('form[action="/login"]').count()==0
-                  stage='logout and verify session invalidation'
-                  with page.expect_response(lambda r:r.request.method=='POST' and urlsplit(r.url).path=='/logout') as response:
-                      page.locator('form[action="/logout"] button').first.click()
-                  assert response.value.status==303
-                  page.goto(base+'/account',wait_until='domcontentloaded')
+                  submit(page,form,'/register',200)
+                  assert page.locator('form[action="/login"]').count()==1
+                  assert not page.locator('#auth-error').count()
+                  print('PASS desktop registration, exact revision and stale CSRF refresh',flush=True)
+                  stage='wrong password rejection'
+                  login(page,primary,'Wrong!'+secrets.token_urlsafe(16),False)
+                  print('PASS wrong password rejected',flush=True)
+                  stage='desktop login and account identity'
+                  login(page,primary,password,True)
+                  print('PASS desktop login and authenticated account',flush=True)
+                  stage='customer cannot access manager dashboard'
+                  denied=page.goto(primary+'/admin',wait_until='domcontentloaded')
+                  assert denied.status==403
+                  print('PASS customer denied manager dashboard',flush=True)
+                  stage='desktop logout and session invalidation'
+                  page.goto(primary+'/account',wait_until='domcontentloaded')
+                  with page.expect_response(lambda r:r.request.method=='POST' and urlsplit(r.url).path=='/logout') as post:
+                      page.locator('form[action="/logout"] button:visible').first.click()
+                  assert post.value.status==303
+                  page.goto(primary+'/account',wait_until='domcontentloaded')
                   assert urlsplit(page.url).path=='/login'
+                  print('PASS logout revokes account access',flush=True)
+                  desktop.close()
+                  stage='mobile login on second public domain'
+                  mobile=browser.new_context(locale='nl-BE',viewport={'width':390,'height':844},is_mobile=True,has_touch=True,device_scale_factor=2)
+                  page=mobile.new_page()
+                  page.set_default_timeout(20000)
+                  page.on('response',safe_response)
+                  login(page,secondary,password,True)
+                  print('PASS mobile login on second domain, exact revision and stale CSRF refresh',flush=True)
+                  mobile.close()
                   browser.close()
-              print('LIVE_BROWSER_AUTH_PASS: registration, login, account, logout, Dutch UI and real browser',flush=True)
+              print('PRODUCTION_AUTH_RELEASE_PASS',flush=True)
           except Exception as exc:
-              print('LIVE_BROWSER_AUTH_FAIL:',stage,type(exc).__name__,flush=True)
+              print('PRODUCTION_AUTH_RELEASE_FAIL:',stage,type(exc).__name__,flush=True)
               raise SystemExit(1)
           PY
