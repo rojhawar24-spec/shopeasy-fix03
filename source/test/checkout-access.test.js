@@ -91,7 +91,7 @@ test('manager can identify and repair placeholder fields without a payment or em
   const settings=readFileSync(new URL('../views/admin/settings.ejs',import.meta.url),'utf8');
   const login=readFileSync(new URL('../views/login.ejs',import.meta.url),'utf8');
   assert.match(settings,/launch\.demoIdentityFields/);
-  assert.match(settings,/Manage pending customer accounts/);
+  assert.match(settings,/Manage customer accounts/);
   assert.match(settings,/Cash on delivery does not require Mollie or a connected mail provider/);
   assert.match(settings,/href="#manager-business-identity"/);
   assert.match(login,/if\(next==='\/checkout'\)/);

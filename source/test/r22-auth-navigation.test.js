@@ -59,7 +59,7 @@ test('auth notices are not displayed as invalid-credentials errors',()=>{
  assert.match(loginTemplate,/typeof notice !== 'undefined'/);
  assert.match(loginTemplate,/role="status"><%= pageText\(notice\) %>/);
  assert.match(loginTemplate,/role="alert"[^>]*><%= pageText\(error\) %>/);
- assert.match(server,/notice:registrationNotice\(res\.locals\.locale,Boolean\(base\),automaticOnly\)/);
+ assert.match(server,/notice:registrationNotice\(res\.locals\.locale,Boolean\(base\),hostedSignup\)/);
 });
 
 test('registration with email disabled stays pending and preserves the checkout return target (executable handler)',async()=>{
@@ -242,4 +242,59 @@ test('anonymous wishlist action returns to the exact product or listing after si
  assert.match(appJs,/const currentPath = `\$\{window\.location\.pathname\}\$\{window\.location\.search\}`/);
  assert.match(appJs,/window\.location\.assign\(`\/login\?next=\$\{encodeURIComponent\(safeReturn\)\}`\)/);
  assert.doesNotMatch(appJs,/window\.location\.href = '\/login'/);
+});
+
+
+test('hosted signup creates a password-access customer without verification, even with mail available, and never overwrites duplicates',async()=>{
+ const calls=[];
+ let existing=false;
+ const context={
+  cleanText:(v,n)=>String(v??'').trim().slice(0,n),
+  isStrongEnoughPassword:v=>typeof v==='string'&&v.length>=8&&v.length<=200,
+  authDestination,registrationNotice,
+  emailEnabled:()=>{throw Error('hosted signup must not consult email transport')},
+  siteBase:()=>{throw Error('hosted signup must not build verification link')},
+  hashPassword:async()=> 'stored-hash',
+  getUserAuthByEmail:async()=>existing?{id:1}:null,
+  createUser:async(email,hash,role,name,time,verified,options)=>{calls.push({kind:'create',role,verified,required:options.requireEmailVerification});return 41;},
+  createEmailVerificationToken:()=>{throw Error('no signup verification tokens')},
+  sendEmailVerificationEmail:()=>{throw Error('no signup email')},
+  finishAccountEmail:()=>{throw Error('no signup mail task')},
+  login:()=>{throw Error('signup alone is not session authentication')},
+  render:(res,view,model)=>{calls.push({kind:'render',view,model});return res;},
+  logOperationalFailure:()=>{}
+ };
+ const handler=routeCallback("app.post('/register',registerLimiter,async(req,res)=>{","\n});\napp.get('/verify-email'",context);
+ const res={locals:{locale:'en',hostedPasswordSignup:true},status:()=>res,render:()=>res};
+ const body={email:'hosted@example.test',fullName:'Test',password:'H8k6V2pR',confirmPassword:'H8k6V2pR',termsAccepted:'on',next:'/checkout'};
+ await handler({body},res);
+ assert.deepEqual(calls.map(x=>x.kind),['create','render']);
+ assert.equal(calls[0].role,'customer');
+ assert.equal(calls[0].verified,false);
+ assert.equal(calls[0].required,false);
+ assert.equal(calls[1].model.mode,'login');
+ assert.equal(calls[1].model.next,'/checkout');
+ assert.equal(calls[1].model.notice,registrationNotice('en',false,true));
+ const firstNotice=calls[1].model.notice;
+ calls.length=0;existing=true;
+ await handler({body},res);
+ assert.deepEqual(calls.map(x=>x.kind),['render']);
+ assert.equal(calls[0].model.notice,firstNotice);
+});
+
+test('hosted obsolete verification resend cannot send an email or mint a token',async()=>{
+ const calls=[];
+ const handler=routeCallback("app.post('/verify-email/resend',emailVerificationResendLimiter,verifyCsrf,async(req,res)=>{","\n});\napp.post('/logout'",{
+  cleanText:(v,n)=>String(v??'').trim().slice(0,n),
+  registrationNotice,
+  emailEnabled:()=>{throw Error('no signup mail')},
+  siteBase:()=>{throw Error('no signup link')},
+  getCustomerForVerification:()=>{throw Error('no lookup')},
+  finishAccountEmail:()=>{throw Error('no email task')}
+ });
+ const res={locals:{locale:'en',hostedPasswordSignup:true},status:()=>res,render:(view,model)=>calls.push({view,model})};
+ await handler({body:{email:'existing@example.test'}},res);
+ assert.equal(calls.length,1);
+ assert.equal(calls[0].model.notice,registrationNotice('en',false,true));
+ assert.match(loginTemplate,/typeof hostedPasswordSignup!=='undefined'&&hostedPasswordSignup/);
 });

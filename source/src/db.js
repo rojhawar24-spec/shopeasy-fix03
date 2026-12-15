@@ -1353,9 +1353,25 @@ export async function resetPasswordWithCode(email, submittedHash, passwordHash, 
   } catch(error) { await tx.rollback(); throw error; }
 }
 
-export async function createUser(email, passwordHash, role='customer', fullName='', termsAcceptedAt=null, emailVerified=true) {
+export async function createUser(email, passwordHash, role='customer', fullName='', termsAcceptedAt=null, emailVerified=true, {requireEmailVerification=true}={}) {
   const verifiedAt=emailVerified?new Date().toISOString():null;
-  return (await run('INSERT INTO users(email,password_hash,role,full_name,terms_accepted_at,email_verified_at,email_verification_required) VALUES(?,?,?,?,?,?,?)',[email,passwordHash,role,fullName,termsAcceptedAt,verifiedAt,emailVerified?0:1])).lastInsertRowid;
+  const verificationRequired=emailVerified?0:role==='customer'&&requireEmailVerification===false?0:1;
+  return (await run('INSERT INTO users(email,password_hash,role,full_name,terms_accepted_at,email_verified_at,email_verification_required) VALUES(?,?,?,?,?,?,?)',[email,passwordHash,role,fullName,termsAcceptedAt,verifiedAt,verificationRequired])).lastInsertRowid;
+}
+// Only a caller that has just proved the original customer password may
+// transition a legacy pending account to password-based access. Do not mark
+// the email as verified, and invalidate obsolete signup tokens atomically.
+export async function activatePendingCustomerForPasswordLogin(userId,{email,passwordHash}={}){
+  const id=Number(userId);
+  if(!Number.isSafeInteger(id)||id<1||typeof email!=='string'||!email||typeof passwordHash!=='string'||!passwordHash)return false;
+  const tx=await db.transaction('write');
+  try{
+    const changed=await run("UPDATE users SET email_verification_required=0 WHERE id=? AND role='customer' AND email_verification_required=1 AND email_verified_at IS NULL AND email=? COLLATE BINARY AND password_hash=?",[id,email,passwordHash],tx);
+    if(changed.changes!==1){await tx.rollback();return false;}
+    await run('DELETE FROM email_verification_tokens WHERE user_id=?',[id],tx);
+    await tx.commit();
+    return true;
+  }catch(error){try{await tx.rollback();}catch{}throw error;}
 }
 export async function approveCustomerRegistration(userId,managerId,{passwordHash,expectedPendingPasswordHash}={}) {
   const target=Number(userId),actor=Number(managerId);

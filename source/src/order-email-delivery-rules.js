@@ -13,3 +13,13 @@ export function validOrderEmailPayload(payload, recipientEmail) {
       value.to[0].trim().toLowerCase() === recipientEmail;
   } catch { return false; }
 }
+
+
+// Normal hosted commerce sends a confirmation after a committed real order
+// when transport is configured. Explicit opt-out is respected; preview never
+// sends production order messages. Status messages remain separately opt-in.
+export function orderNotificationEnabled(eventType,{hosted=false,environment='',confirmationFlag,statusFlag}={}){
+  if(hosted&&environment!=='production')return false;
+  if(eventType==='confirmation')return confirmationFlag==='1'||(hosted&&environment==='production'&&confirmationFlag===undefined);
+  return eventType==='status'&&statusFlag==='1';
+}

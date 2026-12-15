@@ -297,3 +297,39 @@ test('offline verification resend gives identical truthful guidance for pending 
   assert.equal(Number((await store.default.execute('SELECT count(*) AS n FROM email_verification_tokens')).rows[0].n),Number(before.rows[0].n));
   assert.equal(await store.getUserAuthByEmail(address),undefined);
 });
+
+
+test('password-only hosted customers sign in with unverified email and legacy pending customers activate only after correct password',async()=>{
+  const {authenticate}=await import('../src/auth.js');
+  const password='P8r6K2vZ',hash=await passwords.hashPassword(password);
+  const freshEmail='hosted-new@fix03-security.example.test';
+  const freshId=await store.createUser(freshEmail,hash,'customer','Hosted fixture',new Date().toISOString(),false,{requireEmailVerification:false});
+  let row=await store.getUserAuthByEmail(freshEmail);
+  assert.equal(row.email_verified_at,null);
+  assert.equal(Number(row.email_verification_required),0);
+  const fresh=await authenticate(freshEmail,password);
+  assert.equal(Number(fresh.id),Number(freshId));
+  const sid=await store.createAuthenticatedSession(fresh.id,fresh.credentialProof);
+  assert.equal(Number((await store.getSession(sid)).user_id),Number(freshId));
+  assert.deepEqual(await store.listUserOrders(fresh.id),[]);
+  await store.destroySession(sid);
+  const legacyEmail='hosted-legacy@fix03-security.example.test';
+  const legacyId=await store.createUser(legacyEmail,hash,'customer','Legacy fixture',new Date().toISOString(),false);
+  assert.equal(await authenticate(legacyEmail,password),null);
+  assert.equal(await authenticate(legacyEmail,'wrong-password',{allowPendingCustomer:true}),null);
+  row=await store.getUserAuthByEmail(legacyEmail);
+  assert.equal(Number(row.email_verification_required),1);
+  assert.equal(await store.activatePendingCustomerForPasswordLogin(legacyId,{email:legacyEmail,passwordHash:'wrong-proof'}),false);
+  const legacy=await authenticate(legacyEmail,password,{allowPendingCustomer:true});
+  assert.equal(Number(legacy.id),Number(legacyId));
+  row=await store.getUserAuthByEmail(legacyEmail);
+  assert.equal(row.email_verified_at,null);
+  assert.equal(Number(row.email_verification_required),0);
+  const legacySid=await store.createAuthenticatedSession(legacy.id,legacy.credentialProof);
+  assert.equal(Number((await store.getSession(legacySid)).user_id),Number(legacyId));
+  await store.destroySession(legacySid);
+  const staffEmail='hosted-staff@fix03-security.example.test';
+  const staffId=await store.createUser(staffEmail,hash,'admin','Staff fixture',null,false,{requireEmailVerification:false});
+  assert.equal(Number((await store.getUserAuthByEmail(staffEmail)).email_verification_required),1);
+  assert.equal(await store.activatePendingCustomerForPasswordLogin(staffId,{email:staffEmail,passwordHash:hash}),false);
+});

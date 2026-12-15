@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { createSession, createAuthenticatedSession, destroySession, getSession, getUserAuthByEmail, getUserById, saveSessionCart, saveSessionWishlist, saveSessionCoupon, setSessionCsrf } from './db.js';
+import { createSession, createAuthenticatedSession, destroySession, getSession, getUserAuthByEmail, activatePendingCustomerForPasswordLogin, getUserById, saveSessionCart, saveSessionWishlist, saveSessionCoupon, setSessionCsrf } from './db.js';
 
 import { hashPassword, verifyPassword, DUMMY_PASSWORD_HASH } from './password-hashing.js';
 
@@ -110,13 +110,15 @@ export async function requireAdmin(req, res, next) {
   if (role !== 'admin') return res.status(403).render('error', { title: 'Access denied', message: 'Administrator permission is required.' });
   next();
 }
-export async function authenticate(email, password) {
+export async function authenticate(email, password, {allowPendingCustomer=false}={}) {
   const row = await getUserAuthByEmail(String(email || '').trim().toLowerCase());
   // Always run a PBKDF2 check for unknown users to reduce account-enumeration timing differences.
   const stored = row?.password_hash || DUMMY_PASSWORD_HASH;
   const valid = await verifyPassword(String(password || ''), stored);
   if (!row || !valid) return null;
-  if(String(row.role||'').toLowerCase()==='customer' && Number(row.email_verification_required)===1 && !row.email_verified_at) return null;
+  if(String(row.role||'').toLowerCase()==='customer' && Number(row.email_verification_required)===1 && !row.email_verified_at) {
+    if(allowPendingCustomer!==true||!await activatePendingCustomerForPasswordLogin(row.id,{email:row.email,passwordHash:stored}))return null;
+  }
   const user={ id: row.id, email: row.email, role: row.role, mfaEnabled: Number(row.mfa_enabled)===1 };
   // Internal proof only; do not serialize password hashes into response models.
   Object.defineProperty(user,'credentialProof',{value:Object.freeze({passwordHash:stored,email:row.email,role:row.role})});

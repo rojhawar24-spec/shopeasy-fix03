@@ -51,6 +51,7 @@ import { evaluateLaunchReadiness, launchGateMessage, minimumCustomerTermsLength,
 import { csrfToken, verifyCsrf, cleanText, validId, optionalFormId, moneyCents, formatDateTimeLocal, formatDateTimeDisplay, dateTimeLocalToISOString, isSafeUrl, isSafeLocalPath, assertUploadSignature, isValidCurrency, SUPPORTED_CURRENCIES, currencyMinorUnitFactor, currencyMinorUnitDigits, formatMoneyInput, isStrongEnoughPassword, isValidPhone, normalizeDeliveryCountries, matchDeliveryCountry, escapeHtml, parseStoredTimestamp } from './security.js';
 import { emailEnabled, sendPasswordResetCodeEmail, sendEmailVerificationEmail, sendReturnRequestEmail, prepareOrderNotificationEmail, sendPreparedOrderNotificationEmail, sendEngagementEmail, sendNewsletterCampaignEmail } from './services/email.js';
 import { finishAccountEmail } from './services/account-mail-lifecycle.js';
+import { orderNotificationEnabled } from './order-email-delivery-rules.js';
 import { recordLoginFailure } from './services/security-events.js';
 import { DEFAULT_STORE_CURRENCY, SUPPORTED_UI_LOCALES, UI_LOCALE_OPTIONS, getDefaultUiLocale, getIntlLocaleForUi, getUiLanguagePreferences, getStoreName, getStoreTimezone } from './store-config.js';
 import { normalizeNewArrivalInput, productArrivalKey } from './product-arrival-policy.js';
@@ -139,9 +140,7 @@ function emailLocaleFor(requestLocale='en') {
 }
 
 async function maybeSendOrderNotification(orderId,eventType,eventKeyOverride='') {
-  const allowed=eventType==='confirmation'
-    ? process.env.ORDER_CONFIRMATION_EMAILS==='1'
-    : eventType==='status'&&process.env.ORDER_STATUS_EMAILS==='1';
+  const allowed=orderNotificationEnabled(eventType,{hosted:isPostgresPreview,environment:process.env.VERCEL_ENV,confirmationFlag:process.env.ORDER_CONFIRMATION_EMAILS,statusFlag:process.env.ORDER_STATUS_EMAILS});
   if(!allowed||!emailEnabled())return {sent:false,skipped:true};
   let order,claim,eventKey;
   try {
@@ -767,7 +766,7 @@ app.use(async(req,res,next)=>{
     res.cookie('shop_lang',explicitLocale,{httpOnly:false,sameSite:'lax',secure:isProd,path:'/',maxAge:1000*60*60*24*365});
   }
   res.locals.locale=locale;
-  res.locals.automaticAccountVerification=isPostgresPreview;
+  res.locals.hostedPasswordSignup=isPostgresPreview;
   const unfilteredPageNumber=/^[1-9][0-9]{0,4}$/.test(String(req.query?.page||'')) ? Number(req.query.page) : 1;
   const seoLinks=buildIndexableSeoLinks({baseUrl:res.locals.canonicalBase,pathname:req.path,locale,enabledLocales:languagePreferences.enabledLocales,defaultLocale:languagePreferences.defaultLocale,pageNumber:unfilteredPageNumber});
   // Faceted and search URLs have no stable product corpus: avoid indexing combinations.
@@ -1841,7 +1840,7 @@ app.post('/login',loginLimiter,async(req,res)=>{
   try { if(await isAccountLoginBlocked(emailHash)) return render(res,'login',{error:'Email or password does not match. New here? Create an account.',next,mode:'login',email}); }
   catch(error){logOperationalFailure('Account login limit lookup',error);return res.status(503).render('login',{error:'Sign in is temporarily unavailable. Please try again shortly.',next,mode:'login',email});}
   let user;
-  try { user=await authenticate(email,password); }
+  try { user=await authenticate(email,password,{allowPendingCustomer:res.locals?.hostedPasswordSignup===true}); }
   catch(error) {
     recordLoginFailure({email,ip:req.ip,requestId,reason:'authentication_unavailable'});
     try{await recordAccountLoginFailure(crypto.createHash('sha256').update(email).digest('hex'));}catch(limitError){logOperationalFailure('Account login limit update',limitError);}
@@ -2012,10 +2011,10 @@ app.post('/register',registerLimiter,async(req,res)=>{
   const password=typeof req.body.password==='string'?req.body.password:'';
   const fullName=typeof req.body.fullName==='string'&&req.body.fullName.trim().length<=120?cleanText(req.body.fullName,120):'',confirmPassword=typeof req.body.confirmPassword==='string'?req.body.confirmPassword:'',termsAccepted=req.body.termsAccepted==='on';
   const registrationLocals={mode:'register',next:authDestination('customer',req.body.next),email,fullName};
-  const emailConfigured=emailEnabled();
+  const hostedSignup=res.locals.hostedPasswordSignup===true;
+  const emailConfigured=!hostedSignup&&emailEnabled();
   const base=emailConfigured?siteBase(req):'';
-  const automaticOnly=res.locals.automaticAccountVerification===true;
-  const notice=registrationNotice(res.locals.locale,Boolean(base),automaticOnly);
+  const notice=registrationNotice(res.locals.locale,Boolean(base),hostedSignup);
   if(!fullName) return render(res,'login',{...registrationLocals,error:'Enter your full name.'});
   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return render(res,'login',{...registrationLocals,error:'Enter a valid email address.'});
   if(!isStrongEnoughPassword(password,8)) return render(res,'login',{...registrationLocals,error:'Use a password with 8–200 characters that is not common or repeated.'});
@@ -2023,7 +2022,7 @@ app.post('/register',registerLimiter,async(req,res)=>{
   if(!termsAccepted) return render(res,'login',{...registrationLocals,error:'Accept the Terms & Conditions and Privacy Policy to create an account.'});
   let userId, passwordHash, mailTask=null;
   const finishRegistration=async()=>{
-    if(base)await finishAccountEmail(mailTask,{hosted:automaticOnly});
+    if(base)await finishAccountEmail(mailTask,{hosted:hostedSignup});
     return render(res,'login',{...registrationLocals,mode:'login',fullName:'',notice});
   };
   // Do the expensive password hash before checking whether the email already
@@ -2032,15 +2031,18 @@ app.post('/register',registerLimiter,async(req,res)=>{
   catch(error) { logOperationalFailure('Customer password hashing',error); return res.status(503).render('login',{...registrationLocals,error:'We could not create your account right now. Please try again shortly.'}); }
   try {
     if(await getUserAuthByEmail(email)) return finishRegistration();
-    userId=await createUser(email,passwordHash,'customer',fullName,new Date().toISOString(),false);
+    userId=hostedSignup
+      ? await createUser(email,passwordHash,'customer',fullName,new Date().toISOString(),false,{requireEmailVerification:false})
+      : await createUser(email,passwordHash,'customer',fullName,new Date().toISOString(),false);
   } catch(error) {
     if(error?.code==='SQLITE_CONSTRAINT_UNIQUE'||/unique constraint/i.test(String(error?.message||''))) return finishRegistration();
     logOperationalFailure('Customer account creation',error);
     return res.status(503).render('login',{...registrationLocals,error:'We could not create your account right now. Please try again shortly.'});
   }
-  // Every public registration remains pending until ownership is verified.
-  // Public hosted registration is self-service only; anonymous registration
-  // never creates an authenticated session or exposes address availability.
+  // Hosted customers can sign in using their password immediately; email ownership
+  // is deliberately not asserted. Legacy non-hosted installs keep their previous
+  // verification mode. Neither path overwrites an existing account or signs in
+  // a caller solely on the strength of the registration form.
   if(emailConfigured) {
     // Do not mint a live verification token if there is no safe public origin.
     // The account remains pending and can be sent a link after BASE_URL is corrected.
@@ -2106,9 +2108,9 @@ app.post('/verify-email',emailVerificationConfirmLimiter,verifyCsrf,async(req,re
 });
 app.post('/verify-email/resend',emailVerificationResendLimiter,verifyCsrf,async(req,res)=>{
   const email=cleanText(req.body.email,120).toLowerCase();
-  const emailConfigured=emailEnabled();
+  const hostedSignup=res.locals.hostedPasswordSignup===true;
+  const emailConfigured=!hostedSignup&&emailEnabled();
   const base=emailConfigured?siteBase(req):'';
-  const automaticOnly=res.locals.automaticAccountVerification===true;
   let mailTask=null;
   if(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)&&emailConfigured){
     if(base) {
@@ -2117,8 +2119,8 @@ app.post('/verify-email/resend',emailVerificationResendLimiter,verifyCsrf,async(
       console.error('[email] Verification resend not issued because BASE_URL is not a valid public origin.');
     }
   }
-  if(base)await finishAccountEmail(mailTask,{hosted:automaticOnly});
-  return res.status(200).render('login',{mode:'login',next:'',email,error:null,notice:registrationNotice(res.locals.locale,Boolean(base),automaticOnly)});
+  if(base)await finishAccountEmail(mailTask,{hosted:hostedSignup});
+  return res.status(200).render('login',{mode:'login',next:'',email,error:null,notice:registrationNotice(res.locals.locale,Boolean(base),hostedSignup)});
 });
 app.post('/logout',async(req,res)=>{await logout(req,res);res.redirect(303,'/')});
 function resetCodePepper() {
@@ -2151,9 +2153,9 @@ app.post('/forgot-password',passwordResetLimiter,async(req,res)=>{
     return res.redirect(303,`/login?reset=1&next=${encodeURIComponent(next)}`);
   }
   // The response does not reveal whether the account exists or whether mail delivery succeeded.
-  const automaticOnly=res.locals?.automaticAccountVerification===true;
+  const hostedSignup=res.locals?.hostedPasswordSignup===true;
   const recoveryConfigured=emailEnabled()&&Boolean(resetCodePepper());
-  if(automaticOnly&&!recoveryConfigured)return res.status(503).render('forgot-password',{sent:false,email,next,error:null,recoveryUnavailable:true});
+  if(hostedSignup&&!recoveryConfigured)return res.status(503).render('forgot-password',{sent:false,email,next,error:null,recoveryUnavailable:true});
   let mailTask=null;
   const canSend=/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)&&recoveryConfigured;
   if(canSend) {
@@ -2169,7 +2171,7 @@ app.post('/forgot-password',passwordResetLimiter,async(req,res)=>{
       } catch(error) { logOperationalFailure('Password-reset request',error); }
     }
   }
-  if(canSend)await finishAccountEmail(mailTask,{hosted:automaticOnly});
+  if(canSend)await finishAccountEmail(mailTask,{hosted:hostedSignup});
   return res.status(200).render('forgot-password',{sent:true,email,next,error:null});
 });
 app.get('/order-lookup',(req,res)=>render(res,'order-lookup',{order:null,lookupAttempted:false,error:null,lookupEmail:'',lookupOrderNumber:/^\d{1,12}$/.test(String(req.query.order||''))?String(req.query.order):'',securityNotice:req.query.notice==='security-refresh'}));
@@ -2625,7 +2627,7 @@ app.post('/checkout',checkoutDiagnosticStage('checkout-rate-limit'),checkoutLimi
     try { await clearCheckoutCartIfUnchanged(req, created.items||[]); }
     catch(cleanupError) { logOperationalFailure('Post-checkout cart cleanup',cleanupError); }
     await safeAudit(req.user?.id||null,'order_created','order',created.orderId,{total:created.total,paymentProvider:selectedPaymentProvider});
-    if(!isPostgresPreview) await maybeSendOrderNotification(created.orderId,'confirmation');
+    await maybeSendOrderNotification(created.orderId,'confirmation');
     if(guestAccessToken) res.cookie(guestOrderCookieName(created.orderId),guestAccessToken,{httpOnly:true,sameSite:'lax',secure:isProd,path:'/',maxAge:1000*60*60*24*365});
     return res.redirect(303,`/checkout/success?order=${created.orderId}`);
   } catch(err) {

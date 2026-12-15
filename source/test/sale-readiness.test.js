@@ -552,7 +552,7 @@ test('per-account password-code requests have a database-backed cooldown', () =>
   assert.match(db, /CREATE TABLE IF NOT EXISTS password_reset_cooldowns/);
   assert.match(db, /now-Number\(previous\.last_requested_at_ms\)<60_000/);
   assert.match(server, /const issued=await createPasswordResetToken/);
-  assert.match(server, /if\(issued\) \{ void \(async\(\)=>[\s\S]*?sendPasswordResetCodeEmail/);
+  assert.match(server, /if\(issued\) \{ mailTask=\(async\(\)=>[\s\S]*?sendPasswordResetCodeEmail/);
 });
 
 test('manager catalog stores purchase cost and reorder threshold without exposing cost on storefront', () => {
