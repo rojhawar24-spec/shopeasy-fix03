@@ -372,7 +372,8 @@ test('checkout defaults to COD; hosted card checkout is capability-gated and doe
   const checkout = read('views/checkout.ejs');
   assert.match(read('src/db.js'), /payment_mode','cash_on_delivery'/);
   assert.match(server, /paymentMethod:'cash_on_delivery'/);
-  assert.match(server, /requestedPaymentMethod==='card'&&!payments\.status\.checkoutCardEnabled/);
+  assert.match(server, /requestedPaymentMethod==='card'&&!checkoutCardEnabled/);
+  assert.match(server,/const checkoutCardEnabled=cardCheckoutAvailable\(payments\.status,access\)/);
   assert.match(server, /createMollieCardPayment/);
   assert.match(server, /markProviderOrderPaid/);
   assert.match(server, /app\.post\('\/payments\/mollie\/webhook'/);

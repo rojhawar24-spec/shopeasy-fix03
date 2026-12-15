@@ -11,7 +11,8 @@ test('registration stays pending and issues hashed 24-hour verification tokens o
   const register=server.slice(server.indexOf("app.post('/register'"),server.indexOf("app.get('/verify-email'"));
   assert.match(register,/createEmailVerificationToken\(userId,tokenHash,Date\.now\(\)\+24\*60\*60\*1000\)/);
   assert.match(register,/createHash\('sha256'\)\.update\(token\)\.digest\('hex'\)/);
-  assert.match(register,/if\(emailEnabled\(\)\)[\s\S]*sendEmailVerificationEmail/);
+  assert.match(register,/const emailConfigured=emailEnabled\(\)/);
+  assert.match(register,/if\(emailConfigured\)[\s\S]*sendEmailVerificationEmail/);
   assert.match(db,/CREATE TABLE IF NOT EXISTS email_verification_tokens/);
   assert.ok(register.includes("createUser(email,passwordHash,'customer',fullName,new Date().toISOString(),false)"),'every public registration must remain pending until ownership verification');
   assert.doesNotMatch(register,/await login\(/,'a registration response must never authenticate its caller');
@@ -26,10 +27,11 @@ test('verification requires a read-only challenge followed by token and original
   assert.match(db,/DELETE FROM email_verification_tokens WHERE token_hash=\?/);
   assert.match(db,/Number\(row\.expires_at_ms\)<=Date\.now\(\)/);
 });
-test('resend verification has IP and per-account cooldown with a generic response',()=>{assert.match(server,/emailVerificationResendLimiter/);assert.match(db,/now-Number\(existing\.latest\)<60_000/);assert.match(server,/If this account needs verification, a message will be sent shortly/);});
+test('resend verification has IP and per-account cooldown with a generic response',()=>{assert.match(server,/emailVerificationResendLimiter/);assert.match(db,/now-Number\(existing\.latest\)<60_000/);assert.match(server,/notice:registrationNotice\(res\.locals\.locale,Boolean\(base\)\)/);});
 test('registration duplicate and password reset responses do not disclose account existence',()=>{
   const register=server.slice(server.indexOf("app.post('/register'"),server.indexOf("app.get('/verify-email'"));
-  assert.match(register,/const notice=registrationNotice\(res\.locals\.locale,emailEnabled\(\)\)/);
+  assert.match(register,/const base=emailConfigured\?siteBase\(req\):''/);
+  assert.match(register,/const notice=registrationNotice\(res\.locals\.locale,Boolean\(base\)\)/);
   assert.equal((register.match(/render\(res,'login',\{\.\.\.registrationLocals,mode:'login',fullName:'',notice\}\)/g)||[]).length,3,'new registrations, known duplicates and uniqueness races must use the same neutral response');
   assert.match(registrationNotice('en',true),/^If this email address can be used, check your inbox/);
   assert.match(registrationNotice('en',false),/^If this email address can be used, contact the store to verify your identity and privately agree a new password/);

@@ -81,7 +81,8 @@ test('hosted Mollie card checkout keeps card data off ShopEasy and verifies paym
   assert.match(server, /getMolliePayment/);
   assert.match(server, /markProviderOrderPaid/);
   assert.match(server, /paymentWebhookLimiter/);
-  assert.match(server, /requestedPaymentMethod==='card'&&!payments\.status\.checkoutCardEnabled/);
+  assert.match(server, /requestedPaymentMethod==='card'&&!checkoutCardEnabled/);
+  assert.match(server,/const checkoutCardEnabled=cardCheckoutAvailable\(payments\.status,access\)/);
   assert.doesNotMatch(checkout, /name="(?:cardNumber|card_number|cvv|cvc|expiry)"/i);
   assert.doesNotMatch(server, /stripe|webhooks\/stripe|createStripeCheckout/i);
 });

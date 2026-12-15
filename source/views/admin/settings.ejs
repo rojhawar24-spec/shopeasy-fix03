@@ -10,14 +10,14 @@
   <div class="settings-checklist" role="status" aria-live="polite">
     <span class="eyebrow">LAUNCH CHECK · affects checkout only, not saving settings</span>
     <strong>BEFORE CUSTOMERS CAN ORDER</strong>
-    <% if(launch?.demoIdentity){ %><div class="alert" role="alert">Replace all fictional business identity, contact and policy information with your actual verified merchant information before accepting public orders.</div><% } %>
+    <% if(launch?.demoIdentity){ const demoFieldLinks={"legalName":["Legal / business name","#manager-business-identity"],"businessAddress":["Business address","#manager-business-identity"],"enterpriseNumber":["Business registration / licence number","#manager-business-identity"],"supportEmail":["Valid support email","#support-email-field"],"businessPhone":["Business phone","#business-phone-field"],"privacyPolicy":["Privacy policy","#customer-policies"],"termsPolicy":["Terms & conditions","#customer-policies"],"shippingPolicy":["Shipping policy","#customer-policies"],"returnsPolicy":["Returns / refunds policy","#customer-policies"]}; const demoFields=Array.isArray(launch.demoIdentityFields)?launch.demoIdentityFields.filter(key=>Object.hasOwn(demoFieldLinks,key)):[]; %><div class="alert" role="alert">Replace all fictional business identity, contact and policy information with your actual verified merchant information before accepting public orders.<% if(demoFields.length){ %><ul class="settings-checklist-items"><% demoFields.forEach(key=>{ %><li><a href="<%= demoFieldLinks[key][1] %>"><%= demoFieldLinks[key][0] %></a></li><% }) %></ul><% } %></div><% } %>
     <p class="field-note">Complete the missing items below before opening checkout. A missing product, country or policy keeps checkout closed; it does not prevent saving a draft. You can save this page at any time; saving does not open checkout.</p>
     <div data-launch-check-profile="standard" <%= simplified?'hidden':'' %>>
-      <strong><%= standardMissingLaunchChecks.length?'Complete these items before checkout opens':'All required setup items are complete. Review your local business and tax obligations separately.' %></strong>
+      <strong><%= standardMissingLaunchChecks.length?'Complete these items before checkout opens':'All required fields are filled. Review the public-sales status and your local business and tax obligations separately.' %></strong>
       <% if(standardMissingLaunchChecks.length){ %><ul class="settings-checklist-items"><% standardMissingLaunchChecks.forEach(item=>{ %><li><span><%= item[0] %></span><a href="<%= item[2] %>"><%= item[2]==='/admin/products'?'Review products':'Open settings' %> →</a></li><% }) %></ul><% } %>
     </div>
     <div data-launch-check-profile="simplified_cod" <%= simplified?'':'hidden' %>>
-      <strong><%= simplifiedMissingLaunchChecks.length?'Complete these items before checkout opens':'All required setup items are complete. Review your local business and tax obligations separately.' %></strong>
+      <strong><%= simplifiedMissingLaunchChecks.length?'Complete these items before checkout opens':'All required fields are filled. Review the public-sales status and your local business and tax obligations separately.' %></strong>
       <% if(simplifiedMissingLaunchChecks.length){ %><ul class="settings-checklist-items"><% simplifiedMissingLaunchChecks.forEach(item=>{ %><li><span><%= item[0] %></span><a href="<%= item[2] %>"><%= item[2]==='/admin/products'?'Review products':'Open settings' %> →</a></li><% }) %></ul><% } %>
     </div>
     <small>Saving a draft does not open checkout. Complete the items above when you are ready to accept orders, and review customer policies for every market and language you enable.</small>
@@ -116,7 +116,8 @@
         <div class="form-two"><label>Contact person / account manager<input name="bankContactName" dir="auto" maxlength="120" autocomplete="off" value="<%= bankContactName||'' %>" placeholder="Name of your bank/provider contact"></label><label id="bank-contact-email-field">Work email<input type="email" name="bankContactEmail" dir="ltr" maxlength="160" autocomplete="off" value="<%= bankContactEmail||'' %>" placeholder="representative@example.com"></label></div>
         <div class="form-two"><label id="bank-contact-phone-field">Direct business phone<input name="bankContactPhone" dir="ltr" maxlength="40" autocomplete="off" value="<%= bankContactPhone||'' %>" placeholder="Include country calling code"></label><label>Merchant / application reference<input name="bankContactReference" dir="ltr" maxlength="120" autocomplete="off" value="<%= bankContactReference||'' %>" placeholder="Application ID or account reference"></label></div>
       </div>
-      <div class="integration"><div><strong><%= emailEnabled?'Password-recovery email configured':'Password-recovery email not configured' %></strong><span><%= emailEnabled?'The configured provider sends six-digit account recovery codes only.':'Only six-digit password recovery codes are supported. Password recovery codes will not be sent until a provider and verified sender are configured.' %></span></div></div>
+      <div class="integration"><div><strong><%= emailEnabled?'Customer email configured (delivery not verified)':'Customer email not configured' %></strong><span><%= emailEnabled?'Verification links, password recovery codes and optional order messages use the configured provider. Verify delivery before relying on it.':'Customers can order as guests when public checkout is ready. Automatic account verification and recovery require a configured mail provider and verified sender. Until then, verify customer identity and approve their account in Customers.' %></span></div></div>
+      <p class="field-note"><a href="/admin/customers">Manage pending customer accounts</a> · <a href="#manager-business-identity">Edit your business details</a>. Cash on delivery does not require Mollie or a connected mail provider.</p>
       <p class="field-note">No automatic order-confirmation email, shipping email or manager notification is sent unless those separate features are configured and verified.</p>
     </div>
     <div class="form-section" id="optional-storefront-features"><span class="eyebrow">06 · OPTIONAL STOREFRONT FEATURES</span><h2>Switch optional features on or off</h2>
@@ -152,11 +153,11 @@
     <div class="integration"><span>Store currency</span><strong><%= currency %></strong></div>
     <div class="integration"><span>Delivery fee per order</span><strong><%= formatPrice(shippingFeeCents,currency) %></strong></div>
     <div class="integration"><span>Configured delivery countries</span><strong><%= (launch?.deliveryCountries||[]).join(', ')||'Not configured' %></strong></div>
-    <div class="integration"><span>Optional password-reset email</span><strong><%= emailEnabled?'Email provider connected':'Not configured (optional)' %></strong></div>
+    <div class="integration"><span>Optional password-reset email</span><strong><%= emailEnabled?'Configured; delivery not verified':'Not configured (optional for guest orders)' %></strong></div>
     <div class="integration"><span>Tax-inclusive pricing</span><strong><%= pricesIncludeTax?'Confirmed by manager':(simplified?'Optional in simplified setup':'Not confirmed') %></strong></div>
     <div class="integration"><span>Sellable products</span><strong><%= sellableProductCount %></strong></div>
     <div class="integration"><span>Payment method</span><strong>Cash on delivery<%= (typeof bankTransferAvailable !== 'undefined' && bankTransferAvailable)?' · Bank transfer':'' %><%= paymentStatus?.checkoutCardEnabled?' · Card (Mollie)':'' %></strong></div>
-    <div class="integration"><span><%= simplified?'Basic contact + customer terms':'Business identity + English policies' %></span><strong><%= storeReady?'Complete':'Incomplete' %></strong></div>
+    <div class="integration"><span><%= simplified?'Basic contact + customer terms':'Business identity + English policies' %></span><strong><%= launch?.demoIdentity?'Replace fictional details':storeReady?'Complete':'Incomplete' %></strong></div>
     <p class="muted">This summary reports saved ShopEasy settings. It does not certify tax, legal compliance or delivery coverage. Verify the rules for every destination you serve.</p>
   </div>
 </section>

@@ -37,7 +37,8 @@ test('checkout preserves provider and server payment gates; no raw card fields',
   assert.match(checkout,/Mollie’s secure hosted checkout/);
   assert.match(checkout,/data-card-unavailable/);
   assert.match(server,/if\(isPostgresPreview&&requestedPaymentMethod!=='cash_on_delivery'\)/);
-  assert.match(server,/requestedPaymentMethod==='card'&&!payments\.status\.checkoutCardEnabled/);
+  assert.match(server,/requestedPaymentMethod==='card'&&!checkoutCardEnabled/);
+  assert.match(server,/const checkoutCardEnabled=cardCheckoutAvailable\(payments\.status,access\)/);
   assert.doesNotMatch(checkout,/name="(?:cardNumber|card_number|cvv|cvc|expiry)"/i);
   for(const name of ['_csrf','idempotencyKey','guestAccessToken','pricingQuoteId','termsAccepted'])
     assert.ok(checkout.includes('name="'+name+'"'),name);

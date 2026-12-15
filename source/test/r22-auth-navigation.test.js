@@ -59,7 +59,7 @@ test('auth notices are not displayed as invalid-credentials errors',()=>{
  assert.match(loginTemplate,/typeof notice !== 'undefined'/);
  assert.match(loginTemplate,/role="status"><%= pageText\(notice\) %>/);
  assert.match(loginTemplate,/role="alert"[^>]*><%= pageText\(error\) %>/);
- assert.match(server,/notice:'If this account needs verification/);
+ assert.match(server,/notice:registrationNotice\(res\.locals\.locale,Boolean\(base\)\)/);
 });
 
 test('registration with email disabled stays pending and preserves the checkout return target (executable handler)',async()=>{
@@ -161,7 +161,7 @@ test('Manager MFA-required login GET renders the sign-in screen rather than redi
  assert.equal(contexts[0].locals.next,'/admin/staff');
 });
 
-test('verification-enabled registration stays pending, shows neutral next step, and never signs in',async()=>{
+test('verification-enabled registration without a safe public origin stays pending and gives truthful offline next step',async()=>{
  const calls=[];
  const context={
   cleanText:(v,n)=>String(v??'').trim().slice(0,n),
@@ -181,7 +181,7 @@ test('verification-enabled registration stays pending, shows neutral next step, 
  await handler({body:{email:'pending@example.test',fullName:'Test',password:'Good-password-2026',confirmPassword:'Good-password-2026',termsAccepted:'on',next:'/checkout'}},res);
  assert.deepEqual(calls.map(x=>x.kind),['create','render']);
  assert.equal(calls[0].verified,false);
- assert.equal(calls[1].model.notice,registrationNotice('en',true));
+ assert.equal(calls[1].model.notice,registrationNotice('en',false));
  assert.equal(calls[1].model.next,'/checkout');
 });
 

@@ -85,3 +85,12 @@ export function evaluateLaunchReadiness({
     currencyReviewComplete
   );
 }
+
+
+// Only known field names are returned; never echo business values in diagnostics.
+// Reuse the existing demo marker rule so the owner checklist cannot disagree
+// with the production checkout gate.
+export function findDemoIdentityFields(values={}){
+  const fields=['legalName','businessAddress','enterpriseNumber','supportEmail','businessPhone','privacyPolicy','termsPolicy','shippingPolicy','returnsPolicy'];
+  return fields.filter(key=>/\b(?:demo|demonstration|simulated|testing purposes|teststraat|fake)\b|example\.(?:com|org|net)|\+32\s*000\s*00\s*00\s*00/i.test(String(values?.[key]||'')));
+}

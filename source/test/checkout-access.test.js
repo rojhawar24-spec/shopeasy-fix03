@@ -62,3 +62,38 @@ test('hosted card requires both technical and merchant gates and excludes quote-
   assert.equal(cardCheckoutAvailable(status,resolveCheckoutAccess({...hosted,environment:'preview',demoIdentity:false})),false);
   assert.equal(cardCheckoutAvailable(status,null),false);
 });
+
+
+test('business readiness reports exactly the known placeholder fields without exposing their values',async()=>{
+  const {findDemoIdentityFields}=await import('../src/launch-gate.js');
+  assert.deepEqual(findDemoIdentityFields({legalName:'Demo store',supportEmail:'store@example.com',shippingPolicy:'Real reviewed shipping policy',termsPolicy:'For testing purposes',unexpected:'fake'}),['legalName','supportEmail','termsPolicy']);
+  assert.deepEqual(findDemoIdentityFields({legalName:'Verified merchant',supportEmail:'owner@example.invalid',businessPhone:'+32412345678',termsPolicy:'Real reviewed terms'}),[]);
+  assert.deepEqual(findDemoIdentityFields(null),[]);
+});
+
+test('both checkout handlers pass a defined shared card gate to the view and keep COD independent',async()=>{
+  const {readFileSync}=await import('node:fs');
+  const source=readFileSync(new URL('../src/server.js',import.meta.url),'utf8');
+  for(const [start,end] of [["app.get('/checkout',","app.post('/checkout',"],["app.post('/checkout',","app.get('/checkout/success'"]]){
+    const a=source.indexOf(start),b=source.indexOf(end,a+start.length);
+    assert.ok(a>=0&&b>a);
+    const handler=source.slice(a,b);
+    assert.match(handler,/const checkoutCardEnabled=cardCheckoutAvailable\(payments\.status,access\);/);
+    assert.match(handler,/paymentMode:payments\.mode,checkoutCardEnabled,/);
+    assert.doesNotMatch(handler,/const cardCheckoutEnabled=/);
+  }
+  assert.equal(cardCheckoutAvailable({checkoutCardEnabled:false},{quoteOnly:false,managerTest:false}),false);
+  assert.deepEqual(resolveCheckoutAccess({postgresDeployment:true,environment:'production',demoIdentity:false}),{managerTest:false,quoteOnly:false});
+});
+
+test('manager can identify and repair placeholder fields without a payment or email subscription',async()=>{
+  const {readFileSync}=await import('node:fs');
+  const settings=readFileSync(new URL('../views/admin/settings.ejs',import.meta.url),'utf8');
+  const login=readFileSync(new URL('../views/login.ejs',import.meta.url),'utf8');
+  assert.match(settings,/launch\.demoIdentityFields/);
+  assert.match(settings,/Manage pending customer accounts/);
+  assert.match(settings,/Cash on delivery does not require Mollie or a connected mail provider/);
+  assert.match(settings,/href="#manager-business-identity"/);
+  assert.match(login,/if\(next==='\/checkout'\)/);
+  assert.match(login,/href="\/checkout" data-no-translate/);
+});

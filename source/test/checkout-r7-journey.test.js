@@ -43,7 +43,8 @@ test('card option is shown only when enabled, is hosted by Mollie and preserves 
  assert.match(checkout,/value="card"/);
  assert.match(checkout,/Mollie/);
  assert.match(checkout,/Card availability depends on the store/);
- assert.match(server,/requestedPaymentMethod==='card'&&!payments\.status\.checkoutCardEnabled/);
+ assert.match(server,/requestedPaymentMethod==='card'&&!checkoutCardEnabled/);
+  assert.match(server,/const checkoutCardEnabled=cardCheckoutAvailable\(payments\.status,access\)/);
  assert.match(provider,/publicHttpsUrlConfigured/);
  assert.match(provider,/transactionModeAllowed/);
  assert.match(server,/applyMolliePaymentState/);
