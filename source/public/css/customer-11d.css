@@ -50,3 +50,12 @@ body.is-storefront-app .account-grid :is(.quick-links,.pagination) {
   body.is-storefront-app :is(.cart-studio,.checkout-studio,.account-grid,.auth-card)
     :is(a,button,input,select,textarea,summary){transition:none;animation:none}
 }
+
+/* Registration feedback: text always conveys state, including in dark/RTL modes. */
+body.is-storefront-app [data-register-feedback] [role="status"]:empty { margin: 0; min-height: 0; }
+body.is-storefront-app [data-register-feedback] .auth-feedback-invalid { color: #b42318; font-weight: 600; margin: 0; }
+body.is-storefront-app [data-register-feedback] .auth-feedback-valid { color: #166534; font-weight: 600; margin: 0; }
+body.is-storefront-app [data-register-feedback] input[aria-invalid="true"] { border-color: #b42318; }
+html[data-theme="dark"] body.is-storefront-app [data-register-feedback] .auth-feedback-invalid { color: #fda29b; }
+html[data-theme="dark"] body.is-storefront-app [data-register-feedback] .auth-feedback-valid { color: #a5f0c7; }
+html[data-theme="dark"] body.is-storefront-app [data-register-feedback] input[aria-invalid="true"] { border-color: #fda29b; }

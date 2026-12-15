@@ -356,13 +356,18 @@ const COMMON_NEW_PASSWORDS = new Set([
   'password','password1','password123','password1234','12345678','123456789','1234567890','12345678901','123456789012','1234567890123','12345678901234',
   '87654321','qwertyui','qwerty123','qwerty1234','qwertyuiop','iloveyou','letmein123','admin123','administrator','welcome123','welcome1','abc12345','abcd1234','football','monkey123','princess','sunshine','trustno1','passw0rd','p@ssw0rd','p@ssword','shop easy','shopeasy','shopeasy123'
 ]);
+// Public, non-secret rules used by the registration form for local feedback.
+export const registrationPasswordRules = Object.freeze({ min: 8, max: 200, common: Object.freeze([...COMMON_NEW_PASSWORDS]) });
+export function passwordValidationIssue(value, minimum = 15) {
+  if (typeof value !== 'string' || [...value.trim()].length < (minimum === 8 ? 8 : 15)) return 'short';
+  if (value.length > 200) return 'long';
+  const compact=value.normalize('NFKC').trim().toLowerCase().replace(/\s+/gu,'');
+  if (!compact || COMMON_NEW_PASSWORDS.has(compact)) return 'common';
+  if (/^(.{1,4})\1+$/u.test(compact)) return 'repeated';
+  return '';
+}
 export function isStrongEnoughPassword(value, minimum = 15) {
-  if (typeof value !== 'string' || value.length > 200 || [...value.trim()].length < (minimum === 8 ? 8 : 15)) return false;
-  const normalized=value.normalize('NFKC').trim().toLowerCase();
-  const compact=normalized.replace(/\s+/gu,'');
-  if (!compact || COMMON_NEW_PASSWORDS.has(compact)) return false;
-  if (/^(.{1,4})\1+$/u.test(compact)) return false;
-  return true;
+  return passwordValidationIssue(value, minimum) === '';
 }
 
 // =========================================================

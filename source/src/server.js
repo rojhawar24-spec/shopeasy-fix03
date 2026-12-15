@@ -20,6 +20,7 @@ import { authDestination, managerMustCompleteMfa } from './auth-navigation.js';
 import { parseLocalRedirect } from './local-navigation.js';
 import { canCancelOpenOrder, canRequestOrderCancellation, hasPendingCancellationRequest } from './order-cancellation-rules.js';
 import { registrationNotice } from './registration-copy.js';
+import { registrationPasswordFeedback } from './auth-policy-copy.js';
 import { buildStoreOrganizationStructuredData, serializeJsonLdSafely } from './organization-structured-data.js';
 import { buildProductDeleteRedirect } from './product-list-navigation.js';
 import { managerWorkspaceText } from './manager-workspace-copy.js';
@@ -48,7 +49,7 @@ import { selectNewDiscoveryProducts, selectRelatedDiscoveryProducts } from './pr
 import { SPOTLIGHT_SLOTS, SPOTLIGHT_INTERVALS, DEFAULT_SPOTLIGHT_INTERVAL, spotlightImageKey, spotlightAltKey, spotlightProductKey, spotlightSlotKeys, spotlightSlotRevision, readSpotlightProductId, normalizeSpotlightProductId, isSpotlightProductImage, isSpotlightUpload, parseSpotlightSlot, normalizeSpotlightInterval, readSpotlightInterval, normalizeSpotlightAlt, makeSpotlightSlides } from './home-spotlight.js';
 import { readImageDimensions } from './image-dimensions.js';
 import { evaluateLaunchReadiness, launchGateMessage, minimumCustomerTermsLength, MARKET_SETUP_MODES, normalizeMarketSetupMode, effectiveLaunchMode, findDemoIdentityFields } from './launch-gate.js';
-import { csrfToken, verifyCsrf, cleanText, validId, optionalFormId, moneyCents, formatDateTimeLocal, formatDateTimeDisplay, dateTimeLocalToISOString, isSafeUrl, isSafeLocalPath, assertUploadSignature, isValidCurrency, SUPPORTED_CURRENCIES, currencyMinorUnitFactor, currencyMinorUnitDigits, formatMoneyInput, isStrongEnoughPassword, isValidPhone, normalizeDeliveryCountries, matchDeliveryCountry, escapeHtml, parseStoredTimestamp } from './security.js';
+import { csrfToken, verifyCsrf, cleanText, validId, optionalFormId, moneyCents, formatDateTimeLocal, formatDateTimeDisplay, dateTimeLocalToISOString, isSafeUrl, isSafeLocalPath, assertUploadSignature, isValidCurrency, SUPPORTED_CURRENCIES, currencyMinorUnitFactor, currencyMinorUnitDigits, formatMoneyInput, isStrongEnoughPassword, passwordValidationIssue, registrationPasswordRules, isValidPhone, normalizeDeliveryCountries, matchDeliveryCountry, escapeHtml, parseStoredTimestamp } from './security.js';
 import { emailEnabled, sendPasswordResetCodeEmail, sendEmailVerificationEmail, sendReturnRequestEmail, prepareOrderNotificationEmail, sendPreparedOrderNotificationEmail, sendEngagementEmail, sendNewsletterCampaignEmail } from './services/email.js';
 import { finishAccountEmail } from './services/account-mail-lifecycle.js';
 import { orderNotificationEnabled } from './order-email-delivery-rules.js';
@@ -76,6 +77,8 @@ app.locals.themeRevision=appearance=>isPostgresPreview?crypto.createHash('sha256
 // Rejections before storefront middleware still need a safe interface translator.
 app.locals.customerText = (value, parameters) => customerText('en', value, parameters);
 app.locals.pageText = (value, parameters) => pageText('en', value, parameters);
+app.locals.registrationPasswordRules = registrationPasswordRules;
+app.locals.registrationPasswordFeedback = registrationPasswordFeedback;
 app.locals.managerWorkspaceText = managerWorkspaceText;
 Object.assign(app.locals, {parseLocalRedirect, canCancelOpenOrder, canRequestOrderCancellation, hasPendingCancellationRequest});
 if (isCloudflareWorker) {
@@ -2023,7 +2026,8 @@ app.post('/register',registerLimiter,async(req,res)=>{
   const notice=registrationNotice(res.locals.locale,Boolean(base),hostedSignup);
   if(!fullName) return render(res,'login',{...registrationLocals,error:'Enter your full name.'});
   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return render(res,'login',{...registrationLocals,error:'Enter a valid email address.'});
-  if(!isStrongEnoughPassword(password,8)) return render(res,'login',{...registrationLocals,error:'Use a password with 8–200 characters that is not common or repeated.'});
+  const passwordIssue=passwordValidationIssue(password,8);
+  if(passwordIssue) return render(res,'login',{...registrationLocals,passwordIssue,error:'Use a password with 8–200 characters that is not common or repeated.'});
   if(password!==confirmPassword) return render(res,'login',{...registrationLocals,error:'The passwords do not match. Please enter them again.'});
   if(!termsAccepted) return render(res,'login',{...registrationLocals,error:'Accept the Terms & Conditions and Privacy Policy to create an account.'});
   let userId, passwordHash, mailTask=null;

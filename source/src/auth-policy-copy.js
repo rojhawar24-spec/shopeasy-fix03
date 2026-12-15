@@ -97,3 +97,70 @@ export function authPolicyText(locale,value) {
   const key=englishKeys.get(value);
   return key ? (copy[locale]||copy.en)[key] : undefined;
 }
+
+// Registration-specific feedback, including Badini and RTL locales.
+const registrationFeedback = {
+  "en": {
+    "short": "Use at least 8 characters (not counting leading or trailing spaces).",
+    "long": "Use no more than 200 characters.",
+    "common": "This password is too common. Choose a different, unique password.",
+    "repeated": "This password repeats a short pattern. Choose a different password.",
+    "valid": "Your password meets the requirements.",
+    "mismatch": "The passwords do not match.",
+    "match": "The passwords match.",
+    "hint": "Use 8–200 characters. Choose a unique password; avoid common passwords and repeated patterns."
+  },
+  "nl": {
+    "short": "Gebruik minstens 8 tekens (spaties aan het begin of einde tellen niet mee).",
+    "long": "Gebruik maximaal 200 tekens.",
+    "common": "Dit wachtwoord wordt te vaak gebruikt. Kies een ander, uniek wachtwoord.",
+    "repeated": "Dit wachtwoord herhaalt een kort patroon. Kies een ander wachtwoord.",
+    "valid": "Je wachtwoord voldoet aan de vereisten.",
+    "mismatch": "De wachtwoorden komen niet overeen.",
+    "match": "De wachtwoorden komen overeen.",
+    "hint": "Gebruik 8–200 tekens. Kies een uniek wachtwoord; vermijd veelgebruikte wachtwoorden en herhaalde patronen."
+  },
+  "fr": {
+    "short": "Utilisez au moins 8 caractères (sans compter les espaces au début ou à la fin).",
+    "long": "Utilisez au maximum 200 caractères.",
+    "common": "Ce mot de passe est trop courant. Choisissez un autre mot de passe unique.",
+    "repeated": "Ce mot de passe répète un motif court. Choisissez-en un autre.",
+    "valid": "Votre mot de passe respecte les exigences.",
+    "mismatch": "Les mots de passe ne correspondent pas.",
+    "match": "Les mots de passe correspondent.",
+    "hint": "Utilisez 8 à 200 caractères. Choisissez un mot de passe unique et évitez les mots de passe courants ou les motifs répétés."
+  },
+  "ar": {
+    "short": "استخدم 8 أحرف على الأقل (دون احتساب المسافات في البداية أو النهاية).",
+    "long": "استخدم 200 حرفًا كحد أقصى.",
+    "common": "كلمة المرور هذه شائعة جدًا. اختر كلمة مرور أخرى فريدة.",
+    "repeated": "تكرر كلمة المرور هذه نمطًا قصيرًا. اختر كلمة مرور أخرى.",
+    "valid": "كلمة مرورك تستوفي المتطلبات.",
+    "mismatch": "كلمتا المرور غير متطابقتين.",
+    "match": "كلمتا المرور متطابقتان.",
+    "hint": "استخدم 8–200 حرفًا. اختر كلمة مرور فريدة وتجنب الكلمات الشائعة والأنماط المتكررة."
+  },
+  "ckb": {
+    "short": "لانیکەم ٨ پیت بەکاربهێنە (بۆشایی سەرەتا و کۆتایی ناژمێردرێن).",
+    "long": "زۆرترین ژمارە ٢٠٠ پیتە.",
+    "common": "ئەم وشەی نهێنییە زۆر باوە. وشەی نهێنییەکی تایبەتی تر هەڵبژێرە.",
+    "repeated": "ئەم وشەی نهێنییە شێوازێکی کورت دووبارە دەکاتەوە. وشەیەکی تر هەڵبژێرە.",
+    "valid": "وشەی نهێنییەکەت مەرجەکان جێبەجێ دەکات.",
+    "mismatch": "هەردوو وشەی نهێنی یەک ناگرنەوە.",
+    "match": "هەردوو وشەی نهێنی یەکن.",
+    "hint": "٨–٢٠٠ پیت بەکاربهێنە. وشەی نهێنییەکی تایبەت هەڵبژێرە؛ لە وشەی باو و شێوازی دووبارەبووەوە دووربە."
+  },
+  "kmr": {
+    "short": "کێمترین ٨ پیتان بکاربینە (ڤالاهیێن سەرەتا و دوماهیێ ناهێنە هژمارتن).",
+    "long": "پتری ژ ٢٠٠ پیتان بکار نەینە.",
+    "common": "ئەڤ پەیڤا نهێنی گەلەک ناسکریە. پەیڤەکا نهێنی یا تایبەت هەلبژێرە.",
+    "repeated": "ئەڤ پەیڤا نهێنی شێوازەکێ کورت دووبارە دکەت. پەیڤەکا دی هەلبژێرە.",
+    "valid": "پەیڤا نهێنی یا تە مەرجان پڕ دکەت.",
+    "mismatch": "هەردوو پەیڤێن نهێنی وەک ئێک نینن.",
+    "match": "هەردوو پەیڤێن نهێنی وەک ئێکن.",
+    "hint": "٨–٢٠٠ پیتان بکاربینە. پەیڤەکا نهێنی یا تایبەت هەلبژێرە؛ پەیڤێن ناسکری و شێوازێن دووبارە بکار نەینە."
+  }
+};
+export function registrationPasswordFeedback(locale) {
+  return registrationFeedback[locale] || registrationFeedback.en;
+}
