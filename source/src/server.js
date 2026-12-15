@@ -50,6 +50,7 @@ import { readImageDimensions } from './image-dimensions.js';
 import { evaluateLaunchReadiness, launchGateMessage, minimumCustomerTermsLength, MARKET_SETUP_MODES, normalizeMarketSetupMode, effectiveLaunchMode, findDemoIdentityFields } from './launch-gate.js';
 import { csrfToken, verifyCsrf, cleanText, validId, optionalFormId, moneyCents, formatDateTimeLocal, formatDateTimeDisplay, dateTimeLocalToISOString, isSafeUrl, isSafeLocalPath, assertUploadSignature, isValidCurrency, SUPPORTED_CURRENCIES, currencyMinorUnitFactor, currencyMinorUnitDigits, formatMoneyInput, isStrongEnoughPassword, isValidPhone, normalizeDeliveryCountries, matchDeliveryCountry, escapeHtml, parseStoredTimestamp } from './security.js';
 import { emailEnabled, sendPasswordResetCodeEmail, sendEmailVerificationEmail, sendReturnRequestEmail, prepareOrderNotificationEmail, sendPreparedOrderNotificationEmail, sendEngagementEmail, sendNewsletterCampaignEmail } from './services/email.js';
+import { finishAccountEmail } from './services/account-mail-lifecycle.js';
 import { recordLoginFailure } from './services/security-events.js';
 import { DEFAULT_STORE_CURRENCY, SUPPORTED_UI_LOCALES, UI_LOCALE_OPTIONS, getDefaultUiLocale, getIntlLocaleForUi, getUiLanguagePreferences, getStoreName, getStoreTimezone } from './store-config.js';
 import { normalizeNewArrivalInput, productArrivalKey } from './product-arrival-policy.js';
@@ -766,6 +767,7 @@ app.use(async(req,res,next)=>{
     res.cookie('shop_lang',explicitLocale,{httpOnly:false,sameSite:'lax',secure:isProd,path:'/',maxAge:1000*60*60*24*365});
   }
   res.locals.locale=locale;
+  res.locals.automaticAccountVerification=isPostgresPreview;
   const unfilteredPageNumber=/^[1-9][0-9]{0,4}$/.test(String(req.query?.page||'')) ? Number(req.query.page) : 1;
   const seoLinks=buildIndexableSeoLinks({baseUrl:res.locals.canonicalBase,pathname:req.path,locale,enabledLocales:languagePreferences.enabledLocales,defaultLocale:languagePreferences.defaultLocale,pageNumber:unfilteredPageNumber});
   // Faceted and search URLs have no stable product corpus: avoid indexing combinations.
@@ -2012,27 +2014,32 @@ app.post('/register',registerLimiter,async(req,res)=>{
   const registrationLocals={mode:'register',next:authDestination('customer',req.body.next),email,fullName};
   const emailConfigured=emailEnabled();
   const base=emailConfigured?siteBase(req):'';
-  const notice=registrationNotice(res.locals.locale,Boolean(base));
+  const automaticOnly=res.locals.automaticAccountVerification===true;
+  const notice=registrationNotice(res.locals.locale,Boolean(base),automaticOnly);
   if(!fullName) return render(res,'login',{...registrationLocals,error:'Enter your full name.'});
   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return render(res,'login',{...registrationLocals,error:'Enter a valid email address.'});
   if(!isStrongEnoughPassword(password,8)) return render(res,'login',{...registrationLocals,error:'Use a password with 8–200 characters that is not common or repeated.'});
   if(password!==confirmPassword) return render(res,'login',{...registrationLocals,error:'The passwords do not match. Please enter them again.'});
   if(!termsAccepted) return render(res,'login',{...registrationLocals,error:'Accept the Terms & Conditions and Privacy Policy to create an account.'});
-  let userId, passwordHash;
+  let userId, passwordHash, mailTask=null;
+  const finishRegistration=async()=>{
+    if(base)await finishAccountEmail(mailTask,{hosted:automaticOnly});
+    return render(res,'login',{...registrationLocals,mode:'login',fullName:'',notice});
+  };
   // Do the expensive password hash before checking whether the email already
   // exists, so the common duplicate-registration path does not skip PBKDF2.
   try { passwordHash=await hashPassword(password); }
   catch(error) { logOperationalFailure('Customer password hashing',error); return res.status(503).render('login',{...registrationLocals,error:'We could not create your account right now. Please try again shortly.'}); }
   try {
-    if(await getUserAuthByEmail(email)) return render(res,'login',{...registrationLocals,mode:'login',fullName:'',notice});
+    if(await getUserAuthByEmail(email)) return finishRegistration();
     userId=await createUser(email,passwordHash,'customer',fullName,new Date().toISOString(),false);
   } catch(error) {
-    if(error?.code==='SQLITE_CONSTRAINT_UNIQUE'||/unique constraint/i.test(String(error?.message||''))) return render(res,'login',{...registrationLocals,mode:'login',fullName:'',notice});
+    if(error?.code==='SQLITE_CONSTRAINT_UNIQUE'||/unique constraint/i.test(String(error?.message||''))) return finishRegistration();
     logOperationalFailure('Customer account creation',error);
     return res.status(503).render('login',{...registrationLocals,error:'We could not create your account right now. Please try again shortly.'});
   }
   // Every public registration remains pending until ownership is verified.
-  // Offline approval replaces the pending password; anonymous registration
+  // Public hosted registration is self-service only; anonymous registration
   // never creates an authenticated session or exposes address availability.
   if(emailConfigured) {
     // Do not mint a live verification token if there is no safe public origin.
@@ -2047,13 +2054,13 @@ app.post('/register',registerLimiter,async(req,res)=>{
         if(issued.created) {
           // Do not let mail-provider response time reveal whether registration
           // created a new account. Delivery failures are logged; the user can resend.
-          void (async()=>{const storeName=await getSetting('store_name',storeNameFallback);await sendEmailVerificationEmail({email,token,verifyUrl:`${base}/verify-email?token=${encodeURIComponent(token)}`,storeName,locale:emailLocaleFor(res.locals.locale)});})()
+          mailTask=(async()=>{const storeName=res.locals.storeName||storeNameFallback;await sendEmailVerificationEmail({email,token,verifyUrl:`${base}/verify-email?token=${encodeURIComponent(token)}`,storeName,locale:emailLocaleFor(res.locals.locale)});})()
             .catch(error=>logOperationalFailure('Registration verification email',error));
         }
       } catch(error){logOperationalFailure('Registration verification email',error);}
     }
   }
-  return render(res,'login',{...registrationLocals,mode:'login',fullName:'',notice});
+  return finishRegistration();
 });
 app.get('/verify-email',async(req,res)=>{
   const token=typeof req.query.token==='string'?req.query.token:'';
@@ -2101,14 +2108,17 @@ app.post('/verify-email/resend',emailVerificationResendLimiter,verifyCsrf,async(
   const email=cleanText(req.body.email,120).toLowerCase();
   const emailConfigured=emailEnabled();
   const base=emailConfigured?siteBase(req):'';
+  const automaticOnly=res.locals.automaticAccountVerification===true;
+  let mailTask=null;
   if(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)&&emailConfigured){
     if(base) {
-      try {const user=await getCustomerForVerification(email);if(user&&Number(user.email_verification_required)===1&&!user.email_verified_at){const token=crypto.randomBytes(32).toString('base64url'),tokenHash=crypto.createHash('sha256').update(token).digest('hex');const issued=await createEmailVerificationToken(user.id,tokenHash,Date.now()+24*60*60*1000);if(issued.created){void (async()=>{const storeName=await getSetting('store_name',storeNameFallback);await sendEmailVerificationEmail({email:user.email,token,verifyUrl:`${base}/verify-email?token=${encodeURIComponent(token)}`,storeName,locale:emailLocaleFor(res.locals.locale)});})().catch(error=>logOperationalFailure('Resend verification email',error));}}}catch(error){logOperationalFailure('Resend verification email',error);}
+      try {const user=await getCustomerForVerification(email);if(user&&Number(user.email_verification_required)===1&&!user.email_verified_at){const token=crypto.randomBytes(32).toString('base64url'),tokenHash=crypto.createHash('sha256').update(token).digest('hex');const issued=await createEmailVerificationToken(user.id,tokenHash,Date.now()+24*60*60*1000);if(issued.created){mailTask=(async()=>{const storeName=res.locals.storeName||storeNameFallback;await sendEmailVerificationEmail({email:user.email,token,verifyUrl:`${base}/verify-email?token=${encodeURIComponent(token)}`,storeName,locale:emailLocaleFor(res.locals.locale)});})().catch(error=>logOperationalFailure('Resend verification email',error));}}}catch(error){logOperationalFailure('Resend verification email',error);}
     } else {
       console.error('[email] Verification resend not issued because BASE_URL is not a valid public origin.');
     }
   }
-  return res.status(200).render('login',{mode:'login',next:'',email,error:null,notice:registrationNotice(res.locals.locale,Boolean(base))});
+  if(base)await finishAccountEmail(mailTask,{hosted:automaticOnly});
+  return res.status(200).render('login',{mode:'login',next:'',email,error:null,notice:registrationNotice(res.locals.locale,Boolean(base),automaticOnly)});
 });
 app.post('/logout',async(req,res)=>{await logout(req,res);res.redirect(303,'/')});
 function resetCodePepper() {
@@ -2141,7 +2151,12 @@ app.post('/forgot-password',passwordResetLimiter,async(req,res)=>{
     return res.redirect(303,`/login?reset=1&next=${encodeURIComponent(next)}`);
   }
   // The response does not reveal whether the account exists or whether mail delivery succeeded.
-  if(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)&&emailEnabled()&&resetCodePepper()) {
+  const automaticOnly=res.locals?.automaticAccountVerification===true;
+  const recoveryConfigured=emailEnabled()&&Boolean(resetCodePepper());
+  if(automaticOnly&&!recoveryConfigured)return res.status(503).render('forgot-password',{sent:false,email,next,error:null,recoveryUnavailable:true});
+  let mailTask=null;
+  const canSend=/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)&&recoveryConfigured;
+  if(canSend) {
     // Generate/hash a code whether the email exists or not. The email API runs
     // asynchronously so its network latency is not an account-existence oracle.
     const code=String(crypto.randomInt(0,1000000)).padStart(6,'0');
@@ -2150,10 +2165,11 @@ app.post('/forgot-password',passwordResetLimiter,async(req,res)=>{
     if(user) {
       try {
         const issued=await createPasswordResetToken(user.id,codeHash,Date.now()+10*60*1000);
-        if(issued) { void (async()=>{const storeName=await getSetting('store_name',storeNameFallback);await sendPasswordResetCodeEmail({email:user.email,code,storeName,locale:emailLocaleFor(res.locals.locale)});})().catch(error=>logOperationalFailure('Password-reset email',error)); }
+        if(issued) { mailTask=(async()=>{const storeName=res.locals?.storeName||storeNameFallback;await sendPasswordResetCodeEmail({email:user.email,code,storeName,locale:emailLocaleFor(res.locals.locale)});})().catch(error=>logOperationalFailure('Password-reset email',error)); }
       } catch(error) { logOperationalFailure('Password-reset request',error); }
     }
   }
+  if(canSend)await finishAccountEmail(mailTask,{hosted:automaticOnly});
   return res.status(200).render('forgot-password',{sent:true,email,next,error:null});
 });
 app.get('/order-lookup',(req,res)=>render(res,'order-lookup',{order:null,lookupAttempted:false,error:null,lookupEmail:'',lookupOrderNumber:/^\d{1,12}$/.test(String(req.query.order||''))?String(req.query.order):'',securityNotice:req.query.notice==='security-refresh'}));
@@ -3851,6 +3867,8 @@ app.get('/admin/customers',requireManager,async(req,res)=>{
   render(res,'admin/customers',{customers,search,accountStatus,page,total,registrationResult,hasNext:offset+Math.min(pageSize,total-offset)<total,hasPrev:page>1});
 });
 app.post('/admin/customers/:id/approve-registration',requireManager,verifyCsrf,async(req,res)=>{
+  // Hosted stores use self-service email verification exclusively.
+  if(isPostgresPreview)return res.sendStatus(404);
   const userId=validId(req.params.id)?Number(req.params.id):null;
   const redirect=result=>res.redirect(303,`/admin/customers?registration=${result}`);
   if(!userId)return redirect('unavailable');

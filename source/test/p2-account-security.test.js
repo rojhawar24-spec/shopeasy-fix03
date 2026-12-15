@@ -27,12 +27,13 @@ test('verification requires a read-only challenge followed by token and original
   assert.match(db,/DELETE FROM email_verification_tokens WHERE token_hash=\?/);
   assert.match(db,/Number\(row\.expires_at_ms\)<=Date\.now\(\)/);
 });
-test('resend verification has IP and per-account cooldown with a generic response',()=>{assert.match(server,/emailVerificationResendLimiter/);assert.match(db,/now-Number\(existing\.latest\)<60_000/);assert.match(server,/notice:registrationNotice\(res\.locals\.locale,Boolean\(base\)\)/);});
+test('resend verification has IP and per-account cooldown with a generic response',()=>{assert.match(server,/emailVerificationResendLimiter/);assert.match(db,/now-Number\(existing\.latest\)<60_000/);assert.match(server,/notice:registrationNotice\(res\.locals\.locale,Boolean\(base\),automaticOnly\)/);});
 test('registration duplicate and password reset responses do not disclose account existence',()=>{
   const register=server.slice(server.indexOf("app.post('/register'"),server.indexOf("app.get('/verify-email'"));
   assert.match(register,/const base=emailConfigured\?siteBase\(req\):''/);
-  assert.match(register,/const notice=registrationNotice\(res\.locals\.locale,Boolean\(base\)\)/);
-  assert.equal((register.match(/render\(res,'login',\{\.\.\.registrationLocals,mode:'login',fullName:'',notice\}\)/g)||[]).length,3,'new registrations, known duplicates and uniqueness races must use the same neutral response');
+  assert.match(register,/const notice=registrationNotice\(res\.locals\.locale,Boolean\(base\),automaticOnly\)/);
+  assert.equal((register.match(/return finishRegistration\(\);/g)||[]).length,3,'new registrations, known duplicates and uniqueness races must use the same neutral response');
+  assert.match(register,/const finishRegistration=async\(\)=>\{[\s\S]*?await finishAccountEmail\(mailTask,\{hosted:automaticOnly\}\)[\s\S]*?return render\(res,'login',\{\.\.\.registrationLocals,mode:'login',fullName:'',notice\}\)/);
   assert.match(registrationNotice('en',true),/^If this email address can be used, check your inbox/);
   assert.match(registrationNotice('en',false),/^If this email address can be used, contact the store to verify your identity and privately agree a new password/);
   assert.match(server,/return res\.status\(200\)\.render\('forgot-password',\{sent:true,email,next,error:null\}\)/);
@@ -42,9 +43,12 @@ test('registration, verification resend and password reset avoid provider-latenc
   const resend=server.slice(server.indexOf("app.post('/verify-email/resend'"),server.indexOf("app.post('/logout'"));
   const forgot=server.slice(server.indexOf("app.post('/forgot-password'"),server.indexOf("app.get('/order-lookup'"));
   assert.ok(register.indexOf('passwordHash=await hashPassword(password)')<register.indexOf('getUserAuthByEmail(email)'),'registration must pay the same expensive password-hash cost before checking for duplicate addresses');
-  assert.match(register,/void \(async\(\)=>[\s\S]*?sendEmailVerificationEmail/);
-  assert.match(resend,/void \(async\(\)=>[\s\S]*?sendEmailVerificationEmail/);
-  assert.match(forgot,/void \(async\(\)=>[\s\S]*?sendPasswordResetCodeEmail/);
+  assert.match(register,/mailTask=\(async\(\)=>[\s\S]*?sendEmailVerificationEmail/);
+  assert.match(register,/await finishAccountEmail\(mailTask,\{hosted:automaticOnly\}\)/);
+  assert.match(resend,/mailTask=\(async\(\)=>[\s\S]*?sendEmailVerificationEmail/);
+  assert.match(resend,/await finishAccountEmail\(mailTask,\{hosted:automaticOnly\}\)/);
+  assert.match(forgot,/mailTask=\(async\(\)=>[\s\S]*?sendPasswordResetCodeEmail/);
+  assert.match(forgot,/await finishAccountEmail\(mailTask,\{hosted:automaticOnly\}\)/);
   assert.doesNotMatch(forgot,/if\(issued\)\s*await sendPasswordResetCodeEmail/);
 });
 test('customer login refuses unverified accounts using the neutral login failure',()=>{assert.match(auth,/Number\(row\.email_verification_required\)===1 && !row\.email_verified_at/);assert.match(server,/Email or password does not match/);});
@@ -56,3 +60,20 @@ test('return workflow stores requests in canonical and mirrored return_requests 
 test('return receipt and manager decisions send transactional email when configured',()=>{assert.match(server,/status:'requested'/);assert.match(server,/status:action==='approve'\?'approved':'rejected'/);assert.match(email,/export async function sendReturnRequestEmail/);});
 
 test('verification links use a validated public origin and enforce HTTPS in production',()=>{assert.match(server,/const base=siteBase\(req\)/);assert.doesNotMatch(server,/String\(process\.env\.BASE_URL\|\|`\$\{req\.protocol\}:\/\/\$\{req\.get\('host'\)\}`\)/);assert.match(email,/secureInProduction/);assert.match(email,/u\.protocol==='https:'/);});
+
+
+test('hosted account verification is self-service only and offline notices remain neutral',()=>{
+  assert.match(server,/res\.locals\.automaticAccountVerification=isPostgresPreview/);
+  const route=server.slice(server.indexOf("app.post('/admin/customers/:id/approve-registration'"),server.indexOf("app.get('/admin/audit'"));
+  assert.match(route,/if\(isPostgresPreview\)return res\.sendStatus\(404\)/);
+  assert.ok(route.indexOf('if(isPostgresPreview)')<route.indexOf('approveCustomerRegistration('));
+  const customers=fs.readFileSync('views/admin/customers.ejs','utf8');
+  assert.match(customers,/typeof automaticAccountVerification!=='undefined'&&automaticAccountVerification/);
+  for(const locale of ['en','nl','fr','ar','ckb','kmr']){
+    const notice=registrationNotice(locale,false,true);
+    assert.notEqual(notice,registrationNotice(locale,false,false));
+    assert.equal(registrationNotice(locale,true,true),registrationNotice(locale,true,false));
+  }
+  assert.match(registrationNotice('en',false,true),/temporarily unavailable/);
+  assert.doesNotMatch(registrationNotice('en',false,true),/contact the store|agree a new password/i);
+});

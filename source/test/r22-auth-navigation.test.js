@@ -59,7 +59,7 @@ test('auth notices are not displayed as invalid-credentials errors',()=>{
  assert.match(loginTemplate,/typeof notice !== 'undefined'/);
  assert.match(loginTemplate,/role="status"><%= pageText\(notice\) %>/);
  assert.match(loginTemplate,/role="alert"[^>]*><%= pageText\(error\) %>/);
- assert.match(server,/notice:registrationNotice\(res\.locals\.locale,Boolean\(base\)\)/);
+ assert.match(server,/notice:registrationNotice\(res\.locals\.locale,Boolean\(base\),automaticOnly\)/);
 });
 
 test('registration with email disabled stays pending and preserves the checkout return target (executable handler)',async()=>{
