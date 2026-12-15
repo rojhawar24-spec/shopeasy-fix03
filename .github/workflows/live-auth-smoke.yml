@@ -6,7 +6,7 @@ permissions: {}
 jobs:
   public-browser-auth:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 15
     steps:
       - name: Install pinned browser QA runtime
         run: |
@@ -23,7 +23,7 @@ jobs:
           from playwright.sync_api import sync_playwright
           primary='https://shopeasy-fix03.vercel.app'
           secondary='https://shopeasy-fix0test3.vercel.app'
-          revision='e4622cb34cef'
+          revision='d5d5a89239ac'
           email='easyshop-release-auth-qa-'+secrets.token_hex(8)+'@example.invalid'
           password='S9!'+secrets.token_urlsafe(24)
           stage='browser launch'
