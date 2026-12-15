@@ -266,3 +266,20 @@ test('real PostgreSQL: one-shot refund submission and GET-only recovery after ac
 test('real PostgreSQL HTTP bank checkout: disabled method, guest ownership, immutable instructions, exact manual verification and stock lifecycle',()=>verifyBankTransferCheckoutHttp(core,run));
 test('real PostgreSQL HTTP Mollie checkout: persisted Bancontact/card plan, provider validation, guest access, settlement, failure and chargeback',()=>verifyMollieCheckoutHttp(core,run));
 test.after(async()=>{await connection.close();});
+
+// The production cleanup marker must be shared, not process-local. Only this
+// disposable CI database is changed; never touch customer or production rows.
+test('real PostgreSQL: hosted cleanup cooldown is shared and expiry checks remain independent',async()=>{
+  const key='__runtime_session_cleanup_at_ms';
+  const sid=await core.createSession(null,1000);
+  try{
+    await run('DELETE FROM settings WHERE key=?',[key]);
+    await Promise.all([core.cleanupSessions({sharedIntervalMs:300000}),core.cleanupSessions({sharedIntervalMs:300000})]);
+    const marker=await core.getSetting(key,'');
+    assert.ok(Number(marker)>0);
+    await run('UPDATE sessions SET expires_at=? WHERE id=?',[Date.now()-1,sid]);
+    await core.cleanupSessions({sharedIntervalMs:300000});
+    assert.equal(await core.getSetting(key,''),marker);
+    assert.equal(await core.getSession(sid),null,'expired session is not valid during cleanup cooldown');
+  }finally{await core.destroySession(sid);await run('DELETE FROM settings WHERE key=?',[key]);}
+});
