@@ -420,6 +420,52 @@ if (!isCloudflareWorker) {
   app.use(createStaticAssetCompression({ publicRoot: path.join(root, 'public'), isProd }));
   app.use(express.static(path.join(root,'public'),{index:false,maxAge:isProd?'7d':0}));
 }
+// Early middleware can reject a request before the database-backed storefront
+// locals below have been loaded (notably the global CSRF guard). Give shared
+// error-page templates safe defaults first; normal request locals overwrite them
+// once the request passes the security checks.
+app.use((req,res,next)=>{
+  const requestPath=typeof req.path==='string'&&req.path.startsWith('/')?req.path:'/';
+  const cookieLocale=String(req.cookies?.shop_lang||'');
+  const fallbackLocale=SUPPORTED_UI_LOCALES.includes(cookieLocale)?cookieLocale:getDefaultUiLocale(process.env.DEFAULT_LOCALE);
+  Object.assign(res.locals,{
+    storeName:storeNameFallback,
+    locale:fallbackLocale,
+    availableUiLocales:SUPPORTED_UI_LOCALES,
+    uiLocaleOptions:UI_LOCALE_OPTIONS,
+    csrf:'',
+    user:null,
+    isLoggedIn:false,
+    cartCount:0,
+    wishlistCount:0,
+    wishlistIds:new Set(),
+    supportEmail:'',
+    legalName:'',
+    businessAddress:'',
+    businessPhone:'',
+    enterpriseNumber:'',
+    vatNumber:'',
+    path:requestPath,
+    isAdminRoute:requestPath.startsWith('/admin'),
+    isCheckoutRoute:requestPath.startsWith('/checkout'),
+    canonicalBase:'',
+    seoCanonicalUrl:'',
+    seoAlternateLinks:[],
+    seoNoIndex:true,
+    returnTo:typeof req.originalUrl==='string'&&req.originalUrl?req.originalUrl:'/',
+    navCategories:[],
+    paymentMode:'cash_on_delivery',
+    checkoutCardEnabled:false,
+    bankTransferEnabled:false,
+    featureStoriesEnabled:true,
+    featureWishlistEnabled:true,
+    featureAutocompleteEnabled:true,
+    featureRelatedProductsEnabled:true,
+    appearance:normalizeAppearance(),
+    shopLogo:'/assets/logo.svg'
+  });
+  next();
+});
 // Assign a short reference before rate limiting or body parsing can reject the request.
 app.use((req,res,next)=>{ if(isCheckoutPost(req)) markCheckoutDiagnosticStage(req,'request-ingress'); next(); });
 // Apply the general ingress limit BEFORE parsing untrusted request bodies. Otherwise a
@@ -483,8 +529,14 @@ app.get('/uploads/:filename',uploadAssetLimiter,async(req,res,next)=>{
     const bytes=Buffer.from(asset.data);
     const headers={ 'Content-Type': asset.content_type, 'Cache-Control':'public, max-age=31536000, immutable', 'X-Content-Type-Options':'nosniff' };
     if (cacheKey) await cache.put(cacheKey,new Response(bytes,{status:200,headers}));
+    if(isPostgresPreview)res.set('Vercel-CDN-Cache-Control','public, s-maxage=3600');
     return res.status(200).type(asset.content_type).set('Cache-Control',headers['Cache-Control']).set('X-Content-Type-Options','nosniff').send(bytes);
-  } catch(error) { return next(error); }
+  } catch(error) {
+    // Image errors have no session or storefront dependency. Never render an
+    // HTML page or create a session to serve a failed image request.
+    logOperationalFailure('Public image read',error);
+    return res.status(isPostgresPreview?503:500).set('Cache-Control','no-store').end();
+  }
 });
 // Liveness answers only whether the process can serve requests. Dependency checks belong to readiness.
 app.get('/health',healthLimiter,(req,res)=>res.status(200).json({ok:true}));
@@ -561,52 +613,6 @@ app.use((req,res,next)=>{
 // Rate-limit admin traffic before session creation and settings/database lookups.
 // This keeps abusive admin requests from doing expensive personalized work first.
 app.use('/admin',adminLimiter);
-// Early middleware can reject a request before the database-backed storefront
-// locals below have been loaded (notably the global CSRF guard). Give shared
-// error-page templates safe defaults first; normal request locals overwrite them
-// once the request passes the security checks.
-app.use((req,res,next)=>{
-  const requestPath=typeof req.path==='string'&&req.path.startsWith('/')?req.path:'/';
-  const cookieLocale=String(req.cookies?.shop_lang||'');
-  const fallbackLocale=SUPPORTED_UI_LOCALES.includes(cookieLocale)?cookieLocale:getDefaultUiLocale(process.env.DEFAULT_LOCALE);
-  Object.assign(res.locals,{
-    storeName:storeNameFallback,
-    locale:fallbackLocale,
-    availableUiLocales:SUPPORTED_UI_LOCALES,
-    uiLocaleOptions:UI_LOCALE_OPTIONS,
-    csrf:'',
-    user:null,
-    isLoggedIn:false,
-    cartCount:0,
-    wishlistCount:0,
-    wishlistIds:new Set(),
-    supportEmail:'',
-    legalName:'',
-    businessAddress:'',
-    businessPhone:'',
-    enterpriseNumber:'',
-    vatNumber:'',
-    path:requestPath,
-    isAdminRoute:requestPath.startsWith('/admin'),
-    isCheckoutRoute:requestPath.startsWith('/checkout'),
-    canonicalBase:'',
-    seoCanonicalUrl:'',
-    seoAlternateLinks:[],
-    seoNoIndex:true,
-    returnTo:typeof req.originalUrl==='string'&&req.originalUrl?req.originalUrl:'/',
-    navCategories:[],
-    paymentMode:'cash_on_delivery',
-    checkoutCardEnabled:false,
-    bankTransferEnabled:false,
-    featureStoriesEnabled:true,
-    featureWishlistEnabled:true,
-    featureAutocompleteEnabled:true,
-    featureRelatedProductsEnabled:true,
-    appearance:normalizeAppearance(),
-    shopLogo:'/assets/logo.svg'
-  });
-  next();
-});
 app.use(checkoutDiagnosticStage('session-authentication'));
 app.use(attachAuth);
 // A password-authenticated Manager challenge is deliberately not a logged-in user session.
@@ -666,9 +672,9 @@ app.use(async(req,res,next)=>{
   if(!requestMaintenancePromise){
     lastRequestMaintenanceAt=Date.now();
     requestMaintenancePromise=(async()=>{
-      await cleanupSessions();
+      await cleanupSessions(isPostgresPreview?{sharedIntervalMs:5*60*1000}:{});
     })().catch(()=>{
-      lastRequestMaintenanceAt=0;
+      // Do not turn a database outage into a maintenance retry storm.
       console.error('[maintenance] session cleanup failed');
     }).finally(()=>{requestMaintenancePromise=null;});
   }
@@ -4494,6 +4500,12 @@ app.use((req,res)=>res.status(404).render('error',{title:'Page not found',messag
 app.use((err,req,res,next)=>{
   // Express must finish or close an already-started response; never send twice.
   if(res.headersSent)return next(err);
+  if(isPostgresPreview && (req.path==='/login'||req.path==='/register'||req.path==='/session/csrf') && (err?.code==='53300'||err?.code==='57P03'||/^08/.test(String(err?.code||''))||['ECONNRESET','ECONNREFUSED','ETIMEDOUT'].includes(err?.code))) {
+    logOperationalFailure('Authentication database temporarily unavailable',err);
+    res.set('Cache-Control','private, no-store');
+    if(req.path==='/session/csrf')return res.status(503).json({error:'Account service temporarily unavailable.'});
+    return res.status(503).render('error',{title:'Account service temporarily unavailable',message:'The store could not confirm your request. If you just registered, try signing in before creating another account. Please reopen the form and try again.',actionUrl:'/login',actionLabel:'Sign in'});
+  }
   // Public APIs can fail before the storefront view locals are available.
   // Return a bounded, machine-readable error without exception details.
   if(isJsonRequestPath(req)){
@@ -4649,9 +4661,13 @@ async function bootstrapManager(){
     throw error;
   }
 }
-await cleanupSessions();
-if(isPostgresPreview) lastRequestMaintenanceAt=Date.now();
-await bootstrapManager();
+// Hosted deployments must be provisioned by the operator before release.
+// Cold starts (including public image requests) must not perform account setup
+// or global write maintenance. Hosted cleanup runs on dynamic requests above.
+if(!isPostgresPreview){
+  await cleanupSessions();
+  await bootstrapManager();
+}
 const port=Number(process.env.PORT||3000);
 if (process.env.CLOUDFLARE_WORKER === '1') {
   // Required by Cloudflare's official Express httpServerHandler adapter.
