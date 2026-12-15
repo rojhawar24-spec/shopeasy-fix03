@@ -11,12 +11,12 @@ jobs:
       - name: Install pinned browser QA runtime
         run: |
           python3 -m pip install playwright==1.62.0
-          python3 -m playwright install --with-deps chromium
+          python3 -m playwright install chromium
       - name: Verify the promoted production revision using actual browser controls
         shell: bash
         run: |
           python3 - <<'PY'
-          import secrets, re
+          import secrets, re, threading, time
           from concurrent.futures import ThreadPoolExecutor
           from urllib.request import urlopen, Request
           from urllib.parse import urlsplit, urljoin
@@ -99,9 +99,11 @@ jobs:
                   login(page,primary,'Wrong!'+secrets.token_urlsafe(16),False)
                   print('PASS wrong password rejected',flush=True)
                   stage='discover storefront product images'
-                  assert page.goto(primary+'/shop',wait_until='load').status==200
-                  images=sorted(image_paths)[:6]
-                  assert images, 'No public product image fixture found'
+                  assert page.goto(primary+'/shop',wait_until='domcontentloaded').status==200
+                  sources=page.locator('main img[src^="/uploads/"]').evaluate_all('(imgs) => imgs.map(i => i.getAttribute("src"))')
+                  images=list(dict.fromkeys(x for x in sources if re.fullmatch(r'/uploads/[a-f0-9]{32}\.(webp|jpg|png)',x)))[:6]
+                  print('Public product image fixtures:',len(images),flush=True)
+                  assert len(images)==6, 'Expected six public product image fixtures'
                   stage='desktop login during bounded concurrent image requests'
                   def image_probe(path):
                       with urlopen(Request(urljoin(primary,path),headers={'User-Agent':'EasyShop release QA'}),timeout=15) as result:
@@ -109,14 +111,34 @@ jobs:
                           assert result.status==200 and content_type.startswith('image/')
                           result.read(2*1024*1024+1)
                           return result.status
-                  with ThreadPoolExecutor(max_workers=4) as executor:
-                      futures=[executor.submit(image_probe,path) for path in images]
-                      login(page,primary,password,True)
-                      statuses=[f.result(timeout=20) for f in futures]
+                  form=prepare(page,primary,'/login')
+                  form.locator('[name=email]').fill(email)
+                  form.locator('[name=password]').fill(password)
+                  start=threading.Event()
+                  stop=threading.Event()
+                  def image_worker(path):
+                      start.wait(timeout=10)
+                      results=[]
+                      while not stop.is_set() and len(results)<3:
+                          results.append(image_probe(path))
+                      return results
+                  with ThreadPoolExecutor(max_workers=6) as executor:
+                      futures=[executor.submit(image_worker,path) for path in images]
+                      start.set()
+                      try:
+                          submit(page,form,'/login',303)
+                          page.wait_for_url('**/account',wait_until='domcontentloaded')
+                          assert page.locator('.account-email strong').inner_text()==email
+                          assert page.locator('form[action="/login"]').count()==0
+                      finally:
+                          stop.set()
+                      results=[f.result(timeout=20) for f in futures]
+                  assert all(results),'Every fixture must be requested during the login test'
+                  statuses=[status for group in results for status in group]
                   assert not asset_errors, 'Product image failed during real browser load'
                   assert all(status==200 for status in statuses)
                   print('PASS desktop login and authenticated account',flush=True)
-                  print('PASS bounded concurrent public images:',len(statuses),'of',len(images),flush=True)
+                  print('PASS bounded concurrent public image requests:',len(statuses),'across',len(images),'distinct fixtures',flush=True)
                   stage='customer cannot access manager dashboard'
                   denied=page.goto(primary+'/admin',wait_until='domcontentloaded')
                   assert denied.status==403
