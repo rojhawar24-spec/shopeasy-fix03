@@ -27,3 +27,15 @@ test('both authentication forms use the existing same-origin CSRF refresh mechan
   assert.match(template,/<form[^>]*action="\/login"[^>]*data-refresh-csrf/);
   assert.match(template,/name="_csrf"/);
 });
+
+test('hosted cold start does not bootstrap accounts or run global cleanup and image failures never render EJS',()=>{
+  const server=readFileSync(new URL('../src/server.js',import.meta.url),'utf8');
+  const db=readFileSync(new URL('../src/database.js',import.meta.url),'utf8');
+  assert.match(db,/max:isPostgresPreview\?2:3/);
+  assert.match(db,/idleTimeoutMillis:isPostgresPreview\?1000:5000/);
+  assert.match(server,/if\(!isPostgresPreview\)\{\s*await cleanupSessions\(\);\s*await bootstrapManager\(\);/);
+  assert.match(server,/cleanupSessions\(isPostgresPreview\?\{sharedIntervalMs:5\*60\*1000\}:\{\}\)/);
+  assert.ok(server.indexOf('// Early middleware can reject a request')<server.indexOf("app.get('/uploads/:filename'"));
+  assert.match(server,/Vercel-CDN-Cache-Control/);
+  assert.match(server,/return res.status\(isPostgresPreview\?503:500\).set\('Cache-Control','no-store'\).end\(\);/);
+});
