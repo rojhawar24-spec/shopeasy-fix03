@@ -163,15 +163,18 @@ test('order notification email stays skipped when Resend configuration is absent
 });
 
 
-test('order email features are explicitly opt-in and the database query enforces daily/idempotent caps',()=>{
+test('hosted order confirmations default on, local sends and status updates are opt-in, and database delivery caps remain enforced',()=>{
   const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
   const server=fs.readFileSync(path.join(root,'src/server.js'),'utf8');
   const dbSource=fs.readFileSync(path.join(root,'src/db.js'),'utf8');
   const env=fs.readFileSync(path.join(root,'.env.example'),'utf8');
   assert.match(env,/^ORDER_CONFIRMATION_EMAILS=0$/m);
   assert.match(env,/^ORDER_STATUS_EMAILS=0$/m);
-  assert.match(server,/process\.env\.ORDER_CONFIRMATION_EMAILS==='1'/);
-  assert.match(server,/process\.env\.ORDER_STATUS_EMAILS==='1'/);
+  const rules=fs.readFileSync(path.join(root,'src/order-email-delivery-rules.js'),'utf8');
+  assert.match(server,/orderNotificationEnabled\(eventType,\{hosted:isPostgresPreview,environment:process\.env\.VERCEL_ENV,confirmationFlag:process\.env\.ORDER_CONFIRMATION_EMAILS,statusFlag:process\.env\.ORDER_STATUS_EMAILS\}\)/);
+  assert.match(rules,/if\(hosted&&environment!=='production'\)return false/);
+  assert.match(rules,/confirmationFlag==='1'\|\|\(hosted&&environment==='production'&&confirmationFlag===undefined\)/);
+  assert.match(rules,/eventType==='status'&&statusFlag==='1'/);
   assert.match(server,/ORDER_EMAIL_DAILY_LIMIT/);
   assert.match(dbSource,/UNIQUE\(order_id,\s*event_key\)/);
   const claimSource=dbSource.slice(dbSource.indexOf('export async function claimOrderEmailDelivery'),dbSource.indexOf('export async function finishOrderEmailDelivery'));
