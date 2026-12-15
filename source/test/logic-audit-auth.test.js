@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import crypto from 'node:crypto';
+import {passwordValidationIssue} from '../src/security.js';
 import { verifyPassword, DUMMY_PASSWORD_HASH } from '../src/password-hashing.js';
 const read=p=>fs.readFileSync(new URL('../'+p,import.meta.url),'utf8');
 const database=read('src/db.js'),server=read('src/server.js');
@@ -18,7 +19,7 @@ function route(path,context){
  assert.ok(start>=0&&end>start);
  let handler;
  const app={post(_path,...handlers){handler=handlers.at(-1);}};
- vm.runInNewContext(server.slice(start,end+4),{app,loginLimiter(){},registerLimiter(){},passwordResetLimiter(){},...context});
+ vm.runInNewContext(server.slice(start,end+4),{app,loginLimiter(){},registerLimiter(){},passwordResetLimiter(){},passwordValidationIssue,...context});
  return handler;
 }
 function response(){

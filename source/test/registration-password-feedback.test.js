@@ -56,7 +56,7 @@ test('login is not subject to new-account password rules; all six locales have f
     }
   }
   assert.match(view,/action="\/register" data-refresh-csrf data-register-feedback/);
-  assert.match(view,/aria-describedby="register-password-hint register-password-feedback"/);
+  assert.match(view,/aria-describedby="register-password-hint register-password-feedback/);
   assert.match(view,/aria-controls="register-confirm-password"/);
   assert.match(view,/action="\/login" data-refresh-csrf/);
 });

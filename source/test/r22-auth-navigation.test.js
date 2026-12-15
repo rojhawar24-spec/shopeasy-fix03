@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import {authDestination,managerMustCompleteMfa} from '../src/auth-navigation.js';
 import {registrationNotice} from '../src/registration-copy.js';
+import {passwordValidationIssue} from '../src/security.js';
 
 const server=readFileSync(new URL('../src/server.js',import.meta.url),'utf8');
 const loginTemplate=readFileSync(new URL('../views/login.ejs',import.meta.url),'utf8');
@@ -16,7 +17,7 @@ function routeCallback(prefix,terminator, context){
  const end=server.indexOf(terminator,start+prefix.length);
  assert.ok(end>start,`Missing route terminator: ${prefix}`);
  const inner=server.slice(start+prefix.length,end);
- return vm.runInNewContext(`(async (req,res)=>{${inner}\n})`,context,{timeout:2000});
+ return vm.runInNewContext(`(async (req,res)=>{${inner}\n})`,{passwordValidationIssue,...context},{timeout:2000});
 }
 
 const redirections=[
