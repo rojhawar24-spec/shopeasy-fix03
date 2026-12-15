@@ -3,8 +3,27 @@ import {compileLegacyQuery} from './legacy-query.mjs';
 
 // Explicit opt-in bridge for staging integration tests, not a production switch.
 // The caller owns the pool, its credentials and its shutdown lifecycle.
+// pg emits connection errors outside an active query, especially after an idle
+// serverless instance resumes. Without listeners EventEmitter can terminate the
+// Node process. Never log the driver error object or credentials, never retry a
+// write with an unknown outcome, and let pg evict its failed clients.
+const guardedPools = new WeakSet();
+function guardPoolConnectionErrors(pool) {
+  if (typeof pool.on !== 'function' || guardedPools.has(pool)) return;
+  guardedPools.add(pool);
+  pool.on('error', () => {
+    console.warn('[postgres] Idle database connection failed; pool will discard it.');
+  });
+  pool.on('connect', client => {
+    client.on('error', () => {
+      console.warn('[postgres] Database client connection failed; pending operations may fail.');
+    });
+  });
+}
+
 export function createLegacyBridge(pool, {runtime = false} = {}) {
   const native = createPostgresAdapter(pool);
+  if (runtime) guardPoolConnectionErrors(pool);
   function compile(input) {
     return typeof input === 'string' ? compileLegacyQuery(input, [], {runtime}) : compileLegacyQuery(input.sql,input.args ?? [], {runtime});
   }
