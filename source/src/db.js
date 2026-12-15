@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import { createSettingsBatcher } from '../postgres/settings-batcher.mjs';
 import { giftCardHash, generateGiftCardCode, validGiftCardCode, giftCardCanCover } from './gift-cards.js';
-import { db, execute, executeMultiple, getRow, getRows, run, isPostgresStaging, isLocalSqliteDatabase, retryStartupDatabaseOperation } from './database.js';
+import { db, execute, executeMultiple, getRow, getRows, run, isPostgresStaging, isPostgresPreview, isLocalSqliteDatabase, retryStartupDatabaseOperation } from './database.js';
 import { normalizeProductDiscountPercent, applyPercentDiscountCents, requirePurchaseCostCents, safeMinorUnitsAdd, safeMinorUnitsMultiply, safePercentOfMinorUnits } from './pricing.js';
 import { isValidPhone, isValidCurrency, currencyMinorUnitFactor, currencyMinorUnitDigits } from './security.js';
 import { CURRENCY_SENSITIVE_COUPON_WHERE } from './settings-inputs.js';
@@ -826,7 +826,9 @@ if ((await getSetting('legacy_storewide_discount_migrated','0')) !== '1') {
 const slugify = (value) => value.toLowerCase().trim().replace(/[^a-z0-9\s-]/g, '').replace(/[\s-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80);
 const escapeLike = value => String(value ?? '').replace(/!/g,'!!').replace(/%/g,'!%').replace(/_/g,'!_');
 
-if (isPostgresStaging) {
+// Hosted PostgreSQL is provisioned before release; do not query or seed settings
+// on each cold start. Disposable PostgreSQL CI still exercises provisioning.
+if (isPostgresStaging && !isPostgresPreview) {
   const defaults = new Map([
     ['store_name',getStoreName(process.env.STORE_NAME)],
     ['market_setup_mode','standard'],
@@ -845,7 +847,7 @@ if (isPostgresStaging) {
   if(missing.length) {
     await db.batch(missing.map(([key,value])=>({sql:'INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO NOTHING',args:[key,value]})),'write');
   }
- } else {
+ } else if (!isPostgresStaging) {
 const {getRow,run}=startupOperations;
 const upsertSetting=(key,value)=>run('INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO NOTHING',[key,value]);
 if (!await getRow('SELECT 1 FROM settings WHERE key=?',['store_name'])) await upsertSetting('store_name', getStoreName(process.env.STORE_NAME));
@@ -870,10 +872,10 @@ for (const key of ['bank_contact_name','bank_contact_email','bank_contact_phone'
 
 }
 
-if (process.env.SEED_DEMO_DATA === 'true' && Number((await getRow('SELECT COUNT(*) AS c FROM categories')).c) === 0) {
+if (!isPostgresPreview && process.env.SEED_DEMO_DATA === 'true' && Number((await getRow('SELECT COUNT(*) AS c FROM categories')).c) === 0) {
   for (const name of ['New arrivals', 'Accessories', 'Clothing', 'Home', 'Technology']) await run('INSERT INTO categories(name,slug) VALUES(?,?)',[name,slugify(name)]);
 }
-if (process.env.SEED_DEMO_DATA === 'true' && Number((await getRow('SELECT COUNT(*) AS c FROM products')).c) === 0) {
+if (!isPostgresPreview && process.env.SEED_DEMO_DATA === 'true' && Number((await getRow('SELECT COUNT(*) AS c FROM products')).c) === 0) {
   const category = async (slug) => (await getRow('SELECT id FROM categories WHERE slug=?',[slug]))?.id || null;
   const insert = `INSERT INTO products(name,slug,short_description,description,image_url,price_cents,sale_price_cents,sale_start,sale_end,sku,stock,category_id,tags,featured,active) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`;
   const start = new Date(Date.now() - 2 * 86400000).toISOString();
@@ -884,16 +886,36 @@ if (process.env.SEED_DEMO_DATA === 'true' && Number((await getRow('SELECT COUNT(
   await run(insert,['Studio Cable Kit','studio-cable-kit','An organized kit for everyday devices.','A compact cable kit for home and travel organization.','/assets/product-4.svg',2490,null,null,null,'STUDIO-004',18,await category('electronics'),'desk,tech',1,1]);
 }
 
-export async function cleanupSessions() {
+// The hosted runtime shares a cooldown across instances. Expiration itself is
+// still enforced at session/token lookup; cleanup only purges obsolete rows.
+export async function cleanupSessions({sharedIntervalMs=0}={}) {
   const now=Date.now(), idleMs=2*60*60*1000, absoluteMs=30*24*60*60*1000, loginWindowMs=15*60*1000;
   if(isPostgresStaging){
-    // One transaction rather than four independently serialized transactions.
-    await db.batch([
+    const statements=[
       {sql:'DELETE FROM sessions WHERE expires_at<=? OR (last_activity_at>0 AND last_activity_at<=?) OR (absolute_expires_at>0 AND absolute_expires_at<=?)',args:[now,now-idleMs,now]},
       {sql:'DELETE FROM account_login_limits WHERE window_started_at_ms<=? AND blocked_until_ms<=?',args:[now-loginWindowMs,now]},
       {sql:'DELETE FROM email_verification_tokens WHERE expires_at_ms<=?',args:[now]},
       {sql:'DELETE FROM password_reset_tokens WHERE expires_at_ms<=?',args:[now]}
-    ],'write');
+    ];
+    if(!sharedIntervalMs){await db.batch(statements,'write');return;}
+    if(!Number.isSafeInteger(sharedIntervalMs)||sharedIntervalMs<60000||sharedIntervalMs>3600000)throw new TypeError('Invalid cleanup interval');
+    const key='__runtime_session_cleanup_at_ms';
+    const recent=value=>{
+      const last=Number(value);
+      return Number.isSafeInteger(last)&&last>0&&now>=last&&now-last<sharedIntervalMs;
+    };
+    if(recent((await getRow('SELECT value FROM settings WHERE key=?',[key]))?.value))return;
+    // The existing PostgreSQL write transaction serializes this recheck and
+    // marker update with cleanup. If a statement fails, the marker rolls back.
+    const tx=await db.transaction('write');
+    try{
+      const current=await tx.execute({sql:'SELECT value FROM settings WHERE key=?',args:[key]});
+      if(!recent(current.rows[0]?.value)){
+        for(const statement of statements)await tx.execute(statement);
+        await tx.execute({sql:'INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value',args:[key,String(Date.now())]});
+      }
+      await tx.commit();
+    }finally{await tx.close();}
     return;
   }
   await run('DELETE FROM sessions WHERE expires_at<=? OR (last_activity_at>0 AND last_activity_at<=?) OR (absolute_expires_at>0 AND absolute_expires_at<=?)',[now,now-idleMs,now]);
