@@ -66,7 +66,8 @@ jobs:
                   assert page.locator('.account-email strong').inner_text()==email
                   assert page.locator('form[action="/login"]').count()==0
               else:
-                  assert page.locator('#auth-error').is_visible()
+                  page.locator('#auth-error').wait_for(state='visible',timeout=15000)
+                  assert page.locator('#auth-error').inner_text().strip()
           try:
               with sync_playwright() as pw:
                   browser=pw.chromium.launch()
@@ -83,6 +84,7 @@ jobs:
                   form.locator('[name=termsAccepted]').check()
                   assert form.evaluate('(form) => form.checkValidity()')
                   submit(page,form,'/register',200)
+                  page.locator('form[action="/login"]').wait_for(state='visible',timeout=15000)
                   assert page.locator('form[action="/login"]').count()==1
                   assert not page.locator('#auth-error').count()
                   print('PASS desktop registration, exact revision and stale CSRF refresh',flush=True)
