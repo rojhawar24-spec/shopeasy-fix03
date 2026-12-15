@@ -64,7 +64,7 @@ test('malformed checkout destination is rejected before pricing or session mutat
 test('API 404 and early request failures use JSON without requiring EJS locals',()=>{
  const handlers=[],logs=[];const app={use(fn){handlers.push(fn);}};
  const code=read('function isJsonRequestPath(req)', '\nasync function bootstrapManager()');
- vm.runInNewContext(code,{app,logOperationalFailure:(...args)=>logs.push(args)});
+ vm.runInNewContext(code,{app,isPostgresPreview:true,logOperationalFailure:(...args)=>logs.push(args)});
  const [notFound,,errorHandler]=handlers;
  let nextCalls=0;const next=()=>nextCalls++;
  const a=response();notFound({path:'/api/missing'},a.res,next);assert.equal(a.record.status,404);
@@ -73,6 +73,22 @@ test('API 404 and early request failures use JSON without requiring EJS locals',
  }
  const started=response();started.res.headersSent=true;errorHandler(Error('stream'),{path:'/api/search'},started.res,next);assert.equal(nextCalls,1);
  assert.equal(logs.length,1);
+});
+test('hosted account database overload returns actionable 503 without leaking private errors',()=>{
+ const handlers=[],logs=[];const app={use(fn){handlers.push(fn);}};
+ const code=read('function isJsonRequestPath(req)', '\nasync function bootstrapManager()');
+ vm.runInNewContext(code,{app,isPostgresPreview:true,logOperationalFailure:(...args)=>logs.push(args)});
+ const errorHandler=handlers.at(-1),next=()=>{throw Error('must not fall through');};
+ const error=Object.assign(Error('private connection details'),{code:'53300'});
+ const csrf=response();errorHandler(error,{path:'/session/csrf'},csrf.res,next);
+ assert.equal(csrf.record.status,503);assert.equal(csrf.record.headers['Cache-Control'],'private, no-store');assert.ok(!csrf.record.body.error.includes('private connection details'));
+ for(const path of ['/login','/register']){
+  const r=response();r.res.render=(view,body)=>{r.record.view=view;r.record.body=body;return r.res;};
+  errorHandler(error,{path},r.res,next);
+  assert.equal(r.record.status,503);assert.equal(r.record.view,'error');assert.equal(r.record.headers['Cache-Control'],'private, no-store');
+  assert.equal(r.record.body.actionUrl,'/login');assert.ok(!r.record.body.message.includes('private connection details'));
+ }
+ assert.equal(logs.length,3);
 });
 test('settings read-back schedules all keys before waiting and still rejects mismatches',async()=>{
  const start=source.indexOf('await Promise.all(settingsEntries.map(async');
