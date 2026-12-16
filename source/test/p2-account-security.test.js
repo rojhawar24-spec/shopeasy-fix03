@@ -7,7 +7,7 @@ const db=fs.readFileSync('src/db.js','utf8');
 const auth=fs.readFileSync('src/auth.js','utf8');
 const email=fs.readFileSync('src/services/email.js','utf8');
 const lookup=fs.readFileSync('views/order-lookup.ejs','utf8');
-test('registration stays pending and issues hashed 24-hour verification tokens only when Resend is enabled',()=>{
+test('legacy registration stays pending and issues hashed 24-hour verification tokens only when Resend is enabled',()=>{
   const register=server.slice(server.indexOf("app.post('/register'"),server.indexOf("app.get('/verify-email'"));
   assert.match(register,/createEmailVerificationToken\(userId,tokenHash,Date\.now\(\)\+24\*60\*60\*1000\)/);
   assert.match(register,/createHash\('sha256'\)\.update\(token\)\.digest\('hex'\)/);
@@ -15,7 +15,8 @@ test('registration stays pending and issues hashed 24-hour verification tokens o
   assert.match(register,/if\(emailConfigured\)[\s\S]*sendEmailVerificationEmail/);
   assert.match(db,/CREATE TABLE IF NOT EXISTS email_verification_tokens/);
   assert.ok(register.includes("createUser(email,passwordHash,'customer',fullName,new Date().toISOString(),false)"),'legacy non-hosted verification retains the pending registration path');
-  assert.doesNotMatch(register,/await login\(/,'a registration response must never authenticate its caller');
+  assert.match(register,/if\(hostedSignup\)\s*\{[\s\S]*?await login\(req,res,userId,true,Object\.freeze\(\{passwordHash,email,role:'customer'\}\)\)/,'only hosted creation may issue a session bound to the inserted customer credentials');
+  assert.ok(register.indexOf('if(await getUserAuthByEmail(email)) return finishRegistration()')<register.indexOf('await login(req,res,userId'),'duplicate check must precede session creation');
 });
 test('verification requires a read-only challenge followed by token and original password with one-time CAS',()=>{
   const get=server.slice(server.indexOf("app.get('/verify-email'"),server.indexOf("app.post('/verify-email'"));
@@ -28,11 +29,12 @@ test('verification requires a read-only challenge followed by token and original
   assert.match(db,/Number\(row\.expires_at_ms\)<=Date\.now\(\)/);
 });
 test('resend verification has IP and per-account cooldown with a generic response',()=>{assert.match(server,/emailVerificationResendLimiter/);assert.match(db,/now-Number\(existing\.latest\)<60_000/);assert.match(server,/notice:registrationNotice\(res\.locals\.locale,Boolean\(base\),hostedSignup\)/);});
-test('registration duplicate and password reset responses do not disclose account existence',()=>{
+test('legacy registration, hosted duplicate fallback and password reset use neutral notices',()=>{
   const register=server.slice(server.indexOf("app.post('/register'"),server.indexOf("app.get('/verify-email'"));
   assert.match(register,/const base=emailConfigured\?siteBase\(req\):''/);
   assert.match(register,/const notice=registrationNotice\(res\.locals\.locale,Boolean\(base\),hostedSignup\)/);
-  assert.equal((register.match(/return finishRegistration\(\);/g)||[]).length,3,'new registrations, known duplicates and uniqueness races must use the same neutral response');
+  assert.equal((register.match(/return finishRegistration\(\);/g)||[]).length,3,'legacy registrations, known duplicates and uniqueness races use the neutral response');
+  assert.match(register,/if\(hostedSignup\)\s*\{[\s\S]*?return res\.redirect\(303,registrationLocals\.next\)/);
   assert.match(register,/const finishRegistration=async\(\)=>\{[\s\S]*?await finishAccountEmail\(mailTask,\{hosted:hostedSignup\}\)[\s\S]*?return render\(res,'login',\{\.\.\.registrationLocals,mode:'login',fullName:'',notice\}\)/);
   assert.match(registrationNotice('en',true),/^If this email address can be used, check your inbox/);
   assert.match(registrationNotice('en',false),/^If this email address can be used, contact the store to verify your identity and privately agree a new password/);

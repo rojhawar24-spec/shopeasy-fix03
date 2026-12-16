@@ -2045,14 +2045,27 @@ app.post('/register',registerLimiter,async(req,res)=>{
       ? await createUser(email,passwordHash,'customer',fullName,new Date().toISOString(),false,{requireEmailVerification:false})
       : await createUser(email,passwordHash,'customer',fullName,new Date().toISOString(),false);
   } catch(error) {
-    if(error?.code==='SQLITE_CONSTRAINT_UNIQUE'||/unique constraint/i.test(String(error?.message||''))) return finishRegistration();
+    if(error?.code==='SQLITE_CONSTRAINT_UNIQUE'||error?.code==='23505'||/unique constraint/i.test(String(error?.message||''))) return finishRegistration();
     logOperationalFailure('Customer account creation',error);
     return res.status(503).render('login',{...registrationLocals,error:'We could not create your account right now. Please try again shortly.'});
   }
-  // Hosted customers can sign in using their password immediately; email ownership
-  // is deliberately not asserted. Legacy non-hosted installs keep their previous
-  // verification mode. Neither path overwrites an existing account or signs in
-  // a caller solely on the strength of the registration form.
+  // Only the just-created hosted customer may receive an authenticated session.
+  // The proof is bound to the exact newly inserted id, password hash, email and
+  // customer role; createAuthenticatedSession checks these atomically in the DB.
+  // Known duplicates and uniqueness races returned above without authenticating.
+  // An unverified email is never marked verified by password-based signup.
+  if(hostedSignup) {
+    try {
+      await login(req,res,userId,true,Object.freeze({passwordHash,email,role:'customer'}));
+    } catch(error) {
+      // The account may already be committed. Do not retry creation or claim
+      // that the session exists. Let the customer sign in using their password.
+      logOperationalFailure('Customer registration session creation',error);
+      return res.status(503).render('login',{...registrationLocals,mode:'login',fullName:'',error:'Your account was found, but sign-in could not be completed. Please try again.'});
+    }
+    return res.redirect(303,registrationLocals.next);
+  }
+  // Existing non-hosted installations retain the verification/pending workflow.
   if(emailConfigured) {
     // Do not mint a live verification token if there is no safe public origin.
     // The account remains pending and can be sent a link after BASE_URL is corrected.

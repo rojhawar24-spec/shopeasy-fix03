@@ -1,4 +1,5 @@
-// Public registration has the same outcome for new and existing addresses.
+// Pending/legacy registration and duplicate-address fallback use neutral notices.
+// A newly created hosted customer is signed in directly via a credential-bound session.
 // An offline shop can approve a pending customer only after identity verification
 // and replacement of the pending password through the Manager workflow.
 const notices = {

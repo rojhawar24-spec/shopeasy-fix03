@@ -246,41 +246,63 @@ test('anonymous wishlist action returns to the exact product or listing after si
 });
 
 
-test('hosted signup creates a password-access customer without verification, even with mail available, and never overwrites duplicates',async()=>{
+test('hosted signup logs in only the newly inserted customer, preserving the safe next path and never overwriting duplicates',async()=>{
  const calls=[];
- let existing=false;
+ let outcome='new';
  const context={
   cleanText:(v,n)=>String(v??'').trim().slice(0,n),
-  isStrongEnoughPassword:v=>typeof v==='string'&&v.length>=8&&v.length<=200,
   authDestination,registrationNotice,
   emailEnabled:()=>{throw Error('hosted signup must not consult email transport')},
   siteBase:()=>{throw Error('hosted signup must not build verification link')},
   hashPassword:async()=> 'stored-hash',
-  getUserAuthByEmail:async()=>existing?{id:1}:null,
-  createUser:async(email,hash,role,name,time,verified,options)=>{calls.push({kind:'create',role,verified,required:options.requireEmailVerification});return 41;},
+  getUserAuthByEmail:async()=>outcome==='duplicate'?{id:1}:null,
+  createUser:async(email,hash,role,name,time,verified,options)=>{
+   calls.push({kind:'create',email,hash,role,verified,required:options.requireEmailVerification});
+   if(outcome==='race')throw Object.assign(new Error('duplicate key'),{code:'23505'});
+   return 41;
+  },
   createEmailVerificationToken:()=>{throw Error('no signup verification tokens')},
   sendEmailVerificationEmail:()=>{throw Error('no signup email')},
   finishAccountEmail:()=>{throw Error('no signup mail task')},
-  login:()=>{throw Error('signup alone is not session authentication')},
+  login:async(req,res,id,rememberMe,proof)=>{
+    calls.push({kind:'session',id,rememberMe,proof:{...proof},frozen:Object.isFrozen(proof)});
+    if(outcome==='session-failure')throw new Error('test session failure');
+  },
   render:(res,view,model)=>{calls.push({kind:'render',view,model});return res;},
   logOperationalFailure:()=>{}
  };
  const handler=routeCallback("app.post('/register',registerLimiter,async(req,res)=>{","\n});\napp.get('/verify-email'",context);
- const res={locals:{locale:'en',hostedPasswordSignup:true},status:()=>res,render:()=>res};
+ const res={locals:{locale:'en',hostedPasswordSignup:true},
+  status(code){calls.push({kind:'status',code});return res;},
+  render(view,model){calls.push({kind:'render',view,model});return res;},
+  redirect(code,target){calls.push({kind:'redirect',code,target});return res;}
+ };
  const body={email:'hosted@example.test',fullName:'Test',password:'H8k6V2pR',confirmPassword:'H8k6V2pR',termsAccepted:'on',next:'/checkout'};
  await handler({body},res);
- assert.deepEqual(calls.map(x=>x.kind),['create','render']);
- assert.equal(calls[0].role,'customer');
- assert.equal(calls[0].verified,false);
- assert.equal(calls[0].required,false);
- assert.equal(calls[1].model.mode,'login');
- assert.equal(calls[1].model.next,'/checkout');
- assert.equal(calls[1].model.notice,registrationNotice('en',false,true));
- const firstNotice=calls[1].model.notice;
- calls.length=0;existing=true;
+ assert.deepEqual(calls.map(x=>x.kind),['create','session','redirect']);
+ assert.deepEqual(calls[0],{kind:'create',email:body.email,hash:'stored-hash',role:'customer',verified:false,required:false});
+ assert.deepEqual(calls[1],{kind:'session',id:41,rememberMe:true,proof:{passwordHash:'stored-hash',email:body.email,role:'customer'},frozen:true});
+ assert.deepEqual(calls[2],{kind:'redirect',code:303,target:'/checkout'});
+ calls.length=0;
+ await handler({body:{...body,next:'https://outside.example'}},res);
+ assert.deepEqual(calls.at(-1),{kind:'redirect',code:303,target:'/account'});
+ calls.length=0;outcome='duplicate';
  await handler({body},res);
  assert.deepEqual(calls.map(x=>x.kind),['render']);
- assert.equal(calls[0].model.notice,firstNotice);
+ assert.equal(calls[0].model.mode,'login');
+ assert.equal(calls[0].model.notice,registrationNotice('en',false,true));
+ assert.equal(calls[0].model.next,'/checkout');
+ calls.length=0;outcome='race';
+ await handler({body},res);
+ assert.deepEqual(calls.map(x=>x.kind),['create','render']);
+ assert.equal(calls[1].model.notice,registrationNotice('en',false,true));
+ calls.length=0;outcome='session-failure';
+ await handler({body},res);
+ assert.deepEqual(calls.map(x=>x.kind),['create','session','status','render']);
+ assert.equal(calls[2].code,503);
+ assert.equal(calls[3].model.mode,'login');
+ assert.match(calls[3].model.error,/sign-in could not be completed/);
+ assert.equal(calls[3].model.next,'/checkout');
 });
 
 test('hosted obsolete verification resend cannot send an email or mint a token',async()=>{
