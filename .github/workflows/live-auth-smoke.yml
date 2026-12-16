@@ -23,7 +23,7 @@ jobs:
           from playwright.sync_api import sync_playwright
           primary='https://shopeasy-fix03.vercel.app'
           secondary='https://shopeasy-fix0test3.vercel.app'
-          revision='2f7b567d60cf'
+          revision='d8d358e891bf'
           email='easyshop-release-auth-qa-'+secrets.token_hex(8)+'@example.invalid'
           password='S9!'+secrets.token_urlsafe(24)
           stage='browser launch'
@@ -63,6 +63,7 @@ jobs:
               assert refresh.value.status==200
               assert post.value.status==status
               page.wait_for_load_state('domcontentloaded')
+              return post.value
           def login(page,base,secret,valid):
               form=prepare(page,base,'/login')
               form.locator('[name=email]').fill(email)
@@ -178,11 +179,14 @@ jobs:
                   assert len(posts)==0
                   print('PASS short/common/repeated/mismatch feedback, both show/hide buttons, invalid submits blocked locally',flush=True)
                   stage='desktop registration and stale CSRF recovery'
-                  submit(page,form,'/register',303)
-                  page.wait_for_url('**/account',wait_until='domcontentloaded')
+                  response=submit(page,form,'/register',303)
+                  assert response.header_value('location')=='/'
+                  page.wait_for_url(lambda url: urlsplit(url).path=='/',wait_until='domcontentloaded')
+                  assert urlsplit(page.url).path=='/'
+                  assert page.goto(primary+'/account',wait_until='domcontentloaded').status==200
                   assert page.locator('.account-email strong').inner_text()==email
                   assert page.locator('form[action="/login"]').count()==0
-                  print('PASS desktop registration automatically signs in the new customer',flush=True)
+                  print('PASS desktop registration automatically signs in and lands on the homepage',flush=True)
                   stage='automatic session revocation and duplicate signup safety'
                   with page.expect_response(lambda r:r.request.method=='POST' and urlsplit(r.url).path=='/logout') as first_logout:
                       page.locator('form[action="/logout"] button:visible').first.click()
@@ -281,11 +285,14 @@ jobs:
                   form.locator('[name=password]').fill(password)
                   form.locator('[name=confirmPassword]').fill(password)
                   form.locator('[name=termsAccepted]').check()
-                  submit(page,form,'/register',303)
-                  page.wait_for_url('**/account',wait_until='domcontentloaded')
+                  response=submit(page,form,'/register',303)
+                  assert response.header_value('location')=='/'
+                  page.wait_for_url(lambda url: urlsplit(url).path=='/',wait_until='domcontentloaded')
+                  assert urlsplit(page.url).path=='/'
+                  assert page.goto(secondary+'/account',wait_until='domcontentloaded').status==200
                   assert page.locator('.account-email strong').inner_text()==email
                   assert page.locator('form[action="/login"]').count()==0
-                  print('PASS mobile registration automatically signs in on second public domain',flush=True)
+                  print('PASS mobile registration automatically signs in and lands on the homepage on second public domain',flush=True)
                   with page.expect_response(lambda r:r.request.method=='POST' and urlsplit(r.url).path=='/logout') as last_logout:
                       page.locator('form[action="/logout"] button:visible').first.click()
                   assert last_logout.value.status==303
