@@ -34,7 +34,7 @@ test('legacy registration, hosted duplicate fallback and password reset use neut
   assert.match(register,/const base=emailConfigured\?siteBase\(req\):''/);
   assert.match(register,/const notice=registrationNotice\(res\.locals\.locale,Boolean\(base\),hostedSignup\)/);
   assert.equal((register.match(/return finishRegistration\(\);/g)||[]).length,3,'legacy registrations, known duplicates and uniqueness races use the neutral response');
-  assert.match(register,/if\(hostedSignup\)\s*\{[\s\S]*?return res\.redirect\(303,registrationLocals\.next\)/);
+  assert.match(register,/if\(hostedSignup\)\s*\{[\s\S]*?return res\.redirect\(303,registrationLocals\.next==='\/account'\?'\/':registrationLocals\.next\)/);
   assert.match(register,/const finishRegistration=async\(\)=>\{[\s\S]*?await finishAccountEmail\(mailTask,\{hosted:hostedSignup\}\)[\s\S]*?return render\(res,'login',\{\.\.\.registrationLocals,mode:'login',fullName:'',notice\}\)/);
   assert.match(registrationNotice('en',true),/^If this email address can be used, check your inbox/);
   assert.match(registrationNotice('en',false),/^If this email address can be used, contact the store to verify your identity and privately agree a new password/);

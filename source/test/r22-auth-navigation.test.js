@@ -283,9 +283,14 @@ test('hosted signup logs in only the newly inserted customer, preserving the saf
  assert.deepEqual(calls[0],{kind:'create',email:body.email,hash:'stored-hash',role:'customer',verified:false,required:false});
  assert.deepEqual(calls[1],{kind:'session',id:41,rememberMe:true,proof:{passwordHash:'stored-hash',email:body.email,role:'customer'},frozen:true});
  assert.deepEqual(calls[2],{kind:'redirect',code:303,target:'/checkout'});
+ for(const next of [undefined,'','/account','https://outside.example','/admin/settings','//evil.example']){
+  calls.length=0;
+  await handler({body:{...body,next}},res);
+  assert.deepEqual(calls.at(-1),{kind:'redirect',code:303,target:'/'});
+ }
  calls.length=0;
- await handler({body:{...body,next:'https://outside.example'}},res);
- assert.deepEqual(calls.at(-1),{kind:'redirect',code:303,target:'/account'});
+ await handler({body:{...body,next:'/wishlist'}},res);
+ assert.deepEqual(calls.at(-1),{kind:'redirect',code:303,target:'/wishlist'});
  calls.length=0;outcome='duplicate';
  await handler({body},res);
  assert.deepEqual(calls.map(x=>x.kind),['render']);

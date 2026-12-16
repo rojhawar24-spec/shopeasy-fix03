@@ -2063,7 +2063,9 @@ app.post('/register',registerLimiter,async(req,res)=>{
       logOperationalFailure('Customer registration session creation',error);
       return res.status(503).render('login',{...registrationLocals,mode:'login',fullName:'',error:'Your account was found, but sign-in could not be completed. Please try again.'});
     }
-    return res.redirect(303,registrationLocals.next);
+    // The usual signup flow lands on the storefront, not the account screen.
+    // Preserve a specific safe return path (such as checkout or wishlist).
+    return res.redirect(303,registrationLocals.next==='/account'?'/':registrationLocals.next);
   }
   // Existing non-hosted installations retain the verification/pending workflow.
   if(emailConfigured) {
