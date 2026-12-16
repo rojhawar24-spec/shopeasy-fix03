@@ -23,7 +23,7 @@ jobs:
           from playwright.sync_api import sync_playwright
           primary='https://shopeasy-fix03.vercel.app'
           secondary='https://shopeasy-fix0test3.vercel.app'
-          revision='24d7276f288a'
+          revision='2f7b567d60cf'
           email='easyshop-release-auth-qa-'+secrets.token_hex(8)+'@example.invalid'
           password='S9!'+secrets.token_urlsafe(24)
           stage='browser launch'
@@ -178,11 +178,29 @@ jobs:
                   assert len(posts)==0
                   print('PASS short/common/repeated/mismatch feedback, both show/hide buttons, invalid submits blocked locally',flush=True)
                   stage='desktop registration and stale CSRF recovery'
-                  submit(page,form,'/register',200)
-                  page.locator('form[action="/login"]').wait_for(state='visible',timeout=15000)
+                  submit(page,form,'/register',303)
+                  page.wait_for_url('**/account',wait_until='domcontentloaded')
+                  assert page.locator('.account-email strong').inner_text()==email
+                  assert page.locator('form[action="/login"]').count()==0
+                  print('PASS desktop registration automatically signs in the new customer',flush=True)
+                  stage='automatic session revocation and duplicate signup safety'
+                  with page.expect_response(lambda r:r.request.method=='POST' and urlsplit(r.url).path=='/logout') as first_logout:
+                      page.locator('form[action="/logout"] button:visible').first.click()
+                  assert first_logout.value.status==303
+                  page.wait_for_load_state('domcontentloaded')
+                  dup=prepare(page,primary,'/register')
+                  dup.locator('[name=fullName]').fill('Synthetic duplicate QA')
+                  dup.locator('[name=email]').fill(email)
+                  other='S9!'+secrets.token_urlsafe(24)
+                  dup.locator('[name=password]').fill(other)
+                  dup.locator('[name=confirmPassword]').fill(other)
+                  dup.locator('[name=termsAccepted]').check()
+                  submit(page,dup,'/register',200)
                   assert page.locator('form[action="/login"]').count()==1
-                  assert not page.locator('#auth-error').count()
-                  print('PASS desktop registration, exact revision and stale CSRF refresh',flush=True)
+                  page.goto(primary+'/account',wait_until='domcontentloaded')
+                  assert urlsplit(page.url).path=='/login'
+                  login(page,primary,other,False)
+                  print('PASS duplicate registration neither signs in nor changes the existing password',flush=True)
                   stage='wrong password rejection'
                   login(page,primary,'Wrong!'+secrets.token_urlsafe(16),False)
                   print('PASS wrong password rejected',flush=True)
@@ -262,11 +280,14 @@ jobs:
                   form.locator('[name=password]').fill(password)
                   form.locator('[name=confirmPassword]').fill(password)
                   form.locator('[name=termsAccepted]').check()
-                  submit(page,form,'/register',200)
-                  page.locator('form[action="/login"]').wait_for(state='visible')
-                  assert not page.locator('#auth-error').count()
-                  login(page,secondary,password,True)
-                  print('PASS mobile register and login on second public domain',flush=True)
+                  submit(page,form,'/register',303)
+                  page.wait_for_url('**/account',wait_until='domcontentloaded')
+                  assert page.locator('.account-email strong').inner_text()==email
+                  assert page.locator('form[action="/login"]').count()==0
+                  print('PASS mobile registration automatically signs in on second public domain',flush=True)
+                  with page.expect_response(lambda r:r.request.method=='POST' and urlsplit(r.url).path=='/logout') as last_logout:
+                      page.locator('form[action="/logout"] button:visible').first.click()
+                  assert last_logout.value.status==303
                   mobile.close()
                   browser.close()
               print('PRODUCTION_AUTH_RELEASE_PASS',flush=True)
