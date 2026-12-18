@@ -1059,16 +1059,28 @@
       const submitButtons = Array.from(form.querySelectorAll('button[type="submit"],input[type="submit"]'));
       const previouslyDisabled = submitButtons.map(button => button.disabled);
       submitButtons.forEach(button => { button.disabled = true; });
+      let cookieFailure = false;
       try {
-        const response = await fetch('/session/csrf', {
-          signal: globalThis.AbortSignal?.timeout?.(12000),
-          method: 'GET',
-          credentials: 'same-origin',
-          cache: 'no-store',
-          headers: { Accept: 'application/json' }
-        });
-        if (!response.ok) throw new Error('Could not refresh the form security token.');
-        const data = await response.json();
+        const refresh = async () => {
+          const response = await fetch('/session/csrf', {
+            signal: globalThis.AbortSignal?.timeout?.(12000),
+            method: 'GET',
+            credentials: 'same-origin',
+            cache: 'no-store',
+            headers: { Accept: 'application/json' }
+          });
+          if (!response.ok) throw new Error('Could not refresh the form security token.');
+          return response.json();
+        };
+        let data = await refresh();
+        if (form.dataset.sessionHelp && data.sessionReady === false) {
+          // A single replacement cookie is expected after a session expires.
+          data = await refresh();
+          if (data.sessionReady === false) {
+            cookieFailure = true;
+            throw new Error('Session cookie unavailable.');
+          }
+        }
         if (typeof data.csrf !== 'string' || data.csrf.length < 20) throw new Error('The session has expired. Refresh the page and sign in again.');
         tokenInput.value = data.csrf;
         form.dataset.csrfRefreshState = 'ready';
@@ -1099,7 +1111,7 @@
           ckb: 'نەتوانرا فۆرمەکە بپشکنرێت. پەیوەندیی ئینتەرنێتەکەت بپشکنە و دووبارە هەوڵ بدە.',
           kmr: 'فۆرم نەهاتە پشکنین. پەیوەندیا ئینتەرنێتێ بپشکنە و دووبارە هەول بدە.'
         };
-        status.textContent = messages[document.documentElement.lang.split('-')[0]] || messages.en;
+        status.textContent = cookieFailure ? form.dataset.sessionHelp : (messages[document.documentElement.lang.split('-')[0]] || messages.en);
         status.tabIndex = -1;
         status.focus();
       }

@@ -39,3 +39,47 @@ export function registrationNotice(locale='en', emailConfigured=false, hostedSig
   const language=String(locale||'en').toLowerCase().split('-')[0];
   return (notices[language]||notices.en)[hostedSignup?'passwordSignup':emailConfigured?'email':'offline'];
 }
+
+const accessCopy = {
+  en: {
+    action: 'Create account or sign in',
+    hint: 'Already registered? Use your current password to sign in. Your account details will stay the same.',
+    retry: 'You are not signed in yet. Check your email address and use your current password if you already have an account.',
+    cookies: 'Your browser cannot save your session. Open this page in Safari or Chrome, allow cookies for this site and try again.'
+  },
+  nl: {
+    action: 'Account aanmaken of inloggen',
+    hint: 'Al geregistreerd? Gebruik je huidige wachtwoord om in te loggen. Je accountgegevens blijven ongewijzigd.',
+    retry: 'Je bent nog niet ingelogd. Controleer je e-mailadres. Heb je al een account? Gebruik dan je huidige wachtwoord.',
+    cookies: 'Je browser kan je sessie niet bewaren. Open deze pagina in Safari of Chrome, sta cookies voor deze site toe en probeer opnieuw.'
+  },
+  fr: {
+    action: 'Créer un compte ou se connecter',
+    hint: 'Déjà inscrit ? Utilisez votre mot de passe actuel pour vous connecter. Vos données resteront inchangées.',
+    retry: 'La connexion a échoué. Vérifiez votre adresse e-mail. Si vous avez déjà un compte, utilisez votre mot de passe actuel.',
+    cookies: 'Votre navigateur ne conserve pas votre session. Ouvrez cette page dans Safari ou Chrome, autorisez les cookies pour ce site et réessayez.'
+  },
+  ar: {
+    action: 'إنشاء حساب أو تسجيل الدخول',
+    hint: 'لديك حساب؟ استخدم كلمة مرورك الحالية لتسجيل الدخول. لن تتغير بيانات حسابك.',
+    retry: 'لم يتم تسجيل الدخول. تحقق من بريدك الإلكتروني واستخدم كلمة مرورك الحالية إذا كان لديك حساب.',
+    cookies: 'تعذّر على المتصفح حفظ جلستك. افتح الصفحة في سفاري أو كروم واسمح بملفات تعريف الارتباط لهذا الموقع ثم حاول مجددًا.'
+  },
+  ckb: {
+    action: 'دروستکردنی هەژمار یان چوونەژوورەوە',
+    hint: 'هەژمارت هەیە؟ بە وشەی نهێنیی ئێستات بچۆ ژوورەوە. زانیارییەکانی هەژمارەکەت ناگۆڕێن.',
+    retry: 'هێشتا نەچوویتە ژوورەوە. ئیمەیڵەکەت بپشکنە. ئەگەر هەژمارت هەیە وشەی نهێنیی ئێستات بەکاربهێنە.',
+    cookies: 'وێبگەڕەکەت ناتوانێت دانیشتنەکەت هەڵبگرێت. پەڕەکە لە سەفاری یان کرۆم بکەرەوە، ڕێگە بە کووکییەکانی ئەم ماڵپەڕە بدە و دووبارە هەوڵ بدە.'
+  },
+  kmr: {
+    action: 'چێکرنا هەژمارێ یان چوونە ژوور',
+    hint: 'هەژمارا تە هەیە؟ ب پەیڤا نهێنی یا نوکە بچۆ ژوور. پێزانینێن هەژمارا تە ناهێنە گوهۆڕین.',
+    retry: 'تو هێشتا نەچوویە ژوور. ئیمەیلا خۆ بپشکنە. ئەگەر هەژمارا تە هەیە پەیڤا نهێنی یا نوکە بکاربینە.',
+    cookies: 'وێبگەڕ نکاریت دانیشتنا تە هەلگریت. ڤێ پەڕێ د سەفاری یان کرۆم دا ڤەکە، ڕێکێ بدە کوکییێن ڤی مالپەڕی و دووبارە هەول بدە.'
+  }
+};
+
+export function accountAccessCopy(locale='en') {
+  const language=String(locale).toLowerCase().split('-')[0];
+  return Object.hasOwn(accessCopy,language)?accessCopy[language]:accessCopy.en;
+}

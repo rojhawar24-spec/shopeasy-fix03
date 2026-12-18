@@ -21,7 +21,7 @@ import { buildProductStructuredData } from './product-structured-data.js';
 import { authDestination, managerMustCompleteMfa } from './auth-navigation.js';
 import { parseLocalRedirect } from './local-navigation.js';
 import { canCancelOpenOrder, canRequestOrderCancellation, hasPendingCancellationRequest } from './order-cancellation-rules.js';
-import { registrationNotice } from './registration-copy.js';
+import { registrationNotice, accountAccessCopy } from './registration-copy.js';
 import { registrationPasswordFeedback } from './auth-policy-copy.js';
 import { buildStoreOrganizationStructuredData, serializeJsonLdSafely } from './organization-structured-data.js';
 import { buildProductDeleteRedirect } from './product-list-navigation.js';
@@ -677,7 +677,9 @@ app.use(async(req,res,next)=>{
 });
 app.get('/session/csrf', (req,res)=>{
   res.set('Cache-Control','private, no-store, max-age=0');
-  return res.json({csrf:req.session?.csrf||null});
+  // A new CSRF token alone does not prove that the browser kept the cookie.
+  const sessionReady=typeof req.sessionId==='string' && req.cookies?.[sessionCookieName()]===req.sessionId;
+  return res.json({csrf:req.session?.csrf||null,sessionReady});
 });
 
 // Worker runtimes do not keep a reliable setInterval alive between requests.
@@ -796,6 +798,7 @@ app.use(async(req,res,next)=>{
     res.cookie('shop_lang',explicitLocale,{httpOnly:false,sameSite:'lax',secure:isProd,path:'/',maxAge:1000*60*60*24*365});
   }
   res.locals.locale=locale;
+  res.locals.accountAccess=accountAccessCopy(locale);
   res.locals.estimate=estimateCopy(locale);
   res.locals.withdrawal=withdrawalCopy(locale);
   res.locals.catalogOnly=isPostgresPreview && !launch.publicCheckout.ready;
@@ -2052,6 +2055,35 @@ app.post('/mfa/disable',verifyCsrf,requireManager,async(req,res)=>{
   }
 });
 
+// Explicit dual-purpose form only. A matching address, a submitted name and
+// the newly computed signup hash are never accepted as sign-in credentials.
+async function signInReturningCustomer(req,res,registrationLocals,password) {
+  const {email,next}=registrationLocals;
+  const emailHash=crypto.createHash('sha256').update(email).digest('hex');
+  const requestId=crypto.randomUUID();
+  res.set('X-Request-ID',requestId);
+  const retry=()=>render(res,'login',{...registrationLocals,error:res.locals.accountAccess.retry});
+  try {
+    if(await isAccountLoginBlocked(emailHash))return retry();
+    const user=await authenticate(email,password);
+    if(!user || user.role!=='customer' || user.mfaEnabled) {
+      // Staff and pending accounts must follow their normal sign-in flow.
+      if(!user) {
+        recordLoginFailure({email,ip:req.ip,requestId,reason:'invalid_credentials'});
+        await recordAccountLoginFailure(emailHash);
+      }
+      return retry();
+    }
+    await login(req,res,user.id,true,user.credentialProof);
+    try { await clearAccountLoginFailures(emailHash); }
+    catch(error) { logOperationalFailure('Account login limit reset',error); }
+    return res.redirect(303,next==='/account'?'/':next);
+  } catch(error) {
+    logOperationalFailure('Returning customer sign-in',error);
+    return res.status(503).render('login',{...registrationLocals,error:'Sign in is temporarily unavailable. Please try again shortly.'});
+  }
+}
+
 app.post('/register',registerLimiter,async(req,res)=>{
   // A signed-in visitor cannot silently replace the active account by posting
   // a second registration form. Require an explicit logout first.
@@ -2072,6 +2104,16 @@ app.post('/register',registerLimiter,async(req,res)=>{
   if(!termsAccepted) return render(res,'login',{...registrationLocals,error:'Accept the Terms & Conditions and Privacy Policy to create an account.'});
   let userId, passwordHash, mailTask=null;
   const finishRegistration=async()=>{
+    if(hostedSignup && req.body.accountIntent==='create-or-sign-in') {
+      // Charge the same sign-in limit for known addresses and insert races.
+      return loginLimiter(req,res,error=>{
+        if(error) {
+          logOperationalFailure('Returning customer login limit',error);
+          return res.status(503).render('login',{...registrationLocals,error:'Sign in is temporarily unavailable. Please try again shortly.'});
+        }
+        return signInReturningCustomer(req,res,registrationLocals,password);
+      });
+    }
     if(base)await finishAccountEmail(mailTask,{hosted:hostedSignup});
     return render(res,'login',{...registrationLocals,mode:'login',fullName:'',notice});
   };
@@ -2089,10 +2131,10 @@ app.post('/register',registerLimiter,async(req,res)=>{
     logOperationalFailure('Customer account creation',error);
     return res.status(503).render('login',{...registrationLocals,error:'We could not create your account right now. Please try again shortly.'});
   }
-  // Only the just-created password customer may receive an authenticated session.
+  // Only the just-created password customer can use the insertion proof below.
   // The proof is bound to the exact newly inserted id, password hash, email and
   // customer role; createAuthenticatedSession checks these atomically in the DB.
-  // Known duplicates and uniqueness races returned above without authenticating.
+  // Existing accounts require a separate sign-in with their stored credentials.
   // An unverified email is never marked verified by password-based signup.
   if(hostedSignup) {
     try {
