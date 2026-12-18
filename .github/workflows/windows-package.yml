@@ -32,8 +32,12 @@ jobs:
           node scripts/run-tests.mjs test/customer-access-recovery.test.js test/saved-customer-recovery.test.js > "$env:RUNNER_TEMP\account.log" 2>&1
           $exit = $LASTEXITCODE
           Get-Content "$env:RUNNER_TEMP\account.log" | Where-Object { $_ -match '(tests|pass|fail|skipped|cancelled) [0-9]+$' }
-          if ($exit -ne 0) { throw 'Windows account tests failed' }
+          if ($exit -ne 0) {
+            Get-Content "$env:RUNNER_TEMP\account.log" | Where-Object { $_ -match '(Error|SQLITE|cannot |Exception|not found|.js:|.mjs:|does not)' -and $_ -notmatch 'token|passwor|@[^ /]+[.]|secret|hash|authorization|cookie' } | Select-Object -First 12 | ForEach-Object { $_ -replace '[a-zA-Z0-9_=-]{32,}', '[omitted]' }
+            throw 'Windows account tests failed'
+          }
       - name: Start the development store using only fresh local data
+        if: always()
         run: |
           if (Test-Path .env) { throw 'Expected a clean checkout' }
           Copy-Item .env.example .env
@@ -48,7 +52,10 @@ jobs:
                 if ($ping.ok) { $ready = $true; break }
               } catch { Start-Sleep 1 }
             }
-            if (-not $ready) { throw 'No local health response' }
+            if (-not $ready) {
+              Get-Content "$env:RUNNER_TEMP\app-error.log" | Where-Object { $_ -match '(Error|SQLITE|cannot |Exception|not found|.js:|.mjs:)' -and $_ -notmatch 'token|passwor|@[^ /]+[.]|secret|hash|authorization|cookie' } | Select-Object -First 10 | ForEach-Object { $_ -replace '[a-zA-Z0-9_=-]{32,}', '[omitted]' }
+              throw 'No local health response'
+            }
             Write-Output 'PASS Windows health'
             foreach ($path in @('login','register','forgot-password')) {
               $r = Invoke-WebRequest "http://127.0.0.1:41691/$($path)?lang=nl" -TimeoutSec 10
