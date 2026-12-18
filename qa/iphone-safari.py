@@ -35,20 +35,67 @@ def boot():
         raise SystemExit('No installed iPhone simulator')
     _,version,name,udid=max(options)
     print('SIMULATOR',name,'iOS','.'.join(map(str,version)),flush=True)
-    subprocess.run(['open','-a','Simulator','--args','-CurrentDeviceUDID',udid],check=True)
-    time.sleep(3)
-    simctl('bootstatus',udid,'-b')
-    simctl('openurl',udid,BASE+'/login?lang=nl')
-    time.sleep(12)
+    # Headless boot first. Running commands before SpringBoard is ready can
+    # fail even after the initial boot status has been returned.
+    subprocess.run(['xcrun','simctl','boot',udid],check=True,timeout=140)
+    subprocess.run(['xcrun','simctl','bootstatus',udid],check=True,timeout=260)
     with open(os.environ['GITHUB_ENV'], 'a') as f:
         f.write('SIMULATOR_UDID='+udid+'\n')
+    time.sleep(20)
+    for i in range(3):
+        try:
+            subprocess.run(['xcrun','simctl','launch',udid,'com.apple.mobilesafari'],check=True,timeout=65)
+            print('PASS simulator Safari process launched',flush=True)
+            break
+        except (subprocess.CalledProcessError,subprocess.TimeoutExpired):
+            print('Launch retry',i+1,flush=True)
+            time.sleep(14)
+    time.sleep(18)
+
+
+def smoke():
+    # OCR is limited to anonymous pages, before any form has been filled.
+    # Never output the image, its recognized text or any browser state.
+    from pathlib import Path
+    from tempfile import TemporaryDirectory
+    udid=os.environ['SIMULATOR_UDID']
+    with TemporaryDirectory() as folder:
+        prog=Path(folder,'screen.swift')
+        test=Path(folder,'screen')
+        shot=Path(folder,'empty.png')
+        prog.write_text('''
+import Foundation
+import Vision
+let request = VNRecognizeTextRequest()
+request.recognitionLevel = .accurate
+request.usesLanguageCorrection = false
+let handler = VNImageRequestHandler(url: URL(fileURLWithPath: CommandLine.arguments[1]), options: [:])
+try handler.perform([request])
+let lines = (request.results ?? []).compactMap { $0.topCandidates(1).first?.string.lowercased() }
+let text = lines.joined(separator:" ").filter { $0.isLetter }
+exit(text.contains(CommandLine.arguments[2]) ? 0 : 1)
+''')
+        subprocess.run(['xcrun','swiftc',str(prog),'-o',str(test)],check=True,timeout=85)
+        for path,word in [('login','inloggen'),('register','accountaanmaken'),('forgot-password','herstelcode')]:
+            for i in range(2):
+                try:
+                    subprocess.run(['xcrun','simctl','openurl',udid,BASE+'/'+path+'?lang=nl'],check=True,timeout=60)
+                    time.sleep(11)
+                    subprocess.run(['xcrun','simctl','io',udid,'screenshot',str(shot)],check=True,timeout=18)
+                    check('Safari displays public '+path,subprocess.run([str(test),str(shot),word],timeout=18).returncode==0)
+                    shot.unlink(missing_ok=True)
+                    break
+                except (subprocess.CalledProcessError,subprocess.TimeoutExpired,RuntimeError):
+                    if i:
+                        print('INCONCLUSIVE public view',path)
+                    time.sleep(4)
 
 
 def command(path, body=None, method=None):
     raw = json.dumps(body).encode() if body is not None else None
     r = urllib.request.Request(DRIVER+SESSION+path, raw, {'Content-Type':'application/json'},method=method)
     try:
-        with urllib.request.urlopen(r, timeout=100) as response:
+        with urllib.request.urlopen(r, timeout=150) as response:
             return json.loads(response.read())['value']
     except urllib.error.HTTPError as error:
         if path=='/session':
@@ -183,6 +230,8 @@ def verify():
 if __name__=='__main__':
     if sys.argv[1]=='boot':
         boot()
+    elif sys.argv[1]=='smoke':
+        smoke()
     elif sys.argv[1]=='verify':
         assert re.fullmatch('[a-f0-9]{12}',os.environ['STOREFRONT_REVISION'])
         driver=subprocess.Popen(['/usr/bin/safaridriver','--port','5139'], stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)

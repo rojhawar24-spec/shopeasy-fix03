@@ -5,7 +5,7 @@ import path from 'node:path';
 import http from 'node:http';
 import crypto from 'node:crypto';
 import {pathToFileURL} from 'node:url';
-import {execFileSync} from 'node:child_process';
+import {execFile} from 'node:child_process';
 const origin='http://127.0.0.1:41461';
 if(process.env.GITHUB_ACTIONS!=='true'||!process.env.RUNNER_TEMP||!process.env.SIMULATOR_UDID)throw Error('Requires the disposable simulator job');
 const folder=fs.mkdtempSync(path.join(process.env.RUNNER_TEMP,'qa-safari-'));
@@ -92,9 +92,14 @@ function run(report,email,password) {
   },{once:true});
 }
 await new Promise(r=>srv.listen(41461,'127.0.0.1',r));
-const timer=setTimeout(()=>resolve(false),125000);
+const timer=setTimeout(()=>resolve(false),178000);
 try {
-  execFileSync('xcrun',['simctl','openurl',process.env.SIMULATOR_UDID,origin+'/register?lang=nl']);
+  function open(attempt) {
+    execFile('xcrun',['simctl','openurl',process.env.SIMULATOR_UDID,origin+'/register?lang=nl'],{timeout:55000},err=>{
+      if(err && !seen.length && attempt===1)open(2);
+    });
+  }
+  open(1);
   const ok=await done;
   console.log(ok?'SAFARI_LOCAL_OK':'SAFARI_LOCAL_STOPPED',seen.length);
   process.exitCode=ok?0:1;

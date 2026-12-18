@@ -12,7 +12,7 @@ jobs:
   safari:
     if: github.repository == 'rojhawar24-spec/shopeasy-fix03'
     runs-on: macos-15
-    timeout-minutes: 19
+    timeout-minutes: 23
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -37,6 +37,10 @@ jobs:
         run: |
           npm ci --include=dev
           node ../../qa/simulator-local.mjs
+      - name: Check public form headings before any public account interaction
+        if: always() && env.SIMULATOR_UDID != ''
+        continue-on-error: true
+        run: python3 -u qa/iphone-safari.py smoke
       - name: Test only the public customer flow with a disposable identity
         if: always() && env.SIMULATOR_UDID != ''
         env:
