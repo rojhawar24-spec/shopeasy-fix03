@@ -27,13 +27,19 @@ def boot():
             continue
         version = tuple(int(s) for s in runtime.split('.iOS-')[-1].split('-'))
         for sim in sims:
+            if version[0]!=18:
+                continue
             if sim.get('isAvailable') and sim['name'].startswith('iPhone '):
-                options.append((version, sim['name'].startswith(('iPhone 16','iPhone 17')), sim['name'], sim['udid']))
+                options.append(((version==(18,5),sim['name']=='iPhone 16'),version,sim['name'],sim['udid']))
     if not options:
         raise SystemExit('No installed iPhone simulator')
-    version, _, name, udid = max(options)
+    _,version,name,udid=max(options)
     print('SIMULATOR',name,'iOS','.'.join(map(str,version)),flush=True)
-    simctl('bootstatus', udid, '-b')
+    subprocess.run(['open','-a','Simulator','--args','-CurrentDeviceUDID',udid],check=True)
+    time.sleep(3)
+    simctl('bootstatus',udid,'-b')
+    simctl('openurl',udid,BASE+'/login?lang=nl')
+    time.sleep(12)
     with open(os.environ['GITHUB_ENV'], 'a') as f:
         f.write('SIMULATOR_UDID='+udid+'\n')
 
