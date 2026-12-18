@@ -164,3 +164,30 @@ test('the price-only checkout and cart use local estimate labels in each languag
   assert.match(view('cart'),/estimateOnly\?estimate.calculate/);
   assert.match(view('partials/footer'),/catalogOnly\?estimate.calculate/);
 });
+
+test('catalogue home replaces order promises in the page and its shared description, open shops keep their copy',async()=>{
+  const {estimateCopy}=await import('../src/services/checkout-access.js');
+  const {readFileSync}=await import('node:fs');
+  const {default:ejs}=await import('ejs');
+  const template=readFileSync(new URL('../views/home.ejs',import.meta.url),'utf8');
+  function render(locale,catalogOnly){
+    return ejs.render(template,{
+      locale,catalogOnly,estimate:estimateCopy(locale),pageText:s=>s,newsletterNotice:'',
+      heroEyebrow:'Shop',heroTitle:'Home',heroAccent:'',heroDescription:'Pay when your order arrives.',
+      products:[],newProducts:[],categories:[],appearance:{compare:true},hasFeaturedProducts:false,
+      heroImage:null,heroProduct:null
+    },{includer:name=>({template:name==='partials/header'?'<meta name="description" content="<%= description %>">':' '})});
+  }
+  for(const locale of ['nl','en','fr','ar','ckb','kmr']){
+    const html=render(locale,true);
+    const copy=estimateCopy(locale);
+    assert.ok(html.includes('content="'+copy.catalogueSummary+'"'));
+    assert.ok(html.includes('>'+copy.catalogueSummary+'</p>'));
+    assert.ok(html.includes(copy.deliveryLabel));
+    assert.doesNotMatch(html,/Cash on delivery|Pay when your order arrives|An easy order|shop-service-strip/);
+    const open=render(locale,false);
+    assert.match(open,/content="Pay when your order arrives\."/);
+    assert.match(open,/shop-service-strip/);
+    assert.ok(!open.includes(copy.catalogueSummary));
+  }
+});

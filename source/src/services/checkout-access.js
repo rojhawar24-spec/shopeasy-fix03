@@ -93,10 +93,21 @@ const quotedLabels={
   ckb:['خەمڵێنراو','کۆی گشتی هەژمار بکە'],
   kmr:['خەملاندی','کۆیا گشتی بحەسێبە']
 };
+// A public catalogue can quote delivery without accepting orders.
+// Keep the wording in sync with catalogOnly, not individual payment settings.
+const catalogueLabels={
+  en:['Browse products, compare prices and estimate delivery from your cart.', 'Compare products', 'Delivery estimate', 'Add an item to your cart to check delivery costs for your destination.', 'After creating your account, you’ll be signed in and taken to the home page.'],
+  nl:['Bekijk producten, vergelijk prijzen en bereken de bezorgkosten in je winkelmandje.', 'Producten vergelijken', 'Bezorgkosten berekenen', 'Voeg een artikel toe aan je winkelmandje om de bezorgkosten voor jouw bestemming te berekenen.', 'Na registratie ben je meteen ingelogd en ga je naar de startpagina.'],
+  fr:['Découvrez les produits, comparez les prix et estimez les frais de livraison depuis votre panier.', 'Comparer les produits', 'Estimation des frais', 'Ajoutez un article au panier pour calculer les frais de livraison à votre destination.', 'Après votre inscription, vous serez automatiquement connecté et redirigé vers l’accueil.'],
+  ar:['تصفّح المنتجات وقارن الأسعار واحسب تكاليف التوصيل من سلة التسوق.', 'مقارنة المنتجات', 'تقدير تكلفة التوصيل', 'أضف منتجًا إلى السلة لحساب تكلفة التوصيل إلى وجهتك.', 'بعد إنشاء حسابك، ستُسجّل الدخول تلقائيًا وتنتقل إلى الصفحة الرئيسية.'],
+  ckb:['بەرهەمەکان ببینە، نرخەکان بەراورد بکە و لە سەبەتەکەتدا تێچووی گەیاندن هەژمار بکە.', 'بەراوردی بەرهەمەکان', 'خەمڵاندنی تێچووی گەیاندن', 'بەرهەمێک بخەرە سەبەتەکەت بۆ ئەوەی تێچووی گەیاندن بۆ شوێنەکەت هەژمار بکەیت.', 'دوای دروستکردنی هەژمارەکەت، خۆکارانە دەچیتە ژوورەوە و دەگەڕێیتەوە بۆ لاپەڕەی سەرەکی.'],
+  kmr:['بەرهەمان ببینە، بهایان بەراورد بکە و ل سەبەتێ خۆ تێچوونا گەهاندنێ بحەسێبە.', 'بەراوردکرنا بەرهەمان', 'خەملاندنا تێچوونا گەهاندنێ', 'بەرهەمەکی بێخە سەبەتێ خۆ دا تێچوونا گەهاندنێ بۆ جهێ خۆ بحەسێبی.', 'پشتی دروستکرنا هەژمارا خۆ، دێ ژ خۆیەوە بچییە ژوور و بزڤڕییە پەڕا سەرەکی.']
+};
 export function estimateCopy(locale) {
   const [title,heading,intro,closed,updated,invalid]=estimateLabels[locale]||estimateLabels.en;
   const [approx,calculate]=quotedLabels[locale]||quotedLabels.en;
-  return {title,heading,intro,closed,updated,invalid,approx,calculate};
+  const [catalogueSummary,compareLabel,deliveryLabel,deliveryHint,signupHint]=catalogueLabels[locale]||catalogueLabels.en;
+  return {title,heading,intro,closed,updated,invalid,approx,calculate,catalogueSummary,compareLabel,deliveryLabel,deliveryHint,signupHint};
 }
 
 const fieldSizes=Object.freeze({

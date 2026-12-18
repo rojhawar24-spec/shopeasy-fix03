@@ -14,7 +14,9 @@
   const localizedTitle = merchantTitle ? rawTitle : (titleTranslations[locale]?.[rawTitle] ||
     (typeof customerText === 'function' ? customerText(rawTitle) : rawTitle));
   const pageTitle = title ? `${localizedTitle} · ${storeName}` : storeName;
-  const defaultDescription = locale === 'kmr'
+  const defaultDescription = typeof catalogOnly!=='undefined'&&catalogOnly&&!isAdminRoute
+    ? localizedTitle+' · '+storeName+'. '+estimate.catalogueSummary
+    : locale === 'kmr'
     ? 'بەرهەمێن ب مفا ببینە، بها بەراورد بکە و ب ئاسانی داخوازی بکە.'
     : locale === 'fr'
     ? `${localizedTitle} chez ${storeName}. Découvrez nos produits, comparez les prix et commandez en toute sécurité.`

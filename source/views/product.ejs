@@ -87,12 +87,19 @@ const productStockCopy = ({
       </div></div>
     </form>
 
+    <% if(typeof catalogOnly!=='undefined'&&catalogOnly){ %>
+    <section class="product-purchase-facts" aria-label="<%= estimate.title %>">
+      <div class="purchase-fact purchase-fact-shipping"><span class="purchase-fact-icon" aria-hidden="true">↗</span><div><strong><%= estimate.deliveryLabel %></strong><small><%= estimate.deliveryHint %></small></div></div>
+      <div class="purchase-fact"><span class="purchase-fact-icon" aria-hidden="true">ⓘ</span><div><strong><%= estimate.closed %></strong><small><%= estimate.intro %></small></div></div>
+    </section>
+    <% } else { %>
     <section class="product-purchase-facts" aria-label="<%= customerText("Ordering information") %>">
       <div class="purchase-fact purchase-fact-shipping"><span class="purchase-fact-icon" aria-hidden="true">↗</span><div><strong><%= customerText(locale==='nl'?'Bezorgkosten':'Delivery cost') %></strong><small><% if(shippingDisplay?.rulesConfigured&&!shippingDisplay?.rulesValid){ %><%= customerText(locale==='nl'?'De bezorgkosten voor jouw locatie zijn momenteel niet beschikbaar. Neem contact op met de winkel voordat je bestelt.':'Delivery pricing for your location is not currently available. Contact the store before ordering.') %><% } else if(shippingDisplay?.hasDestinationRules){ %><%= customerText(locale==='nl'?'Berekend voor jouw bezorgadres en getoond voordat je de bestelling bevestigt.':'Calculated for your delivery location and shown before you confirm the order.') %><% } else if(Number(shippingDisplay?.feeCents||0)===0){ %><%= customerText(locale==='nl'?'Deze winkel heeft momenteel gratis bezorging ingesteld.':'Free delivery is currently configured by this store.') %><% } else { %><%= customerText(locale==='nl'?'Ingestelde standaardkost: ':'Configured standard fee: ') %><%= formatPrice(shippingDisplay.feeCents,currency) %>. <%= customerText(locale==='nl'?'Een eventuele regionale afwijking wordt bij het afrekenen bevestigd.':'Any regional override is confirmed at checkout.') %><% } %></small></div></div>
       <div class="purchase-fact"><span class="purchase-fact-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M3 7.5h18v12H3z"/><path d="M3 10.5h18M7 15.5h3"/></svg></span><div><strong><%= customerText(locale==='nl'?'Betaalmogelijkheden':locale==='fr'?'Moyens de paiement':locale==='ckb'?'ڕێگاکانی پارەدان':locale==='ar'?'طرق الدفع':'Payment options') %></strong><small><%= customerText(locale==='nl'?'Bekijk de beschikbare methodes bij het afrekenen.':locale==='fr'?'Consultez les modes disponibles à la caisse.':'See available methods at checkout.') %></small></div></div>
       <div class="purchase-fact"><span class="purchase-fact-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M12 3 19 6v5c0 5-3 8-7 10-4-2-7-5-7-10V6z"/><path d="m9 12 2 2 4-4"/></svg></span><div><strong><%= customerText("Availability checked") %></strong><small><%= customerText("Stock is checked again before checkout.") %></small></div></div>
       <a class="purchase-fact" href="/shipping-returns"><span class="purchase-fact-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M4 7h12v10H4z"/><path d="M16 10h3l2 3v4h-5zM7.5 20a2 2 0 1 0 0-4 2 2 0 0 0 0 4ZM18 20a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z"/></svg></span><div><strong><%= customerText("Delivery & returns") %></strong><small><%= customerText("Read the store’s delivery and return policies.") %></small></div><span class="purchase-fact-arrow" aria-hidden="true">↗</span></a>
     </section>
+    <% } %>
   </div>
 </section>
 <% const visibleArrivals=(typeof newArrivalPreview!=='undefined'&&Array.isArray(newArrivalPreview)?newArrivalPreview:[]).filter(p=>p&&p.slug&&p.name).slice(0,6); if(visibleArrivals.length){
