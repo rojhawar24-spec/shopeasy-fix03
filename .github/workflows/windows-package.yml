@@ -1,0 +1,61 @@
+name: EasyShop Windows customer setup
+on:
+  push:
+    branches: ['qa/windows-20261218']
+    paths: ['.github/workflows/windows-package.yml']
+permissions:
+  contents: read
+jobs:
+  windows:
+    if: github.repository == 'rojhawar24-spec/shopeasy-fix03'
+    runs-on: windows-2022
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: source
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: '76ab4107577e56e41c7d5d561f8c600ffd395545'
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Install using the lockfile on Windows
+        run: |
+          node --version
+          npm.cmd --version
+          npm.cmd ci
+      - name: Verify registration and saved code tests on Windows SQLite
+        run: |
+          node scripts/run-tests.mjs test/customer-access-recovery.test.js test/saved-customer-recovery.test.js > "$env:RUNNER_TEMP\account.log" 2>&1
+          $exit = $LASTEXITCODE
+          Get-Content "$env:RUNNER_TEMP\account.log" | Where-Object { $_ -match '(tests|pass|fail|skipped|cancelled) [0-9]+$' }
+          if ($exit -ne 0) { throw 'Windows account tests failed' }
+      - name: Start the development store using only fresh local data
+        run: |
+          if (Test-Path .env) { throw 'Expected a clean checkout' }
+          Copy-Item .env.example .env
+          $env:PORT = '41691'
+          $env:SEED_DEMO_DATA = 'false'
+          $process = Start-Process -FilePath 'cmd.exe' -ArgumentList '/c','npm.cmd start' -PassThru -RedirectStandardOutput "$env:RUNNER_TEMP\app.log" -RedirectStandardError "$env:RUNNER_TEMP\app-error.log"
+          try {
+            $ready = $false
+            for ($n = 0; $n -lt 24; $n++) {
+              try {
+                $ping = Invoke-RestMethod 'http://127.0.0.1:41691/health' -TimeoutSec 3
+                if ($ping.ok) { $ready = $true; break }
+              } catch { Start-Sleep 1 }
+            }
+            if (-not $ready) { throw 'No local health response' }
+            Write-Output 'PASS Windows health'
+            foreach ($path in @('login','register','forgot-password')) {
+              $r = Invoke-WebRequest "http://127.0.0.1:41691/$($path)?lang=nl" -TimeoutSec 10
+              $action = if ($path -eq 'forgot-password') { 'forgot-password/saved' } else { $path }
+              if ($r.StatusCode -ne 200 -or -not $r.Content.Contains('action="/' + $action + '"')) { throw 'Form missing' }
+              Write-Output "PASS Windows $path"
+            }
+          } finally {
+            if (!$process.HasExited) { taskkill.exe /PID $process.Id /T /F | Out-Null }
+          }
