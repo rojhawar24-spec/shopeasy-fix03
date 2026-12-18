@@ -186,9 +186,11 @@ def verify():
     check('returning customer reaches home',True)
     navigate('/account')
     account(addr)
-    logout()
+    # Keep this authenticated session to generate the customer's saved code.
+    # Sign out immediately after issuance to test recovery as a guest.
     PHASE='protect account'
     navigate('/account/recovery-code?lang=nl')
+    check('recovery belongs to signed-in customer',js("return document.querySelector('input[name=email]')?.value===arguments[0]",addr))
     submit('/account/recovery-code',dict(currentPassword=pw))
     wait_for("!!document.querySelector('[data-recovery-secret]')")
     saved=js("return document.querySelector('[data-recovery-secret]').value")
@@ -216,6 +218,7 @@ def verify():
     wait_for("!!document.getElementById('auth-error')")
     check('old password refused',True)
     PHASE='sign in with new password'
+    navigate('/login?lang=nl')
     submit('/login',dict(email=addr,password=new))
     account(addr)
     command('/refresh',{})
