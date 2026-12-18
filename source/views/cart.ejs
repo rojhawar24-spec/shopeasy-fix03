@@ -1,5 +1,8 @@
 <%- include('partials/header',{title:'Cart'}) %>
-<%- include('partials/purchase-journey',{journeyStage:'cart'}) %>
+<% const cartEstimate=typeof pricingRulesActive!=='undefined'&&pricingRulesActive;
+   const estimateOnly=typeof catalogOnly!=='undefined'&&catalogOnly;
+   const estimateSuffix=cartEstimate?' · '+estimate.approx:''; %>
+<% if(!estimateOnly){ %><%- include('partials/purchase-journey',{journeyStage:'cart'}) %><% } %>
 <% const bagItemCount=items.reduce((sum,item)=>sum+Number(item.quantity||0),0); const bagLabels=({kmr:['بەرهەمێن د سەبەتا تە دا','بەری پارەدانێ ژمارا گوهۆڕی پاشەکەفت بکە.','سەبەتا تە دهێتە نویکرن…','سەرەتا ژمارا دی یا گوهۆڕی پاشەکەفت بکە یان بگەڕینەڤە.','کۆدەکێ داشکاندنێ یێ تە هەیە؟','ژێببە'],en:['Items in your bag','Save your quantity change before checkout.','Updating your bag…','Save or revert the other changed quantity first.','Have a discount code?','Remove'],nl:['Artikelen in je winkelmand','Sla het gewijzigde aantal op voordat je afrekent.','Winkelmand bijwerken…','Sla het andere gewijzigde aantal op of herstel het eerst.','Heb je een kortingscode?','Verwijderen'],fr:['Articles dans votre panier','Enregistrez la quantité avant de continuer.','Mise à jour du panier…','Rétablissez d’abord l’autre quantité modifiée.','Vous avez un code promo ?','Retirer'],ckb:['کاڵاکانی سەبەتەکەت','ژمارەی نوێ پاشەکەوت بکە پێش پارەدان.','سەبەتە نوێ دەکرێتەوە…','ژمارەی گۆڕدراوی تر بگەڕێنەوە.','کۆدی داشکاندنت هەیە؟','سڕینەوە'],ar:['المنتجات في سلتك','احفظ تعديل الكمية قبل متابعة الدفع.','جارٍ تحديث السلة…','أعد الكمية الأخرى المعدلة أولاً.','هل لديك رمز خصم؟','إزالة']})[locale]||['Items in your bag','Save your quantity change before checkout.','Updating your bag…','Revert the other changed quantity first.','Have a discount code?','Remove']; %>
 <% const cartActionLabels=({en:['Decrease quantity of','Increase quantity of','Revert','Revert quantity of','Remove this item?','Keep item'],nl:['Verlaag aantal van','Verhoog aantal van','Herstellen','Herstel aantal van','Artikel verwijderen?','Behouden'],fr:['Diminuer la quantité de','Augmenter la quantité de','Rétablir','Rétablir la quantité de','Retirer cet article ?','Conserver'],ar:['تقليل كمية','زيادة كمية','تراجع','استعادة كمية','إزالة هذا المنتج؟','احتفاظ'],ckb:['کەمکردنەوەی ژمارەی','زیادکردنی ژمارەی','گەڕاندنەوە','گەڕاندنەوەی ژمارەی','کاڵاکە بسڕدرێتەوە؟','هێشتنەوە'],kmr:['کێمکرنا ژمارا','زێدەکرنا ژمارا','ڤەگەڕاندن','ڤەگەڕاندنا ژمارا','ڤی بەرهەمی ژێببەی؟','بەرهەمی بهێلە']})[locale]||['Decrease quantity of','Increase quantity of','Revert','Revert quantity of','Remove this item?','Keep item']; %>
 <section class="container page-head cart-page-head cart-studio-head">
@@ -105,9 +108,9 @@
       <div class="summary-row"><span><%= customerText(automaticDiscount>0?"Subtotal before discounts":"Subtotal") %></span><strong><%= formatPrice(subtotalBeforeAutomaticDiscount,currency) %></strong></div>
       <% if(automaticDiscount>0){ %><div class="summary-row summary-discount"><span><%= customerText("Automatic product discounts") %></span><strong>−<%= formatPrice(automaticDiscount,currency) %></strong></div><% } %>
       <% if(discount>0){ %><div class="summary-row summary-discount"><span><%= customerText("Discount code") %><% if(coupon){ %> · <%= coupon.code %><% } %></span><strong>−<%= formatPrice(discount,currency) %></strong></div><% } %>
-      <div class="summary-row"><span><%= customerText("Delivery") %></span><strong><%= shipping===0?customerText('Free'):formatPrice(shipping,currency) %></strong></div>
+      <div class="summary-row"><span><%= customerText("Delivery") %><%= estimateSuffix %></span><strong><%= shipping===0?customerText('Free'):formatPrice(shipping,currency) %></strong></div>
       
-      <% if(bundleDiscount>0){ %><div class="summary-row"><span><%= customerText("Bundle saving") %></span><strong>− <%= formatPrice(bundleDiscount,currency) %></strong></div><% } %><div class="summary-row total"><span><%= customerText("Order total") %></span><strong><%= formatPrice(total,currency) %></strong></div>
+      <% if(bundleDiscount>0){ %><div class="summary-row"><span><%= customerText("Bundle saving") %></span><strong>− <%= formatPrice(bundleDiscount,currency) %></strong></div><% } %><div class="summary-row total"><span><%= customerText("Order total") %><%= estimateSuffix %></span><strong><%= formatPrice(total,currency) %></strong></div>
 
       <% if(couponIneligible){ %><div class="alert coupon-ineligible" role="status"><%= locale==='nl'?nlCartCopy.couponIneligible:'Your previous discount code no longer meets its minimum order value, so it is no longer applied.' %></div><% } %>
       <details class="cart-coupon-disclosure" <%= coupon||couponMessage?'open':'' %>><summary><span><%= bagLabels[4] %></span><span aria-hidden="true" class="cart-coupon-chevron">⌄</span></summary><form method="post" action="/cart/coupon" class="coupon-form" aria-label="<%= customerText("Discount code") %>">
@@ -123,13 +126,14 @@
         <% } else { %><small><%= customerText("Enter the code provided by the shop. An invalid replacement will not remove a valid code that is already active.") %></small><% } %>
       </form></details>
 
+      <% if(estimateOnly){ %><p class="field-note" data-no-translate><%= estimate.closed %></p><% } %>
       <% if(items.length&&!hasStockIssues){ %>
-        <a class="btn btn-dark btn-wide checkout-btn cart-primary-action" href="/checkout" data-cart-studio-checkout><span><%= customerText("Continue to checkout") %></span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></a>
+        <a class="btn btn-dark btn-wide checkout-btn cart-primary-action" href="/checkout" data-cart-studio-checkout><span><%= estimateOnly?estimate.calculate:customerText("Continue to checkout") %></span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></a>
       <% } else { %>
         <button class="btn btn-dark btn-wide checkout-btn" type="button" disabled><%= customerText("Fix stock issues to continue") %></button>
       <% } %>
       <a class="btn btn-light btn-wide continue-shopping-btn" href="/shop"><%= customerText("Continue shopping") %></a>
-      <small><%= customerText(automaticDiscount>0 ? 'Automatic product discounts are already included in the item prices above. ' : '') %><%= customerText("Delivery fee and any valid discount are shown above. Stock and the final total are checked again before the order is accepted.") %></small>
+      <small><%= customerText(automaticDiscount>0 ? 'Automatic product discounts are already included in the item prices above. ' : '') %><%= cartEstimate?customerText("The estimate uses the standard delivery fee until the destination is reviewed."):estimateOnly?estimate.intro:customerText("Delivery fee and any valid discount are shown above. Stock and the final total are checked again before the order is accepted.") %></small>
     </section>
   <% } %>
 </section>

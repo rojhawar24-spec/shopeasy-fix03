@@ -145,3 +145,22 @@ test('each supported language has distinct delivery estimate copy',async()=>{
     assert.equal(new Set(labels).size,languages.length);
   }
 });
+
+test('the price-only checkout and cart use local estimate labels in each language',async()=>{
+  const {estimateCopy}=await import('../src/services/checkout-access.js');
+  const {readFileSync}=await import('node:fs');
+  const view=p=>readFileSync(new URL('../views/'+p+'.ejs',import.meta.url),'utf8');
+  assert.equal(estimateCopy('nl').approx,'schatting');
+  assert.equal(estimateCopy('nl').calculate,'Totaal berekenen');
+  assert.equal(estimateCopy('fr').approx,'estimation');
+  for(const lang of ['ckb','kmr','ar']){
+    const t=estimateCopy(lang);
+    assert.match(t.approx,/\p{Script=Arabic}/u);
+    assert.match(t.calculate,/\p{Script=Arabic}/u);
+  }
+  assert.equal(view('checkout').split('estimate.approx').length-1,3);
+  assert.doesNotMatch(view('checkout'),/ · estimate['"]/);
+  assert.match(view('cart'),/cartEstimate.*estimate.approx/);
+  assert.match(view('cart'),/estimateOnly\?estimate.calculate/);
+  assert.match(view('partials/footer'),/catalogOnly\?estimate.calculate/);
+});

@@ -85,9 +85,18 @@ const estimateLabels={
   ckb:['خەمڵاندنی نرخ','گەیاندن و باج','وڵات و شار و ئەگەر هەیە کۆدی پۆست بنووسە. بێ ئەوەی زانیاریی پەیوەندیت بدەیت دەتوانیت کۆی گشتی ببینیت.','داواکردن هێشتا چالاک نییە','نرخ نوێ کرایەوە','شوێنی گەیاندن بپشکنە و دووبارە هەوڵ بدەوە.'],
   kmr:['خەمڵاندنا بهای','گەهاندن و باج','وەلات و باژێر و ئەگەر هەبیت کودێ پۆستێ بنڤیسە. دکاری بێ پێزانینێن پەیوەندیێ کۆما گشتی ببینی.','داخازکرن هێشتا چالاک نینە','بها هاتە نویکرن','جهێ گەهاندنێ بپشکنە و دووبارە هەول بدە.']
 };
+const quotedLabels={
+  en:['estimate','Calculate total'],
+  nl:['schatting','Totaal berekenen'],
+  fr:['estimation','Calculer le total'],
+  ar:['تقديري','احسب المجموع'],
+  ckb:['خەمڵێنراو','کۆی گشتی هەژمار بکە'],
+  kmr:['خەملاندی','کۆیا گشتی بحەسێبە']
+};
 export function estimateCopy(locale) {
   const [title,heading,intro,closed,updated,invalid]=estimateLabels[locale]||estimateLabels.en;
-  return {title,heading,intro,closed,updated,invalid};
+  const [approx,calculate]=quotedLabels[locale]||quotedLabels.en;
+  return {title,heading,intro,closed,updated,invalid,approx,calculate};
 }
 
 const fieldSizes=Object.freeze({

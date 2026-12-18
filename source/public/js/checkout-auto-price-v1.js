@@ -75,13 +75,14 @@ function schedule(){
    setAmount(subtotalRow,data.subtotal);
    for(const [row,field] of discounts){if(row)setAmount(row,'− '+data[field]);}
    setAmount(shippingRow,data.shipping);setLabel(shippingRow,shippingRow?.dataset.label||'');
+   const displayedRate=data.taxRate===null?'':new Intl.NumberFormat(locale==='kmr'?'ku-Arab-IQ':locale,{maximumFractionDigits:2}).format(Number(data.taxRate));
    if(taxRow){
     taxRow.hidden=data.taxRate===null;
-    setLabel(taxRow,(data.taxIncluded?taxRow.dataset.included:taxRow.dataset.added)+' ('+data.taxRate+'%)');
+    setLabel(taxRow,(data.taxIncluded?taxRow.dataset.included:taxRow.dataset.added)+' ('+displayedRate+'%)');
     setAmount(taxRow,data.tax);
    }
    setLabel(totalRow,words[3]);setAmount(totalRow,data.total);
-   if(priceNote)priceNote.textContent=(data.taxRate===null?'':(data.taxIncluded?taxRow?.dataset.included:taxRow?.dataset.added)+' '+data.taxRate+'% · ')+words[3]+': '+data.total;
+   if(priceNote)priceNote.textContent=(data.taxRate===null?'':(data.taxIncluded?taxRow?.dataset.included:taxRow?.dataset.added)+' '+displayedRate+'% · ')+words[3]+': '+data.total;
    label.textContent=finalLabel;amount.textContent=data.total;quote.value=data.quoteId;validUntil=Date.now()+14*60*1000;
    status.textContent=words[3]+': '+data.total;button.disabled=false;
   }catch(e){if(current===version){status.textContent=words[2];if(priceNote)priceNote.textContent=words[2];button.disabled=true;if(retry)retry.hidden=false;}}
