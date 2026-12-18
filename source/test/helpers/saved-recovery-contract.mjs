@@ -37,7 +37,13 @@ export async function savedRecoveryContract(core) {
   assert.ok(row.password_hash===digest('after')&&row.email_verified_at===null);
   const used=await reset(success.code);
   assert.ok(used?.code && used.code!==success.code);
-  await core.updateUserPassword(id,digest('manual'));
+  assert.equal(await core.updateUserPassword(id,digest('manual'),{expectedPasswordHash:before}),false);
+  assert.equal(await core.hasSavedCustomerCode(id),true);
+  assert.equal(await core.updateUserPassword(id,digest('manual'),{expectedPasswordHash:digest('after')}),true);
+  assert.equal(await core.updateUserPassword(id,digest('managed')),true);
+  const manager=await core.createUser('recovery-manager@example.invalid',before,'manager','Test Manager');
+  assert.equal(await core.updateUserEmail(manager,'new-recovery-manager@example.invalid',{expectedPasswordHash:digest('stale')}),false);
+  assert.equal(await core.updateUserEmail(manager,'new-recovery-manager@example.invalid',{expectedPasswordHash:before}),true);
   assert.ok(!await reset(used.code));
   assert.equal(await core.hasSavedCustomerCode(id),false);
 }

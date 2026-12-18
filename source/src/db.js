@@ -1317,7 +1317,7 @@ export async function updateUserEmail(userId,email,{keepSessionId='',expectedPas
   try {
     // This helper is intentionally limited to the Manager role. Staff email changes
     // require a fresh password check in the route and must never change another role.
-    const changed=(await run("UPDATE users SET email=? WHERE id=? AND role='manager' AND (? IS NULL OR password_hash=?)",[String(email||'').trim().toLowerCase(),userId,expectedPasswordHash,expectedPasswordHash],tx)).changes;
+    const changed=(await run("UPDATE users SET email=? WHERE id=? AND role='manager' AND (CAST(? AS TEXT) IS NULL OR password_hash=?)",[String(email||'').trim().toLowerCase(),userId,expectedPasswordHash,expectedPasswordHash],tx)).changes;
     if(changed===1) {
       await run('DELETE FROM password_reset_tokens WHERE user_id=?',[userId],tx);
       await revokeCredentialSessions(userId,keepSessionId,tx);
@@ -1329,7 +1329,7 @@ export async function updateUserEmail(userId,email,{keepSessionId='',expectedPas
 export async function updateUserPassword(userId,passwordHash,{keepSessionId='',expectedPasswordHash=null}={}) {
   const tx=await db.transaction('write');
   try {
-    const changed=(await run('UPDATE users SET password_hash=? WHERE id=? AND (? IS NULL OR password_hash=?)',[passwordHash,userId,expectedPasswordHash,expectedPasswordHash],tx)).changes;
+    const changed=(await run('UPDATE users SET password_hash=? WHERE id=? AND (CAST(? AS TEXT) IS NULL OR password_hash=?)',[passwordHash,userId,expectedPasswordHash,expectedPasswordHash],tx)).changes;
     if(changed===1) {
       await run('DELETE FROM password_reset_tokens WHERE user_id=?',[userId],tx);
       await revokeCredentialSessions(userId,keepSessionId,tx);
