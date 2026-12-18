@@ -17,7 +17,7 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: '76ab4107577e56e41c7d5d561f8c600ffd395545'
+          ref: 'cf2833e79b27dea2f1da8213fbba2067692019f8'
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
@@ -29,7 +29,7 @@ jobs:
           npm.cmd ci
       - name: Verify registration and saved code tests on Windows SQLite
         run: |
-          node scripts/run-tests.mjs test/customer-access-recovery.test.js test/saved-customer-recovery.test.js > "$env:RUNNER_TEMP\account.log" 2>&1
+          node scripts/run-tests.mjs test/database-file-location.integration.test.js test/customer-access-recovery.test.js test/saved-customer-recovery.test.js > "$env:RUNNER_TEMP\account.log" 2>&1
           $exit = $LASTEXITCODE
           Get-Content "$env:RUNNER_TEMP\account.log" | Where-Object { $_ -match '(tests|pass|fail|skipped|cancelled) [0-9]+$' }
           if ($exit -ne 0) {
