@@ -5,6 +5,30 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
+// The local driver decodes a URI path, but Windows needs a drive prefix
+// without the leading slash. Keep encoded characters, flags and UNC authorities
+// unchanged. Use the same value for both the parent directory and the client.
+export function localFileForLibsql(url, platform=process.platform) {
+  return platform==='win32'?url.replace(/^file:\/\/\/([a-z]:\/)/i,'file:$1'):url;
+}
+
+// The original hosted store retains its existing target. For a separate
+// operator, require both project and pooler pins outside the connection URL.
+// Refuse partial overrides, alternate roles, additional parameters and fragments.
+export function matchesStorePooler(endpoint, env) {
+  const ref=env.SHOP_SUPABASE_PROJECT_REF;
+  const host=env.SHOP_SUPABASE_POOLER_HOST;
+  if(endpoint.protocol!=='postgresql:' || endpoint.port!=='6543' || endpoint.pathname!=='/postgres' ||
+    !endpoint.password || endpoint.search || endpoint.hash || /[?#]/.test(endpoint.href))return false;
+  if(ref===undefined && host===undefined) {
+    return /^aws-[0-9]+-eu-central-1\.pooler\.supabase\.com$/.test(endpoint.hostname)
+      && endpoint.username==='shopeasy_runtime.vpvxztfqwtczflhxzwuw';
+  }
+  return typeof ref==='string' && /^[a-z0-9]{20}$/.test(ref) && typeof host==='string'
+    && /^aws-[0-9]+-[a-z]{2}(?:-[a-z]+)+-[0-9]+\.pooler\.supabase\.com$/.test(host)
+    && endpoint.hostname===host && endpoint.username==='shopeasy_runtime.'+ref;
+}
+
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const unsupportedServerlessTarget = process.env.VERCEL === '1' || Boolean(process.env.AWS_LAMBDA_FUNCTION_NAME);
 export const isPostgresPreview = process.env.VERCEL === '1' && ['preview', 'production'].includes(process.env.VERCEL_ENV) && process.env.SHOP_DB_BACKEND === 'postgres-preview' && process.env.RATE_LIMIT_BACKEND === 'postgres-shared';
@@ -24,7 +48,7 @@ if (isPostgresStaging) {
   if (!connectionString) throw new Error('Required PostgreSQL connection is missing');
   const endpoint = new URL(connectionString);
   if (!isPostgresPreview && (!['postgres:', 'postgresql:'].includes(endpoint.protocol) || !['localhost','127.0.0.1'].includes(endpoint.hostname) || endpoint.pathname !== '/shopeasy_ci')) throw new Error('PostgreSQL tests require a disposable local shopeasy_ci database');
-  if (isPostgresPreview && (endpoint.protocol !== 'postgresql:' || !/^aws-[0-9]+-eu-central-1\.pooler\.supabase\.com$/.test(endpoint.hostname) || endpoint.port !== '6543' || endpoint.username !== 'shopeasy_runtime.vpvxztfqwtczflhxzwuw' || endpoint.pathname !== '/postgres' || !endpoint.password || endpoint.search)) throw new Error('Invalid staging database configuration');
+  if (isPostgresPreview && !matchesStorePooler(endpoint,process.env)) throw new Error('Invalid staging database configuration');
   const {Pool} = await import('pg');
   const {createLegacyBridge} = await import('../postgres/bridge.mjs');
   rawClient = createLegacyBridge(new Pool({connectionString,max:isPostgresPreview?2:3,connectionTimeoutMillis:5000,idleTimeoutMillis:isPostgresPreview?1000:5000,allowExitOnIdle:isPostgresPreview,...(isPostgresPreview ? {ssl:{ca:fs.readFileSync(new URL('../postgres/supabase-ca.pem',import.meta.url),'utf8'),rejectUnauthorized:true}} : {})}),{runtime:true});
@@ -56,6 +80,7 @@ if (isRemoteProduction) {
 }
 
 if (/^file:/i.test(String(url))) {
+  url=localFileForLibsql(String(url));
   // Use the same decoded path as the installed driver. An explicit temporary or
   // external database must not create an unrelated data directory in the source.
   const config=expandConfig({url,authToken},true);

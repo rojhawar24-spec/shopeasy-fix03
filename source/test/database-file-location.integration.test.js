@@ -30,3 +30,41 @@ test('explicit file databases create their actual parent and leave source/data a
     }finally{fs.rmSync(directory,{recursive:true,force:true,maxRetries:20,retryDelay:100});}
   });
 });
+
+test('Windows file URLs preserve the selected drive, escapes and location',async()=>{
+  const {localFileForLibsql,db}=await import('../src/database.js');
+  const {expandConfig}=await import('@libsql/core/config');
+  try {
+    const raw='file:///C:/Users/Example/My%20Store/%C3%A9%23.db';
+    const fixed=localFileForLibsql(raw,'win32');
+    assert.equal(fixed,'file:C:/Users/Example/My%20Store/%C3%A9%23.db');
+    const config=expandConfig({url:fixed},true);
+    assert.equal(path.win32.resolve('D:/app',config.path),'C:\\Users\\Example\\My Store\\é#.db');
+    assert.equal(localFileForLibsql(raw,'linux'),raw);
+    for(const url of ['file:./data/shop.db','file::memory:','file://other/share/db','file:///usr/db','file:C:/x.db','file:///C:relative.db']) {
+      assert.equal(localFileForLibsql(url,'win32'),url);
+    }
+  }finally{await db.close();}
+});
+
+test('hosted customer deployments need matching separate project and pooler pins',async()=>{
+  const {matchesStorePooler}=await import('../src/database.js');
+  const ref='x'.repeat(20),host='aws-1-eu-west-1.pooler.supabase.com';
+  const env={SHOP_SUPABASE_PROJECT_REF:ref,SHOP_SUPABASE_POOLER_HOST:host};
+  const u=new URL('postgresql://'+host+':6543/postgres');
+  u.username='shopeasy_runtime.'+ref;
+  u.password='fixture';
+  assert.ok(matchesStorePooler(u,env));
+  for (const invalid of [{},{SHOP_SUPABASE_PROJECT_REF:ref},{SHOP_SUPABASE_POOLER_HOST:host},
+    {...env,SHOP_SUPABASE_PROJECT_REF:'y'.repeat(20)},{...env,SHOP_SUPABASE_POOLER_HOST:''}]) {
+    assert.equal(matchesStorePooler(u,invalid),false);
+  }
+  for(const [key,value] of [['hostname',host+'.invalid'],['username','postgres.'+ref],['password',''],
+    ['protocol','http:'],['port','5432'],['pathname','/other'],['search','?sslmode=disable'],['hash','#x']]){
+    const v=key==='protocol'?new URL(u.href.replace('postgresql:',value)):new URL(u);
+    if(key!=='protocol')v[key]=value;
+    assert.notEqual(v.href,u.href);
+    assert.equal(matchesStorePooler(v,env),false,key);
+    if(key==='hostname')assert.equal(matchesStorePooler(v,{...env,SHOP_SUPABASE_POOLER_HOST:value}),false);
+  }
+});
