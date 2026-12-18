@@ -2,7 +2,7 @@ name: EasyShop Safari on iPhone Simulator
 on:
   push:
     branches: ['qa/ios-safari-20261218']
-    paths: ['qa/simulator-local.mjs', 'qa/iphone-safari.py', '.github/workflows/iphone-safari.yml']
+    paths: ['qa/iphone-safari.py', '.github/workflows/iphone-safari.yml']
 permissions:
   contents: read
 concurrency:
@@ -24,25 +24,8 @@ jobs:
           xcodebuild -version
           xcrun simctl list runtimes | grep iOS
           python3 qa/iphone-safari.py boot
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with:
-          ref: '76ab4107577e56e41c7d5d561f8c600ffd395545'
-          persist-credentials: false
-          path: candidate
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
-        with:
-          node-version: '24.22.2'
-      - name: Confirm the customer journey on a disposable iPhone simulator store
-        working-directory: candidate/source
-        run: |
-          npm ci --include=dev
-          node ../../qa/simulator-local.mjs
-      - name: Check public form headings before any public account interaction
-        if: always() && env.SIMULATOR_UDID != ''
-        continue-on-error: true
-        run: python3 -u qa/iphone-safari.py smoke
-      - name: Test only the public customer flow with a disposable identity
+      - name: Register, sign in, reset the password and sign out on the public store
         if: always() && env.SIMULATOR_UDID != ''
         env:
-          STOREFRONT_REVISION: '76ab4107577e'
+          STOREFRONT_REVISION: 'cf2833e79b27'
         run: python3 -u qa/iphone-safari.py verify

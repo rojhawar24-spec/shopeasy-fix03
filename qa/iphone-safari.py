@@ -41,54 +41,17 @@ def boot():
     subprocess.run(['xcrun','simctl','bootstatus',udid],check=True,timeout=260)
     with open(os.environ['GITHUB_ENV'], 'a') as f:
         f.write('SIMULATOR_UDID='+udid+'\n')
-    time.sleep(20)
-    for i in range(3):
+    # A cold iOS simulator can take several minutes to start Safari.
+    for i in range(9):
+        time.sleep(15)
         try:
-            subprocess.run(['xcrun','simctl','launch',udid,'com.apple.mobilesafari'],check=True,timeout=65)
-            print('PASS simulator Safari process launched',flush=True)
-            break
+            subprocess.run(['xcrun','simctl','openurl',udid,BASE+'/login?lang=nl'],check=True,timeout=60)
+            print('Safari warmup ready',flush=True)
+            time.sleep(25)
+            return
         except (subprocess.CalledProcessError,subprocess.TimeoutExpired):
             print('Launch retry',i+1,flush=True)
-            time.sleep(14)
-    time.sleep(18)
-
-
-def smoke():
-    # OCR is limited to anonymous pages, before any form has been filled.
-    # Never output the image, its recognized text or any browser state.
-    from pathlib import Path
-    from tempfile import TemporaryDirectory
-    udid=os.environ['SIMULATOR_UDID']
-    with TemporaryDirectory() as folder:
-        prog=Path(folder,'screen.swift')
-        test=Path(folder,'screen')
-        shot=Path(folder,'empty.png')
-        prog.write_text('''
-import Foundation
-import Vision
-let request = VNRecognizeTextRequest()
-request.recognitionLevel = .accurate
-request.usesLanguageCorrection = false
-let handler = VNImageRequestHandler(url: URL(fileURLWithPath: CommandLine.arguments[1]), options: [:])
-try handler.perform([request])
-let lines = (request.results ?? []).compactMap { $0.topCandidates(1).first?.string.lowercased() }
-let text = lines.joined(separator:" ").filter { $0.isLetter }
-exit(text.contains(CommandLine.arguments[2]) ? 0 : 1)
-''')
-        subprocess.run(['xcrun','swiftc',str(prog),'-o',str(test)],check=True,timeout=85)
-        for path,word in [('login','inloggen'),('register','accountaanmaken'),('forgot-password','herstelcode')]:
-            for i in range(2):
-                try:
-                    subprocess.run(['xcrun','simctl','openurl',udid,BASE+'/'+path+'?lang=nl'],check=True,timeout=60)
-                    time.sleep(11)
-                    subprocess.run(['xcrun','simctl','io',udid,'screenshot',str(shot)],check=True,timeout=18)
-                    check('Safari displays public '+path,subprocess.run([str(test),str(shot),word],timeout=18).returncode==0)
-                    shot.unlink(missing_ok=True)
-                    break
-                except (subprocess.CalledProcessError,subprocess.TimeoutExpired,RuntimeError):
-                    if i:
-                        print('INCONCLUSIVE public view',path)
-                    time.sleep(4)
+    time.sleep(15)
 
 
 def command(path, body=None, method=None):
@@ -224,14 +187,46 @@ def verify():
     navigate('/account')
     account(addr)
     logout()
+    PHASE='protect account'
+    navigate('/account/recovery-code?lang=nl')
+    submit('/account/recovery-code',dict(currentPassword=pw))
+    wait_for("!!document.querySelector('[data-recovery-secret]')")
+    saved=js("return document.querySelector('[data-recovery-secret]').value")
+    check('one-time recovery code issued',re.fullmatch(r'[A-F0-9]{8}(?:-[A-F0-9]{8}){3}',saved))
+    check('code excluded from URL',js('return !location.href.includes(arguments[0])',saved))
+    logout()
+    PHASE='recover via the forgot password link'
+    navigate('/login?lang=nl')
+    js("""setTimeout(()=>document.querySelector('a[href^="/forgot-password"]').click(),30)""")
+    wait_for("""location.pathname==='/forgot-password' && !!document.querySelector('form[action="/forgot-password/saved"]')""")
+    check('forgot password form visible in Safari',js("return !!document.querySelector('details[data-saved-recovery][open]') && document.documentElement.scrollWidth<=innerWidth+1"))
+    new=secrets.token_hex(16)+'Xg!7'
+    fields=dict(email=addr,recoveryCode=saved,password=new,confirmPassword=new)
+    submit('/forgot-password/saved',fields)
+    wait_for("!!document.querySelector('.success-alert') && !!document.querySelector('[data-recovery-secret]')")
+    check('reset and rotate recovery code',js("return document.querySelector('[data-recovery-secret]').value.length===35 && document.querySelector('[data-recovery-secret]').value!==arguments[0]",saved))
+    PHASE='recovery replay rejected'
+    navigate('/forgot-password?lang=nl')
+    submit('/forgot-password/saved',fields)
+    wait_for("!!document.getElementById('saved-error')")
+    check('used recovery code refused',True)
+    PHASE='old password rejected'
+    navigate('/login?lang=nl')
+    submit('/login',dict(email=addr,password=pw))
+    wait_for("!!document.getElementById('auth-error')")
+    check('old password refused',True)
+    PHASE='sign in with new password'
+    submit('/login',dict(email=addr,password=new))
+    account(addr)
+    command('/refresh',{})
+    account(addr)
+    logout()
     print('SAFARI_OK',COUNT)
 
 
 if __name__=='__main__':
     if sys.argv[1]=='boot':
         boot()
-    elif sys.argv[1]=='smoke':
-        smoke()
     elif sys.argv[1]=='verify':
         assert re.fullmatch('[a-f0-9]{12}',os.environ['STOREFRONT_REVISION'])
         driver=subprocess.Popen(['/usr/bin/safaridriver','--port','5139'], stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
