@@ -1,0 +1,30 @@
+name: EasyShop Safari on iPhone Simulator
+on:
+  push:
+    branches: ['qa/ios-safari-20261218']
+    paths: ['qa/iphone-safari.py', '.github/workflows/iphone-safari.yml']
+permissions:
+  contents: read
+concurrency:
+  group: easyshop-iphone-safari
+  cancel-in-progress: false
+jobs:
+  safari:
+    if: github.repository == 'rojhawar24-spec/shopeasy-fix03'
+    runs-on: macos-15
+    timeout-minutes: 13
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Boot an iPhone simulator with a matching Apple runtime
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+          xcrun simctl list runtimes | grep iOS
+          python3 qa/iphone-safari.py boot
+          sudo /usr/bin/safaridriver --enable
+      - name: Test only the public customer flow with a disposable identity
+        env:
+          STOREFRONT_REVISION: '30976df77d59'
+        run: python3 -u qa/iphone-safari.py verify
