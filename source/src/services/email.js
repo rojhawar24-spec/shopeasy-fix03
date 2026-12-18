@@ -13,6 +13,17 @@ function enabled() {
   return Boolean(key && validMailbox(from));
 }
 
+// A successful HTTP status without a usable receipt is inconclusive.
+// Leave retries to the existing delivery ledger and its stable idempotency key.
+async function acceptedDelivery(response, failure) {
+  const receipt = await response.json().catch(() => null);
+  const id = receipt?.id;
+  if (typeof id !== 'string' || id.length > 200 || !id || /[\s\u0000-\u001f\u007f]/u.test(id)) {
+    throw new Error(failure);
+  }
+  return {sent:true, id};
+}
+
 function esc(value) {
   return String(value ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
 }
@@ -50,7 +61,7 @@ export async function sendPasswordResetCodeEmail({email,code,storeName='ShopEasy
   try {
     const response=await fetch('https://api.resend.com/emails',{method:'POST',redirect:'error',headers:{Authorization:`Bearer ${process.env.RESEND_API_KEY}`,'Content-Type':'application/json','Idempotency-Key':`password-reset-code-${await digest(String(email).toLowerCase()+':'+String(code))}`},body:JSON.stringify({from:process.env.EMAIL_FROM,to:[String(email).trim().toLowerCase()],subject:copy.subject,html,text:copy.text}),signal:controller.signal});
     if(!response.ok) throw new Error('PASSWORD_RESET_EMAIL_FAILED');
-    const result=await response.json().catch(()=>({})); return {sent:true,id:result?.id||null};
+    return await acceptedDelivery(response, 'PASSWORD_RESET_EMAIL_FAILED');
   } catch(error) { if(error?.name==='AbortError') throw new Error('PASSWORD_RESET_EMAIL_TIMEOUT'); if(error?.message?.startsWith('PASSWORD_RESET_EMAIL_')) throw error; throw new Error('PASSWORD_RESET_EMAIL_FAILED'); } finally { clearTimeout(timer); }
 }
 
@@ -129,7 +140,7 @@ export async function sendPreparedOrderNotificationEmail({payload,providerFinger
   try {
     const response=await fetch('https://api.resend.com/emails',{method:'POST',redirect:'error',headers:{Authorization:`Bearer ${String(process.env.RESEND_API_KEY).trim()}`,'Content-Type':'application/json','Idempotency-Key':idempotencyKey},body:payload,signal:controller.signal});
     if(!response.ok)throw new Error('ORDER_EMAIL_SEND_FAILED');
-    const result=await response.json().catch(()=>({}));return {sent:true,id:result?.id||null};
+    return await acceptedDelivery(response, 'ORDER_EMAIL_SEND_FAILED');
   } catch(error) {if(error?.name==='AbortError')throw new Error('ORDER_EMAIL_TIMEOUT');if(error?.message?.startsWith('ORDER_EMAIL_'))throw error;throw new Error('ORDER_EMAIL_SEND_FAILED');} finally {clearTimeout(timer);}
 }
 
@@ -149,7 +160,7 @@ async function sendSimpleTransactionalEmail({to,subject,html,text,idempotencyKey
   try {
     const response=await fetch('https://api.resend.com/emails',{method:'POST',redirect:'error',headers:{Authorization:`Bearer ${process.env.RESEND_API_KEY}`,'Content-Type':'application/json','Idempotency-Key':String(idempotencyKey||`shopeasy-${await digest(recipient+':'+subject)}`)},body:JSON.stringify({from:process.env.EMAIL_FROM,to:[recipient],subject,html,text}),signal:controller.signal});
     if(!response.ok)throw new Error('TRANSACTIONAL_EMAIL_FAILED');
-    return {sent:true,id:(await response.json().catch(()=>({})))?.id||null};
+    return await acceptedDelivery(response, 'TRANSACTIONAL_EMAIL_FAILED');
   }catch(error){if(error?.name==='AbortError')throw new Error('TRANSACTIONAL_EMAIL_TIMEOUT');if(error?.message?.startsWith('TRANSACTIONAL_EMAIL_'))throw error;throw new Error('TRANSACTIONAL_EMAIL_FAILED');}finally{clearTimeout(timer);}
 }
 export async function sendEmailVerificationEmail({email,token,verifyUrl,storeName='ShopEasy',locale='en'}) {
@@ -221,4 +232,14 @@ export async function sendNewsletterCampaignEmail({email,subject,body,unsubscrib
   const safeBody=esc(content).replace(/\n/g,'<br>'),safeSubject=esc(heading);
   const html=`<!doctype html><html lang="en"><body style="font-family:system-ui,Arial,sans-serif;max-width:600px;margin:30px auto;padding:16px;color:#1b2030"><h1>${safeSubject}</h1><p>${safeBody}</p><hr><p style="font-size:13px">${esc(storeName)} · You subscribed to store updates. <a href="${esc(link.toString())}">Unsubscribe</a></p></body></html>`;
   return sendSimpleTransactionalEmail({to:recipient,subject:heading,html,text:`${heading}\n\n${content}\n\nTo unsubscribe: ${link.toString()}`,idempotencyKey:`shopeasy-newsletter-${campaignId}-${await digest(recipient)}`});
+}
+
+export function prepareWithdrawalEmail(order,notice,subject,text){
+  if(!enabled()||!notice||Number(order.id)!==Number(notice.order_id))return null;
+  const recipient=String(order.email||'').trim().toLowerCase();
+  if(!/^[^<>\s@]+@[^<>\s@]+\.[^<>\s@]+$/.test(recipient))return null;
+  const dir=['ar','ckb','kmr'].includes(notice.locale)?'rtl':'ltr';
+  const html='<div dir="'+dir+'"><p>'+esc(text).replace(/\n/g,'<br>')+'</p></div>';
+  return {payload:JSON.stringify({from:process.env.EMAIL_FROM,to:[recipient],subject,html,text}),
+    providerFingerprint:orderEmailProviderFingerprint()};
 }

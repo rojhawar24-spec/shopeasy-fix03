@@ -28,6 +28,8 @@ try {
   const random = () => crypto.randomBytes(24).toString('base64url');
   const suffix = crypto.randomBytes(8).toString('hex');
   Object.assign(process.env, {
+    // This suite explicitly covers the opt-in email and offline verification flows.
+    CUSTOMER_SIGNUP_MODE: 'verification',
     NODE_ENV: 'test', CLOUDFLARE_WORKER: '0', PORT: '0', TRUST_PROXY: '0',
     BASE_URL: 'https://fixture.example.test', DATABASE_URL: pathToFileURL(path.join(privateDir, 'fixture.db')).href,
     SEED_DEMO_DATA: 'false', MFA_ENCRYPTION_KEY: crypto.randomBytes(32).toString('hex'),

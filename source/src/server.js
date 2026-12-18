@@ -1,3 +1,5 @@
+import { withdrawalCopy, withdrawalReceipt, recordWithdrawal, getWithdrawal, listWithdrawals } from './services/withdrawal.js';
+import { prepareWithdrawalEmail } from './services/email.js';
 import { customerText } from './customer-page-copy.js';
 import { createPriceFormatter, readPolicySet } from './storefront-read-optimizations.js';
 import { pageText } from './home-login-copy.js';
@@ -39,9 +41,9 @@ import { hashPassword, verifyPassword } from './password-hashing.js';
 import { safeMinorUnitsAdd, safeMinorUnitsMultiply, safePercentOfMinorUnits } from './pricing.js';
 import { calculateBundleDiscount, normalizeBundleRules } from './bundle-promotions.js';
 import { checkoutIntentMatchesOrder } from './services/checkout-intent.js';
-import { resolveCheckoutAccess, resolvePublicCheckoutStatus, isTestOrder, testOrderNote, resolveHostedPaymentPolicy, hostedMutationBlocked, cardCheckoutAvailable } from './services/checkout-access.js';
-import { privatePageRobotsHeader } from './robots-policy.js';
-import { resolveCatalogueSeoPagination, buildIndexableSeoLinks, indexedLocaleFromQuery, isIndexableStorefrontPath, sitemapLocalePaths, withSelectedPublicLanguage } from './seo-locales.js';
+import { estimateCopy, quoteRequestMatches, validCheckoutFields, resolveCheckoutAccess, resolvePublicCheckoutStatus, isTestOrder, testOrderNote, resolveHostedPaymentPolicy, hostedMutationBlocked, cardCheckoutAvailable } from './services/checkout-access.js';
+import { privatePageRobotsHeader, mayIndexHostedPage } from './robots-policy.js';
+import { resolveCatalogueSeoPagination, buildIndexableSeoLinks, authLocaleFromQuery, indexedLocaleFromQuery, isIndexableStorefrontPath, sitemapLocalePaths, withSelectedPublicLanguage } from './seo-locales.js';
 import { selectedAvailableVariantId, parseLegacyVariantRows } from './product-variants.js';
 import { parseCartProductId, parseCartVariantId, parseCartQuantity } from './cart-form-inputs.js';
 import { MAX_ADDITIONAL_GALLERY_UPLOADS, normalizeProductGallery } from './product-images.js';
@@ -92,11 +94,15 @@ if (isCloudflareWorker) {
 }
 app.set('view engine','ejs');
 app.locals.demoCheckoutOnly=isPostgresPreview;
+app.locals.estimate=estimateCopy('en');
+app.locals.withdrawal=withdrawalCopy('en');
+app.locals.catalogOnly=false;
 app.locals.isTestOrder=isTestOrder;
 if(isPostgresPreview) app.enable('view cache');
 app.set('views',path.join(root,'views'));
 app.disable('x-powered-by');
-// Keep hosted write restrictions, with one narrowly scoped production payment callback.
+// Keep hosted write restrictions. Production after-sales requests still pass
+// through CSRF, order ownership checks and the order state machine below.
 // A real provider proof is still required by the existing webhook handler.
 function hostedPaymentPolicy(){
   return resolveHostedPaymentPolicy({postgresDeployment:isPostgresPreview,environment:process.env.VERCEL_ENV,nodeEnvironment:process.env.NODE_ENV,cardRuntimeApproved:process.env.MOLLIE_HOSTED_POSTGRES_APPROVED==='true',apiKey:process.env.MOLLIE_API_KEY});
@@ -110,7 +116,7 @@ if (isPostgresPreview) {
       if(!this.headersSent) this.setHeader('Server-Timing','app;dur='+(performance.now()-started).toFixed(1));
       return originalWriteHead.apply(this,args);
     };
-    if (hostedMutationBlocked(req.method,req.path,hostedPaymentPolicy())) {
+    if (hostedMutationBlocked(req.method,req.path,hostedPaymentPolicy(),{environment:process.env.VERCEL_ENV,nodeEnvironment:process.env.NODE_ENV})) {
       return res.status(503).type('text/plain').send('Live sales and external deliveries are disabled in this staging environment.');
     }
     return next();
@@ -142,22 +148,31 @@ function emailLocaleFor(requestLocale='en') {
   return requestLocale;
 }
 
+function notificationEnabledForStore(eventType){
+  return orderNotificationEnabled(eventType,{hosted:isPostgresPreview,environment:process.env.VERCEL_ENV,confirmationFlag:process.env.ORDER_CONFIRMATION_EMAILS,statusFlag:process.env.ORDER_STATUS_EMAILS});
+}
+
 async function maybeSendOrderNotification(orderId,eventType,eventKeyOverride='') {
-  const allowed=orderNotificationEnabled(eventType,{hosted:isPostgresPreview,environment:process.env.VERCEL_ENV,confirmationFlag:process.env.ORDER_CONFIRMATION_EMAILS,statusFlag:process.env.ORDER_STATUS_EMAILS});
+  const isWithdrawal=eventType==='status'&&eventKeyOverride==='withdrawal';
+  const allowed=notificationEnabledForStore(isWithdrawal?'confirmation':eventType);
   if(!allowed||!emailEnabled())return {sent:false,skipped:true};
   let order,claim,eventKey;
   try {
     order=await getOrder(orderId);
     if(!order||isTestOrder(order))return {sent:false,skipped:true};
     eventKey=eventKeyOverride||(eventType==='confirmation'?'confirmation':`status:${order.status}`);
-    if(eventKey!=='confirmation'&&!/^status:(pending|paid|processing|shipped|completed|cancelled)$/.test(eventKey))return {sent:false,skipped:true};
+    if(!isWithdrawal&&eventKey!=='confirmation'&&!/^status:(pending|paid|processing|shipped|completed|cancelled)$/.test(eventKey))return {sent:false,skipped:true};
     const storeName=await getSetting('store_name',storeNameFallback);
     let trackingUrl='';
     if(order.user_id&&process.env.BASE_URL){try{const base=new URL(process.env.BASE_URL);if(['https:','http:'].includes(base.protocol))trackingUrl=new URL(`/account/order/${order.id}`,base).toString();}catch{}}
     // A reconciled historical status event must keep the status named by its
     // ledger key, even if the order advanced while delivery was unresolved.
     const emailOrder=eventType==='status'?{...order,status:eventKey.slice('status:'.length)}:order;
-    const prepared=await prepareOrderNotificationEmail({order:emailOrder,eventType,items:order.items||[],storeName,locale:emailLocaleFor(order.terms_locale||'en'),trackingUrl});
+    const notice=isWithdrawal?await getWithdrawal(order.id):null;
+    if(isWithdrawal&&!notice)return {sent:false,skipped:true};
+    const prepared=isWithdrawal
+      ?prepareWithdrawalEmail(order,notice,withdrawalCopy(notice.locale).received+' #'+order.id,withdrawalReceipt(notice))
+      :await prepareOrderNotificationEmail({order:emailOrder,eventType,items:order.items||[],storeName,locale:emailLocaleFor(order.terms_locale||'en'),trackingUrl});
     if(!prepared?.payload)return {sent:false,skipped:true};
     const limitValue=Number.parseInt(process.env.ORDER_EMAIL_DAILY_LIMIT||'10',10);
     const dailyLimit=Math.min(100,Math.max(1,Number.isFinite(limitValue)?limitValue:10));
@@ -723,6 +738,11 @@ app.use(async(req,res,next)=>{
   res.locals.storeName=storeName;
   res.locals.currency=currency;
   res.locals.emailEnabled=emailEnabled();
+  res.locals.serverlessMail=isPostgresPreview;
+  res.locals.recoveryConfigured=res.locals.emailEnabled&&Boolean(resetCodePepper());
+  res.locals.orderConfirmationConfigured=res.locals.emailEnabled&&orderNotificationEnabled('confirmation',{
+    hosted:isPostgresPreview,environment:process.env.VERCEL_ENV,confirmationFlag:process.env.ORDER_CONFIRMATION_EMAILS
+  });
   res.locals.storeReady=launch.ready;
   res.locals.supportEmail=supportEmail;
   res.locals.legalName=legalName;
@@ -760,6 +780,7 @@ app.use(async(req,res,next)=>{
   const cookieLocale=String(req.cookies?.shop_lang||'');
   const explicitLocale=(req.method==='GET'||req.method==='HEAD')
     ? indexedLocaleFromQuery(req.query?.lang,languagePreferences.enabledLocales,req.path)
+      ||authLocaleFromQuery(req.query?.lang,languagePreferences.enabledLocales,req.path)
     : null;
   const locale=explicitLocale||(acceptedLocales.has(cookieLocale)?cookieLocale:languagePreferences.defaultLocale);
   // A public URL must identify one language independent of visitor cookies.
@@ -775,18 +796,35 @@ app.use(async(req,res,next)=>{
     res.cookie('shop_lang',explicitLocale,{httpOnly:false,sameSite:'lax',secure:isProd,path:'/',maxAge:1000*60*60*24*365});
   }
   res.locals.locale=locale;
-  res.locals.hostedPasswordSignup=isPostgresPreview;
+  res.locals.estimate=estimateCopy(locale);
+  res.locals.withdrawal=withdrawalCopy(locale);
+  res.locals.catalogOnly=isPostgresPreview && !launch.publicCheckout.ready;
+  // Do not publish a synthetic merchant identity, even in footers or JSON-LD.
+  const hideMerchant=isPostgresPreview && launch.demoIdentity && !/^\/admin(?:\/|$)/i.test(req.path);
+  if(hideMerchant) {
+    for(const key of ['supportEmail','legalName','businessAddress','businessPhone','enterpriseNumber','vatNumber'])res.locals[key]='';
+  }
+  // The standalone store and hosted store use the same password signup.
+  // Existing installations can explicitly retain their verification workflow.
+  res.locals.hostedPasswordSignup=isPostgresPreview || (!isCloudflareWorker &&
+    (process.env.CUSTOMER_SIGNUP_MODE ?? 'password')==='password');
   const unfilteredPageNumber=/^[1-9][0-9]{0,4}$/.test(String(req.query?.page||'')) ? Number(req.query.page) : 1;
   const seoLinks=buildIndexableSeoLinks({baseUrl:res.locals.canonicalBase,pathname:req.path,locale,enabledLocales:languagePreferences.enabledLocales,defaultLocale:languagePreferences.defaultLocale,pageNumber:unfilteredPageNumber});
   // Faceted and search URLs have no stable product corpus: avoid indexing combinations.
   const discoveryParameters=['search','sort','minPrice','maxPrice','min','max','inStock','stock','category','tag'];
   res.locals.seoNoIndex=(req.path==='/shop'||req.path.startsWith('/category/')) &&
     discoveryParameters.some(key=>Object.hasOwn(req.query||{},key));
+  if(isPostgresPreview) {
+    const indexable=mayIndexHostedPage({environment:process.env.VERCEL_ENV,nodeEnvironment:process.env.NODE_ENV,
+      method:req.method,status:launch.publicCheckout,publicPage:isIndexableStorefrontPath(req.path),filtered:res.locals.seoNoIndex});
+    if(indexable)res.removeHeader('X-Robots-Tag');
+    else res.locals.seoNoIndex=true;
+  }
   res.locals.socialImageUrl='';
   res.locals.breadcrumbJsonLdSafe='';
   res.locals.seoCanonicalUrl=seoLinks.canonical;
   res.locals.seoAlternateLinks=seoLinks.alternates;
-  res.locals.organizationJsonLdSafe=req.path==='/' && seoLinks.canonical
+  res.locals.organizationJsonLdSafe=!hideMerchant && req.path==='/' && seoLinks.canonical
     ? serializeJsonLdSafely(buildStoreOrganizationStructuredData({
       legalName,businessAddress,supportEmail,businessPhone,enterpriseNumber,vatNumber,storeName,
       baseUrl:res.locals.canonicalBase
@@ -971,7 +1009,8 @@ async function storeLaunchConfig({exactSellableCount=true}={}) {
   const deliveryCountries=Array.isArray(parsedCountries)?parsedCountries:[];
   const deliveryCountriesConfigured=deliveryCountries.length>0;
   // Shipping fee is stored in the store currency's minor units; 100,000 means major units.
-  const shippingConfigured=Math.max(0,Number(shippingFee)||0)<=100000*currencyMinorUnitFactor(currency);
+  const shippingConfigured=/^\d+$/.test(String(shippingFee)) && Number.isSafeInteger(Number(shippingFee))
+    && Number(shippingFee)<=100000*currencyMinorUnitFactor(currency);
   const shippingRuleValidation=parseShippingZoneRules(shippingZoneRulesText,currency,deliveryCountries);
   const taxRuleValidation=parseTaxRules(taxRulesText,deliveryCountries);
   const pricingRulesValid=shippingRuleValidation.valid&&taxRuleValidation.valid;
@@ -1011,9 +1050,10 @@ async function resolvePolicy(field, locale='en') {
   const fallbackMinimum=field==='terms'
     ? minimumCustomerTermsLength(setupMode)
     : 40;
-  const fallbackText=String(rawFallback||'').trim().length>=fallbackMinimum?String(rawFallback):'';
+  const publishable=text=>!isPostgresPreview||!findDemoIdentityFields({termsPolicy:text}).length;
+  const fallbackText=publishable(rawFallback)&&String(rawFallback||'').trim().length>=fallbackMinimum?String(rawFallback):'';
   if(locale==='en') return { body:fallbackText, actualLocale:'en', fallback:false };
-  if(String(translated).trim().length>=40) return { body:translated, actualLocale:locale, fallback:false };
+  if(publishable(translated)&&String(translated).trim().length>=40) return { body:translated, actualLocale:locale, fallback:false };
   return { body:fallbackText, actualLocale:'en', fallback:Boolean(String(fallbackText).trim()), requestedLocale:locale };
 }
 
@@ -1836,7 +1876,7 @@ app.post('/local-manager-recovery',localManagerRecoveryLimiter,async(req,res)=>{
 });
 
 app.get('/login',(req,res)=>{if(req.user&&!managerMustCompleteMfa(req.user))return res.redirect(303,authDestination(req.user.role,req.query.next));return render(res,'login',{error:req.query.notice==='security-refresh'?'Your sign-in form expired. Enter your password again to continue.':req.query.mfa==='required'?'Manager accounts must complete authenticator setup before managing the store.':req.query.mfa==='expired'?'Your five-minute sign-in security challenge expired. Enter your password again to start a fresh verification.':null,signInCancelled:req.query.mfa==='cancelled',next:safeNavigationTarget(req.query.next),mode:req.query.mode==='register'?'register':'login',email:cleanText(req.query.email,120),fullName:'',passwordReset:req.query.reset==='1',emailVerified:req.query.verified==='1'});});
-app.get('/register',(req,res)=>{if(managerMustCompleteMfa(req.user))return res.redirect(303,'/login?mfa=required');if(req.user)return res.redirect(303,authDestination(req.user.role,req.query.next));return render(res,'login',{error:null,next:authDestination('customer',req.query.next),mode:'register',email:cleanText(req.query.email,120),fullName:''});});
+app.get('/register',(req,res)=>{if(managerMustCompleteMfa(req.user))return res.redirect(303,'/login?mfa=required');if(req.user)return res.redirect(303,authDestination(req.user.role,req.query.next));return render(res,'login',{error:req.query.notice==='security-refresh'?'Your registration form expired. Please enter your details again.':null,next:authDestination('customer',req.query.next),mode:'register',email:cleanText(req.query.email,120),fullName:''});});
 app.post('/login',loginLimiter,async(req,res)=>{
   if(req.user&&!managerMustCompleteMfa(req.user))return res.redirect(303,authDestination(req.user.role,req.body?.next));
   const requestId=crypto.randomUUID();
@@ -1852,7 +1892,7 @@ app.post('/login',loginLimiter,async(req,res)=>{
   try { user=await authenticate(email,password,{allowPendingCustomer:res.locals?.hostedPasswordSignup===true}); }
   catch(error) {
     recordLoginFailure({email,ip:req.ip,requestId,reason:'authentication_unavailable'});
-    try{await recordAccountLoginFailure(crypto.createHash('sha256').update(email).digest('hex'));}catch(limitError){logOperationalFailure('Account login limit update',limitError);}
+    // A provider or database outage is not evidence of a wrong password.
     logOperationalFailure('Sign-in',error);
     return res.status(503).render('login',{error:'Sign in is temporarily unavailable. Please try again shortly.',next,mode:'login',email});
   }
@@ -2049,7 +2089,7 @@ app.post('/register',registerLimiter,async(req,res)=>{
     logOperationalFailure('Customer account creation',error);
     return res.status(503).render('login',{...registrationLocals,error:'We could not create your account right now. Please try again shortly.'});
   }
-  // Only the just-created hosted customer may receive an authenticated session.
+  // Only the just-created password customer may receive an authenticated session.
   // The proof is bound to the exact newly inserted id, password hash, email and
   // customer role; createAuthenticatedSession checks these atomically in the DB.
   // Known duplicates and uniqueness races returned above without authenticating.
@@ -2067,7 +2107,7 @@ app.post('/register',registerLimiter,async(req,res)=>{
     // Preserve a specific safe return path (such as checkout or wishlist).
     return res.redirect(303,registrationLocals.next==='/account'?'/':registrationLocals.next);
   }
-  // Existing non-hosted installations retain the verification/pending workflow.
+  // Explicit verification mode retains the pending workflow.
   if(emailConfigured) {
     // Do not mint a live verification token if there is no safe public origin.
     // The account remains pending and can be sent a link after BASE_URL is corrected.
@@ -2158,7 +2198,10 @@ function resetCodeDigest(email,code) {
   const pepper=resetCodePepper(); if(!pepper) throw new Error('RESET_CODE_SECRET_NOT_CONFIGURED');
   return crypto.createHmac('sha256',pepper).update(`${String(email).trim().toLowerCase()}:${String(code)}`).digest('hex');
 }
-app.get('/forgot-password',(req,res)=>render(res,'forgot-password',{sent:req.query.sent==='1',email:'',error:null,next:safeNavigationTarget(req.query.next)}));
+app.get('/forgot-password',(req,res)=>render(res,'forgot-password',{
+  sent:false,email:'',error:null,next:safeNavigationTarget(req.query.next),
+  recoveryUnavailable:!emailEnabled()||!resetCodePepper()
+}));
 app.post('/forgot-password',passwordResetLimiter,async(req,res)=>{
   const next=safeNavigationTarget(req.body.next);
   const email=typeof req.body.email==='string'&&req.body.email.trim().length<=120?cleanText(req.body.email,120).toLowerCase():'';
@@ -2178,25 +2221,24 @@ app.post('/forgot-password',passwordResetLimiter,async(req,res)=>{
     return res.redirect(303,`/login?reset=1&next=${encodeURIComponent(next)}`);
   }
   // The response does not reveal whether the account exists or whether mail delivery succeeded.
-  const hostedSignup=res.locals?.hostedPasswordSignup===true;
+  // Only a hosted invocation needs the serverless mail lifetime bridge.
+  const hostedSignup=res.locals?.serverlessMail===true;
   const recoveryConfigured=emailEnabled()&&Boolean(resetCodePepper());
-  if(hostedSignup&&!recoveryConfigured)return res.status(503).render('forgot-password',{sent:false,email,next,error:null,recoveryUnavailable:true});
+  if(!recoveryConfigured)return res.status(503).render('forgot-password',{sent:false,email,next,error:null,recoveryUnavailable:true});
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return res.status(400).render('forgot-password',{sent:false,email,next,error:'Enter a valid email address.'});
   let mailTask=null;
-  const canSend=/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)&&recoveryConfigured;
-  if(canSend) {
-    // Generate/hash a code whether the email exists or not. The email API runs
-    // asynchronously so its network latency is not an account-existence oracle.
-    const code=String(crypto.randomInt(0,1000000)).padStart(6,'0');
-    const codeHash=resetCodeDigest(email,code);
-    const user=await getUserAuthByEmail(email).catch(()=>null);
-    if(user) {
-      try {
-        const issued=await createPasswordResetToken(user.id,codeHash,Date.now()+10*60*1000);
-        if(issued) { mailTask=(async()=>{const storeName=res.locals?.storeName||storeNameFallback;await sendPasswordResetCodeEmail({email:user.email,code,storeName,locale:emailLocaleFor(res.locals.locale)});})().catch(error=>logOperationalFailure('Password-reset email',error)); }
-      } catch(error) { logOperationalFailure('Password-reset request',error); }
-    }
+  // Generate/hash a code whether the email exists or not. The email API runs
+  // asynchronously so its network latency is not an account-existence oracle.
+  const code=String(crypto.randomInt(0,1000000)).padStart(6,'0');
+  const codeHash=resetCodeDigest(email,code);
+  const user=await getUserAuthByEmail(email).catch(()=>null);
+  if(user) {
+    try {
+      const issued=await createPasswordResetToken(user.id,codeHash,Date.now()+10*60*1000);
+      if(issued) { mailTask=(async()=>{const storeName=res.locals?.storeName||storeNameFallback;await sendPasswordResetCodeEmail({email:user.email,code,storeName,locale:emailLocaleFor(res.locals.locale)});})().catch(error=>logOperationalFailure('Password-reset email',error)); }
+    } catch(error) { logOperationalFailure('Password-reset request',error); }
   }
-  if(canSend)await finishAccountEmail(mailTask,{hosted:hostedSignup});
+  await finishAccountEmail(mailTask,{hosted:hostedSignup});
   return res.status(200).render('forgot-password',{sent:true,email,next,error:null});
 });
 app.get('/order-lookup',(req,res)=>render(res,'order-lookup',{order:null,lookupAttempted:false,error:null,lookupEmail:'',lookupOrderNumber:/^\d{1,12}$/.test(String(req.query.order||''))?String(req.query.order):'',securityNotice:req.query.notice==='security-refresh'}));
@@ -2377,7 +2419,7 @@ const checkoutPriceLimiter=makeRateLimiter('checkout-price',{windowMs:10*60*1000
 app.post('/checkout-price',checkoutPriceLimiter,async(req,res)=>{
   res.set('Cache-Control','private, no-store');
   const body=req.body||{};
-  if(typeof body.shippingCountry!=='string'||typeof body.shippingCity!=='string'||(body.shippingPostalCode!==undefined&&typeof body.shippingPostalCode!=='string'))return res.status(400).json({error:'Complete your delivery destination.'});
+  if(!validCheckoutFields(body)||typeof body.shippingCountry!=='string'||typeof body.shippingCity!=='string'||(body.shippingPostalCode!==undefined&&typeof body.shippingPostalCode!=='string'))return res.status(400).json({error:'Complete your delivery destination.'});
   const launch=await storeLaunchConfig();
   const country=matchDeliveryCountry(cleanText(req.body.shippingCountry,80),launch.deliveryCountries);
   const city=cleanText(req.body.shippingCity,100);
@@ -2436,6 +2478,9 @@ app.post('/checkout',checkoutDiagnosticStage('checkout-rate-limit'),checkoutLimi
   let checkoutStage='initial-cart-summary';
   const setCheckoutStage=(stage)=>{ checkoutStage=stage; markCheckoutDiagnosticStage(req,stage); };
   setCheckoutStage('initial-cart-summary');
+  if(!validCheckoutFields(req.body)){
+    return res.status(400).render('error',{title:'Checkout',message:res.locals.estimate.invalid,actionUrl:'/checkout',actionLabel:'Checkout'});
+  }
   try {
   let summary=await cartSummary(req);
   if(!summary.items.length) return res.redirect(303,'/cart');
@@ -2469,6 +2514,18 @@ app.post('/checkout',checkoutDiagnosticStage('checkout-rate-limit'),checkoutLimi
   if(!/^[A-Za-z0-9_-]{32,64}$/.test(activeCheckoutKey)||submittedIdempotencyKey!==activeCheckoutKey) return res.status(409).render('checkout',{...checkoutView,error:'This checkout form is out of date. Refresh checkout and review the current cart before continuing.'});
   if(!req.user&&(!/^[A-Za-z0-9_-]{40,50}$/.test(activeGuestToken)||submittedGuestToken!==activeGuestToken)) return res.status(409).render('checkout',{...checkoutView,error:'This guest checkout form has expired. Refresh checkout and try again.'});
   if(!launch.configurationReady) return render(res,'checkout',{...checkoutView,error:launch.gateMessage});
+  if(!quoteRequestMatches(req.body,access.quoteOnly)){
+    return res.status(400).render('checkout',{...checkoutView,error:res.locals.estimate.invalid});
+  }
+  // Staging can calculate a destination quote, but must never create or resume an order.
+  if(access.quoteOnly){
+    if(!matchedCountry||!pricingDestination.city)return res.status(400).render('checkout',{...checkoutView,error:res.locals.estimate.invalid});
+    if(summary.hasStockIssues) return res.redirect(303,'/cart?stockMessage=changed');
+    if(!launch.ready) return render(res,'checkout',{...checkoutView,error:launch.gateMessage});
+    if(summary.pricingRulesActive&&!summary.pricingRulesValid) return res.status(503).render('checkout',{...checkoutView,error:'The store regional delivery/tax rules are invalid.'});
+    if(summary.taxRuleMissing) return res.status(400).render('checkout',{...checkoutView,error:'No configured tax rule matches this destination.'});
+    return res.status(200).render('checkout',{...checkoutView,quoteReady:true,quoteId:'',quoteMessage:res.locals.estimate.updated,error:null});
+  }
   if(!['cash_on_delivery','card','bank_transfer','gift_card'].includes(requestedPaymentMethod)) return res.status(400).render('checkout',{...checkoutView,error:'Choose one of the payment methods shown at checkout.'});
   if(isPostgresPreview&&['bank_transfer','gift_card'].includes(requestedPaymentMethod)) return res.status(400).render('checkout',{...checkoutView,error:'Choose one of the payment methods shown at checkout.'});
   if(requestedPaymentMethod==='card'&&!checkoutCardEnabled) return res.status(400).render('checkout',{...checkoutView,checkoutForm:{...checkoutView.checkoutForm,paymentMethod:'cash_on_delivery'},error:'Card checkout is not available for this store yet. Choose cash on delivery or contact the store.'});
@@ -2483,14 +2540,6 @@ app.post('/checkout',checkoutDiagnosticStage('checkout-rate-limit'),checkoutLimi
   const customerNote=access.managerTest?testOrderNote(rawCustomerNote):rawCustomerNote;
   if(!matchedCountry) return res.status(400).render('checkout',{...checkoutView,error:'This store does not currently deliver to that country. Choose one of the countries listed at checkout.'});
   if(!isValidPhone(customerPhone)||shipping.country.length<2||shipping.country.length>80||[shipping.name,shipping.address,shipping.city,shipping.country].some(v=>!v)||shipping.postalCode.length>20||!termsAccepted) return res.status(400).render('checkout',{...checkoutView,error:'Enter a valid phone number (at least 7 digits), complete every required delivery field and accept the store terms before continuing.'});
-  // Staging can calculate a destination quote, but must never create or resume an order.
-  if(access.quoteOnly){
-    if(summary.hasStockIssues) return res.redirect(303,'/cart?stockMessage=changed');
-    if(!launch.ready) return render(res,'checkout',{...checkoutView,error:launch.gateMessage});
-    if(summary.pricingRulesActive&&!summary.pricingRulesValid) return res.status(503).render('checkout',{...checkoutView,error:'The store regional delivery/tax rules are invalid.'});
-    if(summary.taxRuleMissing) return res.status(400).render('checkout',{...checkoutView,error:'No configured tax rule matches this destination.'});
-    return res.status(200).render('checkout',{...checkoutView,quoteReady:true,quoteId:'',quoteMessage:'Demo: delivery and tax calculated. No order or payment has been created.',error:null});
-  }
   let idem=submittedIdempotencyKey;
   let resumedExistingOrder=null;
   setCheckoutStage('load-order-currency');
@@ -2775,6 +2824,48 @@ app.get('/contact',(req,res)=>render(res,'contact'));
 app.get('/cookies',(req,res)=>render(res,'cookies',{title:res.locals.locale==='ckb'?'سیاسەتی کوکی':res.locals.locale==='ar'?'سياسة ملفات تعريف الارتباط':res.locals.locale==='fr'?'Politique des cookies':'Cookie policy'}));
 app.get('/terms',async(req,res)=>{const policy=await resolvePolicy('terms',res.locals.locale||'en');render(res,'policy',{title:POLICY_LABELS[res.locals.locale]?.terms||POLICY_LABELS.en.terms,heading:POLICY_LABELS[res.locals.locale]?.terms||POLICY_LABELS.en.terms,body:policy.body,policyFallback:policy.fallback,policyFallbackLocale:policy.actualLocale});});
 app.get('/imprint',(req,res)=>render(res,'imprint',{title:'Business information'}));
+// Access uses the same account ownership or private guest credential as order lookup.
+// Neither the preview environment nor a test order may create legal notices.
+async function withdrawalOwner(req,res,next) {
+  res.set('Cache-Control','private, no-store');
+  const id=validId(req.params.id)?Number(req.params.id):null;
+  const order=id?await getOrder(id):null;
+  if(!order||!canAccessOrder(req,order)||isTestOrder(order)||
+    (isPostgresPreview && (process.env.VERCEL_ENV!=='production'||!isProd))) {
+    return res.status(404).render('error',{title:'Order not found',message:'This order is not available.'});
+  }
+  res.locals.order=order;
+  return next();
+}
+app.get('/order/:id/withdrawal',withdrawalOwner,async(req,res)=>{
+  const order=res.locals.order;
+  const notice=await getWithdrawal(order.id);
+  const accepted=Boolean(notice&&(await getOrderEmailDeliveries(order.id)).some(row=>row.event_key==='withdrawal'&&row.status==='sent'));
+  return render(res,'withdrawal',{order,notice:notice||null,accepted});
+});
+app.post('/order/:id/withdrawal',returnRequestLimiter,verifyCsrf,withdrawalOwner,async(req,res)=>{
+  const order=res.locals.order;
+  if(req.body.confirm!=='withdraw-'+order.id||Object.keys(req.body).some(k=>!['_csrf','confirm'].includes(k))) {
+    return res.status(400).render('error',{title:res.locals.withdrawal.start,message:res.locals.withdrawal.instructions});
+  }
+  if(await recordWithdrawal(order.id,res.locals.locale)){
+    await safeAudit(req.user?.id||null,'order_withdrawal_received','order',order.id);
+  }
+  // Existing mail ledger serializes concurrent requests and reuses the saved
+  // payload. A failed mail attempt cannot undo or re-date a received notice.
+  await maybeSendOrderNotification(order.id,'status','withdrawal');
+  return res.redirect(303,'/order/'+order.id+'/withdrawal');
+});
+app.get('/order/:id/withdrawal/receipt',withdrawalOwner,async(req,res)=>{
+  const row=await getWithdrawal(res.locals.order.id);
+  if(!row)return res.sendStatus(404);
+  res.attachment('withdrawal-'+row.order_id+'.txt');
+  return res.type('text/plain').send(withdrawalReceipt(row)+'\n');
+});
+app.get('/admin/withdrawals',requireManager,async(req,res)=>{
+  const page=/^[1-9]\d{0,5}$/.test(String(req.query.page))?Number(req.query.page):1;
+  return render(res,'admin/withdrawals',{rows:await listWithdrawals((page-1)*25),page});
+});
 app.get('/withdrawal-form',(req,res)=>render(res,'withdrawal-form',{title:'Withdrawal form'}));
 app.get('/shipping-returns',async(req,res)=>{const locale=res.locals.locale||'en';const [shipping,returns]=await Promise.all([resolvePolicy('shipping',locale),resolvePolicy('returns',locale)]);render(res,'policy',{title:POLICY_LABELS[locale]?.shippingReturns||POLICY_LABELS.en.shippingReturns,heading:POLICY_LABELS[locale]?.shippingReturns||POLICY_LABELS.en.shippingReturns,body:`${shipping.body}\n\n${returns.body}`,policyFallback:shipping.fallback||returns.fallback,policyFallbackLocale:locale,policyParts:[shipping,returns]});});
 
@@ -3452,7 +3543,7 @@ const managerRefundNotices=Object.freeze({
   missing:'No matching refund was found. The existing intent remains locked; do not send another refund.',
   error:'Refund action could not be completed. Review the saved intent and provider status. An uncertain request must not be submitted again.'
 });
-app.get('/admin/orders/:id',requireManager,async(req,res)=>{const orderId=validId(req.params.id)?Number(req.params.id):null;const order=orderId?await getOrder(orderId):null;if(!order)return res.status(404).render('error',{title:'Order not found',message:'Order does not exist.'});const statusError=req.query.statusError==='cash-confirmation'?'Confirm actual delivery and receipt of the full cash amount before completing the order. No cash receipt has been recorded.':req.query.statusError==='order'?'The order status was not changed. It may already have changed, or its payment/reserved inventory state is invalid. Refresh and verify before retrying.':req.query.statusError==='cancel-request'?'The cancellation request could not be rejected. Refresh the order and check whether the request is still pending.':req.query.statusError==='legacy'?'This older order could not be confirmed as cash on delivery. Check its payment details and reserved stock before trying again.':req.query.statusError==='mollie-reconcile'?'Payment reconciliation failed. Confirm the exact payment ID in Mollie Dashboard and verify that its order number, amount, currency and test/live mode match before retrying. No order was marked paid based on the browser form.':req.query.statusError==='mollie-fulfilment'?'Preparation or shipment is blocked because Mollie did not confirm an undisputed, fully paid payment. Reconcile this order with the payment provider.':req.query.statusError==='mollie-financials'?'Mollie financial status could not be refreshed. No order status was changed. Verify the payment reference and provider response, then retry.':req.query.statusError==='bank-transfer'?'Bank transfer was not confirmed. Verify the actual bank statement, exact order total and unique transaction reference. No order status was changed.':null;const reconciled=['paid','pending','authorized','canceled','expired','failed'].includes(String(req.query.reconciled||''))?String(req.query.reconciled):null;const [orderHistory,returns,emailDeliveries]=await Promise.all([listOrderStatusHistory(order.id),listOrderReturns(order.id),getOrderEmailDeliveries(order.id)]);const emailResult=['sent','retry-unavailable','reconciled','error'].includes(req.query.email)?req.query.email:'';const financialsRefreshed=req.query.financials==='checked';let refundTestUi=null;if(managerRefundTestUiEnabled()&&managerRefundTestOrder(order)){const history=await listMollieRefundIntentsForOrder({orderId:order.id,managerId:req.user.id});refundTestUi={...history,draftId:crypto.randomUUID(),credentialMatches:managerRefundCredentialMatches(order),notice:typeof req.query.refundTest==='string'&&Object.hasOwn(managerRefundNotices,req.query.refundTest)?managerRefundNotices[req.query.refundTest]:null};}render(res,order.payment_provider==='cash_on_delivery'?'admin/order-cash':'admin/order',{order,refundTestUi,bankTransferInfo:parseBankTransferSnapshot(order.payment_instructions_snapshot),orderHistory,returns,emailDeliveries,emailResult,statusError,reconciled,financialsRefreshed});});
+app.get('/admin/orders/:id',requireManager,async(req,res)=>{const orderId=validId(req.params.id)?Number(req.params.id):null;const order=orderId?await getOrder(orderId):null;if(!order)return res.status(404).render('error',{title:'Order not found',message:'Order does not exist.'});const statusError=req.query.statusError==='cash-confirmation'?'Confirm actual delivery and receipt of the full cash amount before completing the order. No cash receipt has been recorded.':req.query.statusError==='order'?'The order status was not changed. It may already have changed, or its payment/reserved inventory state is invalid. Refresh and verify before retrying.':req.query.statusError==='cancel-request'?'The cancellation request could not be rejected. Refresh the order and check whether the request is still pending.':req.query.statusError==='legacy'?'This older order could not be confirmed as cash on delivery. Check its payment details and reserved stock before trying again.':req.query.statusError==='mollie-reconcile'?'Payment reconciliation failed. Confirm the exact payment ID in Mollie Dashboard and verify that its order number, amount, currency and test/live mode match before retrying. No order was marked paid based on the browser form.':req.query.statusError==='mollie-fulfilment'?'Preparation or shipment is blocked because Mollie did not confirm an undisputed, fully paid payment. Reconcile this order with the payment provider.':req.query.statusError==='mollie-financials'?'Mollie financial status could not be refreshed. No order status was changed. Verify the payment reference and provider response, then retry.':req.query.statusError==='bank-transfer'?'Bank transfer was not confirmed. Verify the actual bank statement, exact order total and unique transaction reference. No order status was changed.':null;const reconciled=['paid','pending','authorized','canceled','expired','failed'].includes(String(req.query.reconciled||''))?String(req.query.reconciled):null;const [orderHistory,returns,emailDeliveries,withdrawalNotice]=await Promise.all([listOrderStatusHistory(order.id),listOrderReturns(order.id),getOrderEmailDeliveries(order.id),getWithdrawal(order.id)]);const emailResult=['sent','retry-unavailable','reconciled','error'].includes(req.query.email)?req.query.email:'';const financialsRefreshed=req.query.financials==='checked';let refundTestUi=null;if(managerRefundTestUiEnabled()&&managerRefundTestOrder(order)){const history=await listMollieRefundIntentsForOrder({orderId:order.id,managerId:req.user.id});refundTestUi={...history,draftId:crypto.randomUUID(),credentialMatches:managerRefundCredentialMatches(order),notice:typeof req.query.refundTest==='string'&&Object.hasOwn(managerRefundNotices,req.query.refundTest)?managerRefundNotices[req.query.refundTest]:null};}render(res,order.payment_provider==='cash_on_delivery'?'admin/order-cash':'admin/order',{order,withdrawalNotice,refundTestUi,bankTransferInfo:parseBankTransferSnapshot(order.payment_instructions_snapshot),orderHistory,returns,emailDeliveries,emailResult,statusError,reconciled,financialsRefreshed});});
 app.post('/admin/orders/:id/test-refund',requireManager,verifyCsrf,async(req,res)=>{
   if(!managerRefundTestUiEnabled())return res.sendStatus(404);
   const orderId=validId(req.params.id)?Number(req.params.id):null;
@@ -3894,8 +3985,9 @@ app.get('/admin/customers',requireManager,async(req,res)=>{
   render(res,'admin/customers',{customers,search,accountStatus,page,total,registrationResult,hasNext:offset+Math.min(pageSize,total-offset)<total,hasPrev:page>1});
 });
 app.post('/admin/customers/:id/approve-registration',requireManager,verifyCsrf,async(req,res)=>{
-  // Hosted stores use self-service email verification exclusively.
+  // Direct signup never requires Manager activation.
   if(isPostgresPreview)return res.sendStatus(404);
+  if(res.locals.hostedPasswordSignup)return res.sendStatus(404);
   const userId=validId(req.params.id)?Number(req.params.id):null;
   const redirect=result=>res.redirect(303,`/admin/customers?registration=${result}`);
   if(!userId)return redirect('unavailable');

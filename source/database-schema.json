@@ -1,20 +1,25 @@
 {
   "formatVersion": 1,
-  "generatedAt": "2026-11-24T22:19:06.255Z",
+  "generatedAt": "2026-12-18T12:18:15.469Z",
   "source": {
     "packageName": "shopeasy-store-starter",
     "packageVersion": "2.8.95",
-    "aggregateSha256": "d2248dbda74b5e430756ed7767e3b5136a28f754a0db1bb62a921ed1eeea90fb",
+    "aggregateSha256": "1d431336a919cbb83a8645cd74bc9dd55d550c6209cd5c74203b6cc2efd263dd",
     "files": [
       {
         "path": "package-lock.json",
-        "bytes": 47423,
-        "sha256": "f7647e0b10b2e4e1020ea5a8802546fded4cba2d99fb972c5b6be208d661295e"
+        "bytes": 52837,
+        "sha256": "f18b2dcd4c28174d7f64def4df24fddc32d525da4ef4891a9794ac1530034265"
       },
       {
         "path": "package.json",
-        "bytes": 3825,
-        "sha256": "8ccaec196e0241e3e9d67275436322aca20cb660f3ba0b0adf3248c48a7e04e2"
+        "bytes": 3845,
+        "sha256": "5496deb4eed2fefc5a27084337fe45c7a6c0c87c6331837515822c46741c1689"
+      },
+      {
+        "path": "postgres/settings-batcher.mjs",
+        "bytes": 954,
+        "sha256": "605b7cc09ccce28a95ef25ccef7b59beed0417a1eb1122dd8af4be29f161696c"
       },
       {
         "path": "src/auth-navigation.js",
@@ -23,13 +28,18 @@
       },
       {
         "path": "src/auth-policy-copy.js",
-        "bytes": 6873,
-        "sha256": "87bfc8d4c682834ee1111ae6df5506d66e31deea1829b785293a0b49bff63368"
+        "bytes": 16677,
+        "sha256": "f6a8b8ba35b150841f5e64226a1012ac5ae3b864a59a269387af3a022ee67077"
       },
       {
         "path": "src/auth.js",
-        "bytes": 6690,
-        "sha256": "af8351dd72747297a16bf9d395791edf35c1ded79cd8e761df96401d356dbbfc"
+        "bytes": 7091,
+        "sha256": "19d7c7612d1ac6de74e0bb9ed7d8993f04ee217eb04305945516159a350684dd"
+      },
+      {
+        "path": "src/badini-copy.js",
+        "bytes": 73588,
+        "sha256": "8dbed68b837c41bddc14b0f3718fc0bdb13d3cbf853eb95342ad492e2b54aa90"
       },
       {
         "path": "src/bootstrap.js",
@@ -48,8 +58,8 @@
       },
       {
         "path": "src/commerce-rules.js",
-        "bytes": 8744,
-        "sha256": "1d2fa42147dfb3bf1e7c8e4d5dfc86b6adbe0052fa5ff7b270ab0bc6501445f5"
+        "bytes": 8868,
+        "sha256": "2c4cd53ca18b72519bdcb14bac365c8134ef6fe276ab9d9324844c91636cfa95"
       },
       {
         "path": "src/currency-scale.js",
@@ -63,23 +73,23 @@
       },
       {
         "path": "src/customer-engagement.js",
-        "bytes": 10525,
-        "sha256": "315f16603a59a6dbb7990d1c70929084c6b213b45a7960eebfce54370148e907"
+        "bytes": 12315,
+        "sha256": "dfb83431f6b46110031aa8c46fbacb7a279d4ed7bbf5a1b1d10ca3fabc18c8b1"
       },
       {
         "path": "src/customer-page-copy.js",
-        "bytes": 159855,
-        "sha256": "304a3327f1850547db07b86b879e79397f07fb7513955960fad363d3a5fcc3de"
+        "bytes": 187349,
+        "sha256": "e76d3369588752c8a2c4d59cdcc3046c54c8f7314c266f3a93ab1787151090d3"
       },
       {
         "path": "src/database.js",
-        "bytes": 4014,
-        "sha256": "e8e65ada54e7af45d2eaca8b42add62b817e1128fb274cc65d043880051e5cdc"
+        "bytes": 7505,
+        "sha256": "8703cfbe91c34a3051ee40087198d6962c9d13c311ac088d170d0768172f2f10"
       },
       {
         "path": "src/db.js",
-        "bytes": 247189,
-        "sha256": "fbfd1c0c2bcb3ced9a589c15e1941dc533f13e6b8af9e38f139df59043e0f4d7"
+        "bytes": 274575,
+        "sha256": "b18c8ffe5a7ae0c03736bb4d8ec350e64e7ad5e1935485aec3b4375d71fb6c4d"
       },
       {
         "path": "src/engagement-validation.js",
@@ -93,8 +103,13 @@
       },
       {
         "path": "src/home-login-copy.js",
-        "bytes": 44924,
-        "sha256": "facaa54a49820a5cf76c6a2abae2852f1d8cf7195f295e15039d07a9138a9a72"
+        "bytes": 46235,
+        "sha256": "c7648126c84da72ac4ed9e6a07c5c408a9784149586b16b3df5091a89359a210"
+      },
+      {
+        "path": "src/home-spotlight.js",
+        "bytes": 3130,
+        "sha256": "2bc6c69b56700ba60ebb156752bffe58030230ea92fc85d9cacbce05db01997c"
       },
       {
         "path": "src/image-dimensions.js",
@@ -103,13 +118,13 @@
       },
       {
         "path": "src/launch-gate.js",
-        "bytes": 3280,
-        "sha256": "e1337599ef757eccf6993320574d492016e215f08708560ab04c6660f7eb754a"
+        "bytes": 4103,
+        "sha256": "d064d920a7aabae42b4601348b29f97be1b2ffd4bd2aaa1eaa86f5960469323d"
       },
       {
         "path": "src/license.js",
-        "bytes": 2609,
-        "sha256": "cb0501b7d33a451a62767fa018b02d99b575ff64bec1f9ef0f3397a3ced9daf5"
+        "bytes": 2795,
+        "sha256": "aac167b96a419e698b07f27649e34e36988300774635e48bf01b5cc7b3dbb05b"
       },
       {
         "path": "src/load-environment.js",
@@ -123,8 +138,13 @@
       },
       {
         "path": "src/local-sqlite-transaction-queue.js",
-        "bytes": 5687,
-        "sha256": "048c0a7420868f63a737f1714e368882f58b8e305a4ec743b4b6f7a63a25db77"
+        "bytes": 6097,
+        "sha256": "fd204b0ba8352504ea4f70859d634b4c694e096a13a63029f581626a61f31b79"
+      },
+      {
+        "path": "src/manager-workspace-copy.js",
+        "bytes": 14297,
+        "sha256": "d3b11fd05e530dabffaaba0f33ab2e0946158bdaace2b6f7cc33958a970e0fa4"
       },
       {
         "path": "src/mfa-qr.js",
@@ -148,8 +168,8 @@
       },
       {
         "path": "src/order-email-delivery-rules.js",
-        "bytes": 821,
-        "sha256": "2a846b6df15f26bd1c6d58cae5ba362e9bd83c03d719bbdb4e88a1181fcc60d4"
+        "bytes": 1405,
+        "sha256": "d88a9d7fe0ba6133e7f6801d69606ba02f44a0cadcb13f4ff63bcf7d3383820c"
       },
       {
         "path": "src/order-return-rules.js",
@@ -163,8 +183,8 @@
       },
       {
         "path": "src/password-hashing.js",
-        "bytes": 3308,
-        "sha256": "b3e55d30ef96251e2e3eb450ad297a2a4b35edc4e60434ca3a7869e7ed60f4b8"
+        "bytes": 3439,
+        "sha256": "018e6ac820ed6898fdf9f3b1a3b630d23d735421bfac6aa3ca2f4e0837ff6fd5"
       },
       {
         "path": "src/pricing.js",
@@ -175,6 +195,16 @@
         "path": "src/privacy-action-copy.js",
         "bytes": 14823,
         "sha256": "47d32b7ccf201bcc34529becf0f0adf8c85662b08bacbe1956a89e52f3d8f6bb"
+      },
+      {
+        "path": "src/product-arrival-policy.js",
+        "bytes": 1722,
+        "sha256": "574896c6bab81fa18e5a8d8fff658dad9043dd46f1ab07c7a60f752e07bd8c67"
+      },
+      {
+        "path": "src/product-discovery.js",
+        "bytes": 1115,
+        "sha256": "70b95dee88a6c234a7b7fb61e5a933fd408c736a2e47e75ba680838ce21fe5b4"
       },
       {
         "path": "src/product-images.js",
@@ -203,38 +233,43 @@
       },
       {
         "path": "src/registration-copy.js",
-        "bytes": 3047,
-        "sha256": "c0594e5a36c0096a8160903fd2918376ce3021451114d3b241e1c69a93f1ce36"
+        "bytes": 5538,
+        "sha256": "c477dfb9f185b683442f423658278c73fb5a5a134e9db8746952a4b24ecdde5a"
       },
       {
         "path": "src/robots-policy.js",
-        "bytes": 1100,
-        "sha256": "66f308263d0662a70a6a91ab96a2c89046f756f734ec9abedb2f5f83839e2551"
+        "bytes": 1536,
+        "sha256": "0144f39e10291527eda0ad1d4102da839ad2e88837c6f9a0e9623444b9bdc875"
       },
       {
         "path": "src/security.js",
-        "bytes": 19920,
-        "sha256": "d7392da02f299bf0c7ded3cc570bb7042d90a1d0556473ad261d589dd0aa70d1"
+        "bytes": 21552,
+        "sha256": "74a9acbd8c313c8be795cf444e57b4389d9a5f13dcedab57537cb97b0982a16c"
       },
       {
         "path": "src/seo-locales.js",
-        "bytes": 6288,
-        "sha256": "0c93fba168f49368544b0333b1b2b583f2ca0b38ca400ebe06f17408ec5e6766"
+        "bytes": 6297,
+        "sha256": "6d79635e02c49022ef243a820a59c4ab8dab1627968666322c8e72dc031b4eac"
       },
       {
         "path": "src/server.js",
-        "bytes": 338524,
-        "sha256": "95ce26444c1eb9ac7712f798d89957ebcee28f200ff0e9d65acf5997d033724d"
+        "bytes": 398193,
+        "sha256": "f8ee8f3b112f190d16956b4373c0dad5bee71100079a5af2bd106801259ee30b"
       },
       {
-        "path": "src/services/ai.js",
-        "bytes": 12611,
-        "sha256": "35841a6f308320b796faed4ef66b94308b99e49b76c646476ccd379f2e370978"
+        "path": "src/services/account-mail-lifecycle.js",
+        "bytes": 1173,
+        "sha256": "69eeb5493a3e547c4cb935e7462e10e05bb2447f66e25427ffe4b8f845f3a426"
       },
       {
         "path": "src/services/bank-transfer.js",
-        "bytes": 4673,
-        "sha256": "23ca7856c18026cd06fe71e10dcb916b6fd7a8460bc1ef4e2506306fdd90265e"
+        "bytes": 5419,
+        "sha256": "1a989a6d9009cfc9c05082fc297feabd623b949342e34ac724d5d54bedad3139"
+      },
+      {
+        "path": "src/services/checkout-access.js",
+        "bytes": 7443,
+        "sha256": "51b0e6fb09f92c96dd6b4a771ed69b32aa5fb6b124d9e2412e590d1da3f28430"
       },
       {
         "path": "src/services/checkout-intent.js",
@@ -247,14 +282,29 @@
         "sha256": "2c32a17f6295a104c69ec774c28b10cca999562c9743c35ce80c2ab3754b73ba"
       },
       {
+        "path": "src/services/database-integrity.js",
+        "bytes": 3987,
+        "sha256": "c9299a5a2bbcd8f9282ccaa9cebfa403a1c663eb5f38b0ab07cee40f20080a14"
+      },
+      {
         "path": "src/services/email.js",
-        "bytes": 36526,
-        "sha256": "2b54b4b619c924d56387143410b135700a56b7d19c137c8dd81de734910024ac"
+        "bytes": 42106,
+        "sha256": "a941021c0a6e904b0ed9f88f2fdc5c57dcdd3ea2a371ec2eab94b1b5ccf69cbd"
+      },
+      {
+        "path": "src/services/mollie-refund-ledger.js",
+        "bytes": 11234,
+        "sha256": "7ba688333830c01ec17e31941b193b117d95b94e3e416a8651a6a66f47a9a34b"
+      },
+      {
+        "path": "src/services/mollie-refund-workflow.js",
+        "bytes": 3629,
+        "sha256": "84fe77f0bca459be0ac2685b6c2d19dc6a8fa1865cc030d369a07ace7db965fe"
       },
       {
         "path": "src/services/payment-providers.js",
-        "bytes": 23132,
-        "sha256": "df194d330e45beee8934126bb616e9cceb9ebb52529e9abb0bf45090df06abf3"
+        "bytes": 43327,
+        "sha256": "8843ed6025bfcdd21d6e478c3ffbaf037c94e313a88134f6e9bb4444fed1e86f"
       },
       {
         "path": "src/services/peppol-recommand.js",
@@ -267,19 +317,24 @@
         "sha256": "bc1d83717777fc3b93b08516deaf04b8d9f95f3fe0ae7b24a152b4f7c94e839f"
       },
       {
+        "path": "src/services/withdrawal.js",
+        "bytes": 5638,
+        "sha256": "aabbd9c7ffebb6bcece356d208759f9b9fc56795d5ade81026c24c765fb69097"
+      },
+      {
         "path": "src/settings-inputs.js",
-        "bytes": 3237,
-        "sha256": "9fadf6afb602d3bc6e41be838eeb50ad949a7fa59ba3319d3704c861c719fe0c"
+        "bytes": 4211,
+        "sha256": "12b14bfe65369cf39ccdfe19b10439a9afe0d15e4a5e0915ad31f8ff6ac95ade"
       },
       {
         "path": "src/shared-rate-limiter.js",
-        "bytes": 3803,
-        "sha256": "c237c221ebdb06be82405392b951835e173ee2263a628b5fe6e7403ea631261c"
+        "bytes": 5739,
+        "sha256": "34f16d932456375d4f1c8f2ecbe41e468fdd66c5324b62dab402bbb11307697b"
       },
       {
         "path": "src/shop-filters.js",
-        "bytes": 2604,
-        "sha256": "df49c1ea8f7827ebf432cf6de9c0adab919ae63118e94178a44231d18e3f7d08"
+        "bytes": 2901,
+        "sha256": "0f09cd671a847dc6538e53b290193759a5f164bf2db05695e6a2372bb6b79425"
       },
       {
         "path": "src/startup-config.js",
@@ -288,18 +343,23 @@
       },
       {
         "path": "src/static-asset-compression.js",
-        "bytes": 12109,
-        "sha256": "5f7ac6eccf42dc798f281cbe098f7dbe33a60f60bb59e505c0ebc89da97f6a2b"
+        "bytes": 13143,
+        "sha256": "c9344939fd8ded86aee4794046740f5929aea2cda31253f2d285422169ae464e"
       },
       {
         "path": "src/store-appearance.js",
-        "bytes": 2565,
-        "sha256": "abcb7cf8c3aeadec1165e766524a639b164750f2c9eea0f9ebd7088b6cf980d5"
+        "bytes": 4333,
+        "sha256": "5169d27c4efe272eda1c8b0a672f6c196cfdb9ddffb8a3c841d1d95717001882"
       },
       {
         "path": "src/store-config.js",
-        "bytes": 3144,
-        "sha256": "53cf002acb5430ca2cc9102c96a015d0604383c50923f8c2cc2a809a5095e3f6"
+        "bytes": 3617,
+        "sha256": "01f261ca806d9b74be160f0b6650faad0cca4eea915a579bcd2bc70799775b20"
+      },
+      {
+        "path": "src/storefront-read-optimizations.js",
+        "bytes": 1919,
+        "sha256": "4fa55c09608260a3f72b8fb9d6c8e2c5611ccaf9fe117cc75d89b23dee43ba3a"
       }
     ]
   },
@@ -308,25 +368,21 @@
     "platform": "linux",
     "architecture": "x64",
     "command": [
-      "/workspace/scratch/fe6c70e9c4e6/audit/tools/node_modules/node-linux-x64/bin/node",
-      "/workspace/scratch/fe6c70e9c4e6/repair/project/scripts/export-schema-reference.mjs",
-      "--source-root",
-      ".",
-      "--output",
-      "database-schema.json"
+      "/workspace/scratch/a22c9c1370c0/node-qa/node_modules/node-linux-x64/bin/node",
+      "/workspace/scratch/b456b43f7416/shop/scripts/export-schema-reference.mjs"
     ],
-    "workingDirectory": "/workspace/scratch/fe6c70e9c4e6/repair/project",
+    "workingDirectory": "/workspace/scratch/b456b43f7416/shop",
     "method": "Copy and hash-check src only; use explicit clean process environment; import actual application db.js with @libsql/client into a disposable file database; query sqlite_master and PRAGMA; remove temporary tree.",
     "databaseInputs": "New local SQLite only; no source .env, existing database, remote provider, or virtual environment read.",
     "applicationSourceModified": false,
     "dependenciesInstalled": false
   },
   "counts": {
-    "applicationTables": 32,
-    "columns": 325,
-    "indexes": 64,
-    "explicitIndexes": 38,
-    "foreignKeyRows": 37,
+    "applicationTables": 34,
+    "columns": 341,
+    "indexes": 69,
+    "explicitIndexes": 41,
+    "foreignKeyRows": 40,
     "triggers": 5,
     "views": 0
   },
@@ -2247,6 +2303,387 @@
             },
             {
               "seqno": 2,
+              "cid": -1,
+              "name": null,
+              "desc": 0,
+              "coll": "BINARY",
+              "key": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "mollie_refund_intents",
+      "sql": "CREATE TABLE mollie_refund_intents (\n  id TEXT PRIMARY KEY NOT NULL CHECK(length(id)=36),\n  order_id INTEGER NOT NULL REFERENCES orders(id) ON DELETE RESTRICT,\n  payment_id TEXT NOT NULL,\n  currency TEXT NOT NULL,\n  amount_cents INTEGER NOT NULL CHECK(amount_cents>0),\n  credential_fingerprint TEXT NOT NULL CHECK(length(credential_fingerprint)=64),\n  status TEXT NOT NULL CHECK(status IN ('prepared','submitting','reconciliation_required','queued','pending','processing','refunded','failed','canceled')),\n  provider_refund_id TEXT UNIQUE,\n  first_attempt_at_ms INTEGER,\n  created_by_user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,\n  created_at TEXT NOT NULL DEFAULT (datetime('now')),\n  updated_at TEXT NOT NULL DEFAULT (datetime('now')),\n  CHECK((status='prepared' AND first_attempt_at_ms IS NULL AND provider_refund_id IS NULL) OR\n    (status IN ('submitting','reconciliation_required') AND first_attempt_at_ms IS NOT NULL AND first_attempt_at_ms>0 AND provider_refund_id IS NULL) OR\n    (status IN ('queued','pending','processing','refunded','failed','canceled') AND first_attempt_at_ms IS NOT NULL AND first_attempt_at_ms>0 AND provider_refund_id IS NOT NULL))\n)",
+      "columns": [
+        {
+          "cid": 0,
+          "name": "id",
+          "type": "TEXT",
+          "notnull": 1,
+          "dflt_value": null,
+          "pk": 1
+        },
+        {
+          "cid": 1,
+          "name": "order_id",
+          "type": "INTEGER",
+          "notnull": 1,
+          "dflt_value": null,
+          "pk": 0
+        },
+        {
+          "cid": 2,
+          "name": "payment_id",
+          "type": "TEXT",
+          "notnull": 1,
+          "dflt_value": null,
+          "pk": 0
+        },
+        {
+          "cid": 3,
+          "name": "currency",
+          "type": "TEXT",
+          "notnull": 1,
+          "dflt_value": null,
+          "pk": 0
+        },
+        {
+          "cid": 4,
+          "name": "amount_cents",
+          "type": "INTEGER",
+          "notnull": 1,
+          "dflt_value": null,
+          "pk": 0
+        },
+        {
+          "cid": 5,
+          "name": "credential_fingerprint",
+          "type": "TEXT",
+          "notnull": 1,
+          "dflt_value": null,
+          "pk": 0
+        },
+        {
+          "cid": 6,
+          "name": "status",
+          "type": "TEXT",
+          "notnull": 1,
+          "dflt_value": null,
+          "pk": 0
+        },
+        {
+          "cid": 7,
+          "name": "provider_refund_id",
+          "type": "TEXT",
+          "notnull": 0,
+          "dflt_value": null,
+          "pk": 0
+        },
+        {
+          "cid": 8,
+          "name": "first_attempt_at_ms",
+          "type": "INTEGER",
+          "notnull": 0,
+          "dflt_value": null,
+          "pk": 0
+        },
+        {
+          "cid": 9,
+          "name": "created_by_user_id",
+          "type": "INTEGER",
+          "notnull": 0,
+          "dflt_value": null,
+          "pk": 0
+        },
+        {
+          "cid": 10,
+          "name": "created_at",
+          "type": "TEXT",
+          "notnull": 1,
+          "dflt_value": "datetime('now')",
+          "pk": 0
+        },
+        {
+          "cid": 11,
+          "name": "updated_at",
+          "type": "TEXT",
+          "notnull": 1,
+          "dflt_value": "datetime('now')",
+          "pk": 0
+        }
+      ],
+      "extendedColumns": [
+        {
+          "cid": 0,
+          "name": "id",
+          "type": "TEXT",
+          "notnull": 1,
+          "dflt_value": null,
+          "pk": 1,
+          "hidden": 0
+        },
+        {
+          "cid": 1,
+          "name": "order_id",
+          "type": "INTEGER",
+          "notnull": 1,
+          "dflt_value": null,
+          "pk": 0,
+          "hidden": 0
+        },
+        {
+          "cid": 2,
+          "name": "payment_id",
+          "type": "TEXT",
+          "notnull": 1,
+          "dflt_value": null,
+          "pk": 0,
+          "hidden": 0
+        },
+        {
+          "cid": 3,
+          "name": "currency",
+          "type": "TEXT",
+          "notnull": 1,
+          "dflt_value": null,
+          "pk": 0,
+          "hidden": 0
+        },
+        {
+          "cid": 4,
+          "name": "amount_cents",
+          "type": "INTEGER",
+          "notnull": 1,
+          "dflt_value": null,
+          "pk": 0,
+          "hidden": 0
+        },
+        {
+          "cid": 5,
+          "name": "credential_fingerprint",
+          "type": "TEXT",
+          "notnull": 1,
+          "dflt_value": null,
+          "pk": 0,
+          "hidden": 0
+        },
+        {
+          "cid": 6,
+          "name": "status",
+          "type": "TEXT",
+          "notnull": 1,
+          "dflt_value": null,
+          "pk": 0,
+          "hidden": 0
+        },
+        {
+          "cid": 7,
+          "name": "provider_refund_id",
+          "type": "TEXT",
+          "notnull": 0,
+          "dflt_value": null,
+          "pk": 0,
+          "hidden": 0
+        },
+        {
+          "cid": 8,
+          "name": "first_attempt_at_ms",
+          "type": "INTEGER",
+          "notnull": 0,
+          "dflt_value": null,
+          "pk": 0,
+          "hidden": 0
+        },
+        {
+          "cid": 9,
+          "name": "created_by_user_id",
+          "type": "INTEGER",
+          "notnull": 0,
+          "dflt_value": null,
+          "pk": 0,
+          "hidden": 0
+        },
+        {
+          "cid": 10,
+          "name": "created_at",
+          "type": "TEXT",
+          "notnull": 1,
+          "dflt_value": "datetime('now')",
+          "pk": 0,
+          "hidden": 0
+        },
+        {
+          "cid": 11,
+          "name": "updated_at",
+          "type": "TEXT",
+          "notnull": 1,
+          "dflt_value": "datetime('now')",
+          "pk": 0,
+          "hidden": 0
+        }
+      ],
+      "foreignKeys": [
+        {
+          "id": 0,
+          "seq": 0,
+          "table": "users",
+          "from": "created_by_user_id",
+          "to": "id",
+          "on_update": "NO ACTION",
+          "on_delete": "SET NULL",
+          "match": "NONE"
+        },
+        {
+          "id": 1,
+          "seq": 0,
+          "table": "orders",
+          "from": "order_id",
+          "to": "id",
+          "on_update": "NO ACTION",
+          "on_delete": "RESTRICT",
+          "match": "NONE"
+        }
+      ],
+      "indexes": [
+        {
+          "seq": 0,
+          "name": "idx_mollie_refund_order_status",
+          "unique": 0,
+          "origin": "c",
+          "partial": 0,
+          "sql": "CREATE INDEX idx_mollie_refund_order_status ON mollie_refund_intents(order_id,status)",
+          "columns": [
+            {
+              "seqno": 0,
+              "cid": 1,
+              "name": "order_id"
+            },
+            {
+              "seqno": 1,
+              "cid": 6,
+              "name": "status"
+            }
+          ],
+          "extendedColumns": [
+            {
+              "seqno": 0,
+              "cid": 1,
+              "name": "order_id",
+              "desc": 0,
+              "coll": "BINARY",
+              "key": 1
+            },
+            {
+              "seqno": 1,
+              "cid": 6,
+              "name": "status",
+              "desc": 0,
+              "coll": "BINARY",
+              "key": 1
+            },
+            {
+              "seqno": 2,
+              "cid": -1,
+              "name": null,
+              "desc": 0,
+              "coll": "BINARY",
+              "key": 0
+            }
+          ]
+        },
+        {
+          "seq": 1,
+          "name": "idx_mollie_refund_active_order",
+          "unique": 1,
+          "origin": "c",
+          "partial": 1,
+          "sql": "CREATE UNIQUE INDEX idx_mollie_refund_active_order ON mollie_refund_intents(order_id) WHERE status NOT IN ('refunded','failed','canceled')",
+          "columns": [
+            {
+              "seqno": 0,
+              "cid": 1,
+              "name": "order_id"
+            }
+          ],
+          "extendedColumns": [
+            {
+              "seqno": 0,
+              "cid": 1,
+              "name": "order_id",
+              "desc": 0,
+              "coll": "BINARY",
+              "key": 1
+            },
+            {
+              "seqno": 1,
+              "cid": -1,
+              "name": null,
+              "desc": 0,
+              "coll": "BINARY",
+              "key": 0
+            }
+          ]
+        },
+        {
+          "seq": 2,
+          "name": "sqlite_autoindex_mollie_refund_intents_2",
+          "unique": 1,
+          "origin": "u",
+          "partial": 0,
+          "sql": null,
+          "columns": [
+            {
+              "seqno": 0,
+              "cid": 7,
+              "name": "provider_refund_id"
+            }
+          ],
+          "extendedColumns": [
+            {
+              "seqno": 0,
+              "cid": 7,
+              "name": "provider_refund_id",
+              "desc": 0,
+              "coll": "BINARY",
+              "key": 1
+            },
+            {
+              "seqno": 1,
+              "cid": -1,
+              "name": null,
+              "desc": 0,
+              "coll": "BINARY",
+              "key": 0
+            }
+          ]
+        },
+        {
+          "seq": 3,
+          "name": "sqlite_autoindex_mollie_refund_intents_1",
+          "unique": 1,
+          "origin": "pk",
+          "partial": 0,
+          "sql": null,
+          "columns": [
+            {
+              "seqno": 0,
+              "cid": 0,
+              "name": "id"
+            }
+          ],
+          "extendedColumns": [
+            {
+              "seqno": 0,
+              "cid": 0,
+              "name": "id",
+              "desc": 0,
+              "coll": "BINARY",
+              "key": 1
+            },
+            {
+              "seqno": 1,
               "cid": -1,
               "name": null,
               "desc": 0,
@@ -4203,6 +4640,142 @@
             },
             {
               "seqno": 3,
+              "cid": -1,
+              "name": null,
+              "desc": 0,
+              "coll": "BINARY",
+              "key": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "order_withdrawals",
+      "sql": "CREATE TABLE order_withdrawals (\n  order_id INTEGER PRIMARY KEY REFERENCES orders(id) ON DELETE RESTRICT,\n  received_at TEXT NOT NULL CHECK(length(received_at)=24),\n  locale TEXT NOT NULL CHECK(locale IN ('nl','en','ar','fr','ckb','kmr')),\n  statement_text TEXT NOT NULL CHECK(length(statement_text) BETWEEN 1 AND 500)\n)",
+      "columns": [
+        {
+          "cid": 0,
+          "name": "order_id",
+          "type": "INTEGER",
+          "notnull": 0,
+          "dflt_value": null,
+          "pk": 1
+        },
+        {
+          "cid": 1,
+          "name": "received_at",
+          "type": "TEXT",
+          "notnull": 1,
+          "dflt_value": null,
+          "pk": 0
+        },
+        {
+          "cid": 2,
+          "name": "locale",
+          "type": "TEXT",
+          "notnull": 1,
+          "dflt_value": null,
+          "pk": 0
+        },
+        {
+          "cid": 3,
+          "name": "statement_text",
+          "type": "TEXT",
+          "notnull": 1,
+          "dflt_value": null,
+          "pk": 0
+        }
+      ],
+      "extendedColumns": [
+        {
+          "cid": 0,
+          "name": "order_id",
+          "type": "INTEGER",
+          "notnull": 0,
+          "dflt_value": null,
+          "pk": 1,
+          "hidden": 0
+        },
+        {
+          "cid": 1,
+          "name": "received_at",
+          "type": "TEXT",
+          "notnull": 1,
+          "dflt_value": null,
+          "pk": 0,
+          "hidden": 0
+        },
+        {
+          "cid": 2,
+          "name": "locale",
+          "type": "TEXT",
+          "notnull": 1,
+          "dflt_value": null,
+          "pk": 0,
+          "hidden": 0
+        },
+        {
+          "cid": 3,
+          "name": "statement_text",
+          "type": "TEXT",
+          "notnull": 1,
+          "dflt_value": null,
+          "pk": 0,
+          "hidden": 0
+        }
+      ],
+      "foreignKeys": [
+        {
+          "id": 0,
+          "seq": 0,
+          "table": "orders",
+          "from": "order_id",
+          "to": "id",
+          "on_update": "NO ACTION",
+          "on_delete": "RESTRICT",
+          "match": "NONE"
+        }
+      ],
+      "indexes": [
+        {
+          "seq": 0,
+          "name": "idx_order_withdrawals_received",
+          "unique": 0,
+          "origin": "c",
+          "partial": 0,
+          "sql": "CREATE INDEX idx_order_withdrawals_received ON order_withdrawals(received_at DESC,order_id DESC)",
+          "columns": [
+            {
+              "seqno": 0,
+              "cid": 1,
+              "name": "received_at"
+            },
+            {
+              "seqno": 1,
+              "cid": 0,
+              "name": "order_id"
+            }
+          ],
+          "extendedColumns": [
+            {
+              "seqno": 0,
+              "cid": 1,
+              "name": "received_at",
+              "desc": 1,
+              "coll": "BINARY",
+              "key": 1
+            },
+            {
+              "seqno": 1,
+              "cid": 0,
+              "name": "order_id",
+              "desc": 1,
+              "coll": "BINARY",
+              "key": 1
+            },
+            {
+              "seqno": 2,
               "cid": -1,
               "name": null,
               "desc": 0,

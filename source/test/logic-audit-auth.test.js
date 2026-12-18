@@ -86,3 +86,15 @@ test('session cookie refresh is bounded by the stored absolute session deadline'
  assert.match(source,/Number\(session.absolute_expires_at\)-Date.now\(\)/);
  assert.match(source,/options.maxAge=Math.max\(0,Math.min\(options.maxAge,remaining\)\)/);
 });
+
+test('a temporary authentication outage is logged without adding a wrong-password strike',async()=>{
+ const recorded=[],failures=[];
+ const handler=route('/login',{authDestination,crypto,cleanText,isAccountLoginBlocked:async()=>false,
+  authenticate:async()=>{throw Error('temporary database outage');},logOperationalFailure:()=>{},
+  recordLoginFailure:e=>recorded.push(e.reason),recordAccountLoginFailure:async key=>failures.push(key)});
+ const {res,record}=response();
+ await handler({body:{email:'test@example.invalid',password:'correct-horse-123'}},res);
+ assert.equal(record.status,503);
+ assert.deepEqual(recorded,['authentication_unavailable']);
+ assert.deepEqual(failures,[]);
+});

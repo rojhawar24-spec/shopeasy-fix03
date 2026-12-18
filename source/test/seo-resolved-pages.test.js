@@ -55,3 +55,14 @@ test('case-insensitive authentication and private-page route aliases remain excl
   }
   assert.equal(isPrivateStorefrontPath('/product/account-wallet'),false);
 });
+
+test('hosted indexing stays off until production is open and a public, unfiltered URL is requested',async()=>{
+  const {mayIndexHostedPage}=await import('../src/robots-policy.js');
+  const ready={environment:'production',nodeEnvironment:'production',method:'GET',status:{ready:true},publicPage:true,filtered:false};
+  assert.equal(mayIndexHostedPage(ready),true);
+  assert.equal(mayIndexHostedPage({...ready,method:'HEAD'}),true);
+  for(const override of [{environment:'preview'},{nodeEnvironment:'test'},{method:'POST'},{status:null},
+    {status:{ready:false,reason:'identity'}},{publicPage:false},{filtered:true}]){
+    assert.equal(mayIndexHostedPage({...ready,...override}),false);
+  }
+});

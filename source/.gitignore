@@ -24,3 +24,5 @@ backups/
 .qa-venv/
 .qa-tools/
 qa-output*/
+__pycache__/
+*.pyc

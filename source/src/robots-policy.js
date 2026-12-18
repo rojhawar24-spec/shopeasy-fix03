@@ -23,3 +23,11 @@ export function privatePageRobotsHeader(req, res, next) {
   }
   next();
 }
+
+// A hosted preview starts with a blanket exclusion header. Only an open
+// production storefront can lift it for an explicitly public catalogue URL.
+export function mayIndexHostedPage({environment,nodeEnvironment,method,status,publicPage,filtered}) {
+  return environment==='production' && nodeEnvironment==='production' &&
+    (method==='GET'||method==='HEAD') && status?.ready===true &&
+    publicPage===true && filtered===false;
+}

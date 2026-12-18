@@ -1,5 +1,7 @@
 // Badini (Northern Kurdish, Arabic script) storefront translations; independent native-language review is recommended.
 export const badiniCopy = Object.freeze({
+  "Payment status": "دۆخێ پارەدانێ",
+  "Finish or cancel active orders first.": "پێش دا داخوازیا چالاک ب دوماهی بینە یان هەلوەشینە.",
   "EXPLORE AGAIN": "دووبارە ببینە",
   "Language and region suggestion": "پێشنیارا زمانی و ناڤچەیێ",
   "Based only on your browser settings. Choose a language if you want. Confirm your real delivery country and prices at checkout.": "ب تنێ ل سەر بنەمایێ رێکخستنێن وێبگەڕێ تە. ئەگەر تو دخوازیت زمانەکی هەلبژێرە. وەلاتێ گەهاندنێ یێ راستەقینە و بها د دەمێ کڕینێ دا پشتڕاست بکە.",
@@ -702,6 +704,7 @@ export const badiniCopy = Object.freeze({
   "Our collection is being prepared. Please visit again soon or contact us for help.": "کومە بەرهەمێن مە دهێنە ئامادەکرن. تکایە نێزیکدا دووبارە سەر ل مە بدە یان بۆ هاریکاریێ پەیوەندیێ ب مە ڤە بکە.",
   "Check your inbox to confirm your subscription.": "سەندوقا ئیمێلا خۆ بپشکنە دا بەشداربوونا خۆ پشتڕاست بکەی.",
   "Email signup is temporarily unavailable.": "تۆمارکرنا ئیمێلێ ب شێوەیەکێ دەمکی بەردەست نینە.",
+  "Your registration form expired. Please enter your details again.": "دەمێ فۆرما تۆمارکرنێ ب دویماهیک هات. زانیاریێن خۆ دووبارە بنڤیسە.",
   "Your sign-in form expired. Enter your password again to continue.": "دەمێ فۆرما چوونا ژوور یا تە ب دووماهی هات. پەیڤا نهێنیا خۆ دووبارە بنڤیسە دا بەردەوام بی.",
   "Optional when your delivery destination does not use postal codes; add it if available.": "ئەگەر ل جهێ گەهاندنا تە کۆدێ پۆستێ ناهێتە بکارئینان، نە ناچارییە؛ ئەگەر هەبیت زێدە بکە.",
   "After ordering, you receive the bank details and a unique payment reference. The order stays unpaid until the store verifies your transfer.": "پشتی داواکرنێ تو پێزانینێن بانکی و ژمارەکا تایبەت یا پارەدانێ وەردگری. داواکاری وەک پارە نەدای دمینیت هەتا فرۆشگاه ڤەگوهاستنا تە پشتڕاست بکەت.",

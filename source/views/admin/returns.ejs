@@ -17,6 +17,11 @@ const pagerCopy={
 %>
 <%- include('../partials/header',{title:'Returns and refunds'}) %>
 <%- include('../partials/admin-nav') %>
+<% if(typeof withdrawal!=='undefined'){ %><div class="container withdrawal-link"><a href="/admin/withdrawals"><%= withdrawal.queue %></a>
+<% if(typeof withdrawalNotice!=='undefined'&&withdrawalNotice){ %>
+  <div class="alert" role="status"><strong><%= withdrawal.received %></strong> · <bdi><%= withdrawalNotice.received_at %></bdi>
+  <p dir="auto" data-no-translate><%= withdrawalNotice.statement_text %></p></div>
+<% } %></div><% } %>
 <section class="container page-head admin-head"><div><span class="eyebrow">AFTER-SALES</span><h1>Returns, exchanges &amp; refunds</h1><p>Review customer requests and record each fulfilment step.</p></div><a class="btn btn-light" href="/admin/orders">View orders →</a></section>
 <section class="container section manager-returns-workspace">
   <div class="alert" role="note" data-no-translate><strong><%= returnWarning[0] %></strong> <%= returnWarning[1] %></div>

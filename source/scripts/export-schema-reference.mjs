@@ -32,7 +32,7 @@ async function inventory(directory, relative = '') {
   }
 }
 await inventory(path.join(sourceRoot, 'src'));
-for (const filename of ['package.json', 'package-lock.json']) {
+for (const filename of ['package.json', 'package-lock.json','postgres/settings-batcher.mjs']) {
   const bytes = await fs.readFile(path.join(sourceRoot, filename));
   sourceFiles.push({ path: filename, bytes: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex') });
 }
@@ -41,7 +41,9 @@ const aggregateSha256 = createHash('sha256').update(sourceFiles.map(file => `${f
 const temporaryRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'shopeasy-schema-'));
 let db;
 try {
-  // Copy only source. Startup can create data/ beneath this temporary root safely.
+  // Include the settings batcher imported by the database module. Startup can create data/ beneath this temporary root safely.
+  await fs.mkdir(path.join(temporaryRoot,'postgres'));
+  await fs.copyFile(path.join(sourceRoot,'postgres/settings-batcher.mjs'),path.join(temporaryRoot,'postgres/settings-batcher.mjs'));
   await fs.cp(path.join(sourceRoot, 'src'), path.join(temporaryRoot, 'src'), { recursive: true });
   for (const file of sourceFiles.filter(item => item.path.startsWith('src/'))) {
     const copiedBytes = await fs.readFile(path.join(temporaryRoot, file.path));

@@ -177,3 +177,36 @@ test('password recovery remains six-digit-only and order emails are a separate e
   assert.doesNotMatch(server, /app\.(?:get|post)\(['"]\/reset-password/);
   assert.match(server, /app\.post\(['"]\/forgot-password/);
 });
+
+for (const [label, raw] of [
+  ['unreadable', 'not-json'],
+  ['missing ID', '{}'],
+  ['blank ID', '{"id":"   "}'],
+  ['non-string ID', '{"id":7}'],
+  ['malformed ID', JSON.stringify({id:'invalid\nvalue'})]
+]) {
+  test('an HTTP 200 response with ' + label + ' cannot mark an email sent', async () => {
+    const prev={key:process.env.RESEND_API_KEY, from:process.env.EMAIL_FROM, fetch:global.fetch};
+    try {
+      process.env.RESEND_API_KEY='local-test-only';
+      process.env.EMAIL_FROM='shop@example.invalid';
+      const calls=[];
+      global.fetch=async (url,options)=>{
+        assert.equal(url,'https://api.resend.com/emails');
+        calls.push(options.headers['Idempotency-Key']);
+        return new Response(raw,{status:200});
+      };
+      const email='recipient@example.invalid';
+      await assert.rejects(sendPasswordResetCodeEmail({email,code:'123456'}),/PASSWORD_RESET_EMAIL_FAILED/);
+      const order={id:7,status:'pending',currency:'EUR',email,total_cents:3094,payment_provider:'cash_on_delivery'};
+      await assert.rejects(emailService.sendOrderNotificationEmail({order}),/ORDER_EMAIL_SEND_FAILED/);
+      await assert.rejects(emailService.sendReturnRequestEmail({email,orderId:7,requestId:6}),/TRANSACTIONAL_EMAIL_FAILED/);
+      assert.equal(calls.length,3);
+      assert.ok(calls.every(Boolean));
+    } finally {
+      global.fetch=prev.fetch;
+      restore('RESEND_API_KEY',prev.key);
+      restore('EMAIL_FROM',prev.from);
+    }
+  });
+}

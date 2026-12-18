@@ -32,6 +32,14 @@ export function seoLanguagePreferences(enabledLocales, defaultLocale) {
   return { enabledLocales: fallback, defaultLocale: fallback.includes(defaultLocale) ? defaultLocale : fallback[0] };
 }
 
+// These entry pages may be shared directly. They stay out of public SEO and
+// must never let arbitrary query parameters affect account or payment pages.
+const AUTH_ENTRY_PATHS = new Set(['/register','/login','/forgot-password']);
+export function authLocaleFromQuery(value, enabledLocales, pathname) {
+  if (!AUTH_ENTRY_PATHS.has(pathname) || typeof value !== 'string') return null;
+  return seoLanguagePreferences(enabledLocales).enabledLocales.includes(value) ? value : null;
+}
+
 export function indexedLocaleFromQuery(value, enabledLocales, pathname) {
   if (!isIndexableStorefrontPath(pathname) || typeof value !== 'string') return null;
   return seoLanguagePreferences(enabledLocales).enabledLocales.includes(value) ? value : null;
@@ -73,7 +81,10 @@ export function withSelectedPublicLanguage(returnTo, locale, defaultLocale) {
   try {
     const u = parseLocalRedirect(returnTo);
     if (!u) return '/';
-    if (isIndexableStorefrontPath(u.pathname)) {
+    if (AUTH_ENTRY_PATHS.has(u.pathname)) {
+      // The newly selected cookie wins over the language in the old link.
+      u.searchParams.delete('lang');
+    } else if (isIndexableStorefrontPath(u.pathname)) {
       if (locale === defaultLocale) u.searchParams.delete('lang');
       else if (SUPPORTED_UI_LOCALES.includes(locale)) u.searchParams.set('lang', locale);
     }

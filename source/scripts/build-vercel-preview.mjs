@@ -4,39 +4,25 @@ import './verify-vercel-preview.mjs';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 const cwd=fileURLToPath(new URL('../',import.meta.url));
-// Fetch a pinned OFL-licensed webfont package at build time, never in the browser.
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-const fontTmp=mkdtempSync(join(tmpdir(),'shopeasy-font-'));
-try {
-  const packed=spawnSync('npm',['pack','@fontsource-variable/noto-sans-arabic@5.3.0','--ignore-scripts','--json','--registry=https://registry.npmjs.org','--pack-destination',fontTmp],{cwd,encoding:'utf8',timeout:90000,maxBuffer:2*1024*1024});
-  if(packed.error||packed.status!==0)throw new Error('Pinned Noto Sans Arabic package could not be fetched');
-  const metadata=JSON.parse(packed.stdout)[0];
-  if(metadata.name!=='@fontsource-variable/noto-sans-arabic'||metadata.version!=='5.3.0'||!/^[-a-zA-Z0-9.]+\.tgz$/.test(metadata.filename))throw new Error('Unexpected font package');
-  const archive=join(fontTmp,metadata.filename);
-  const extract=member=>{
-    const result=spawnSync('tar',['-xOf',archive,member],{maxBuffer:2*1024*1024,timeout:15000});
-    if(result.error||result.status!==0)throw new Error('Missing font asset: '+member);
-    return result.stdout;
-  };
-  const font=extract('package/files/noto-sans-arabic-arabic-wght-normal.woff2');
-  if(font.length<10000||font.subarray(0,4).toString('ascii')!=='wOF2')throw new Error('Invalid Arabic webfont');
-  const license=extract('package/LICENSE');
-  if(!license.toString('utf8').includes('SIL OPEN FONT LICENSE'))throw new Error('Missing OFL license');
-  const out=join(cwd,'public','fonts');mkdirSync(out,{recursive:true});
-  writeFileSync(join(out,'noto-sans-arabic-5.3.0.woff2'),font);
-  writeFileSync(join(out,'noto-sans-arabic-OFL.txt'),license);
-  console.info('Pinned Noto Sans Arabic WOFF2 and license prepared.');
-} finally {rmSync(fontTmp,{recursive:true,force:true});}
-
+// Vercel can snapshot public/ before the custom build command runs.
+// Ship both files with the source and verify the actual bytes before deployment.
+import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+for(const [file,expected] of [
+  ['noto-sans-arabic-5.3.0.woff2','ce85091f020920b65762b387b194ef59457ea5b25b760f2dcc35240a94bb8669'],
+  ['noto-sans-arabic-OFL.txt','91053c23e8a0fe5fc9b5fdbe5ff74ceffd66f6f996c123f1a6ca4c23487c1fff']
+]){
+  const content=readFileSync(new URL('../public/fonts/'+file,import.meta.url));
+  if(createHash('sha256').update(content).digest('hex')!==expected)throw new Error('Bad font asset: '+file);
+}
+console.info('Noto Sans Arabic and OFL checksums verified.');
 const checks=[
   ['--check','src/server.js'],
   ['--check','src/shared-rate-limiter.js'],
   ['--check','public/js/home-spotlight.js'],
   ['--check','public/js/spotlight-manager.js'],
   ['--check','public/js/admin-settings-ux.js'],
-  ['--test','test/admin-settings-browser-state.test.js','test/storefront-branding.test.js','test/manager-storefront-settings.test.js'],
+  ['--test','test/font-assets.test.js','test/admin-settings-browser-state.test.js','test/storefront-branding.test.js','test/manager-storefront-settings.test.js'],
   ['--check','public/js/manager-workspace-easy.js'],
   ['--check','public/js/manager-products-easy.js'],
   ['--check','public/js/manager-categories-easy.js'],

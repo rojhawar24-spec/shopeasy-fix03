@@ -6,6 +6,14 @@
   <p><%= customerText(locale==='nl'?'Gebruik dit formulier als het herroepingsrecht op je aankoop van toepassing is. Je bent niet verplicht dit formulier te gebruiken.':locale==='ckb'?'ئەگەر مافی پاشگەزبوونەوە بۆ کڕینەکەت دەگونجێت، دەتوانیت ئەم فۆرمە بەکاربهێنیت؛ بەکارهێنانی ئەم فۆرمە مەرج نییە.':locale==='ar'?'يمكنك استخدام هذا النموذج إذا كان حق العدول ينطبق على مشترياتك؛ ولا يشترط استخدام هذا النموذج.':'You can use this model if the right of withdrawal applies to your purchase; use of this particular form is optional.') %></p>
 </section>
 <section class="container section policy-section">
+  <% if(typeof withdrawal!=='undefined'){ %>
+  <article class="panel form-stack withdrawal-entry" data-no-translate>
+    <h2><%= withdrawal.start %></h2>
+    <p><%= withdrawal.instructions %></p>
+    <div class="form-actions"><a class="btn btn-dark" href="/order-lookup"><%= customerText('Track an order') %></a>
+    <a class="btn btn-light" href="/account"><%= customerText('Account') %></a></div>
+  </article>
+  <% } %>
   <article class="panel policy-copy withdrawal-model">
     <p><strong><%= customerText(locale==='nl'?'Aan':locale==='ckb'?'بۆ':locale==='ar'?'إلى':'To') %>:</strong> <span translate="no" data-no-translate><%= legalName||storeName %></span><% if(businessAddress){ %>, <%= businessAddress %><% } %><% if(supportEmail){ %> · <a href="mailto:<%= supportEmail %>"><%= supportEmail %></a><% } %></p>
     <p><%= customerText(locale==='nl'?'Hierbij deel ik mee dat ik de overeenkomst betreffende de volgende goederen/diensten wil herroepen:':locale==='ckb'?'بەمە ئاگادارتان دەکەمەوە کە دەمەوێت لە گرێبەستی کڕینی ئەم کاڵا/خزمەتگوزارییانە پاشگەز ببمەوە:':locale==='ar'?'أبلغكم برغبتي في العدول عن العقد المتعلق بالسلع/الخدمات التالية:':'I hereby give notice that I wish to withdraw from my contract of sale of the following goods/services:') %></p>

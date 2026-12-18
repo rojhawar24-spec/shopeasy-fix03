@@ -42,7 +42,8 @@ function loginCsrfRecoveryPath(req) {
     const target = parseLocalRedirect(submittedNext);
     if (target) next = target.pathname;
   }
-  return '/login?' + new URLSearchParams({notice:'security-refresh',next});
+  const form = req.path === '/register' ? '/register' : '/login';
+  return form + '?' + new URLSearchParams({notice:'security-refresh',next});
 }
 
 export function verifyCsrf(req, res, next) {
@@ -57,7 +58,9 @@ export function verifyCsrf(req, res, next) {
   const blockedResponse = (staleToken=false) => {
     // A nonempty old token identifies a stale form. Missing or malformed tokens
     // still receive the normal rejection, and neither path reaches authentication.
-    if (staleToken && req.path === '/login' && typeof token === 'string') {
+    const oldRegistrationForm = req.path === '/register' && typeof token === 'string' &&
+      /^[A-Za-z0-9_-]{32}$/.test(token);
+    if (staleToken && (req.path === '/login' || oldRegistrationForm) && typeof token === 'string') {
       return res.redirect(303,loginCsrfRecoveryPath(req));
     }
     if (recoveryPath) return res.redirect(303, recoveryPath);
@@ -147,6 +150,12 @@ function normalizeMoneyIntegerPart(value) {
   return null;
 }
 
+// Arabic and Kurdish keyboards use two decimal digit ranges. Convert only
+// numerical form fields. Passwords, order codes and payment identifiers stay exact.
+export function decimalDigits(value) {
+  return String(value??'').replace(/[٠-٩۰-۹]/g,d=>String(d.charCodeAt(0)&15));
+}
+
 // Accept both international decimal points and comma-decimal formats used in
 // Belgium/Iraq, including well-formed thousands separators. Never guess through
 // malformed values: reject those instead of saving a different price silently.
@@ -168,6 +177,15 @@ export const moneyCents = (value, currency='EUR') => {
     if(suffix.test(source)){source=source.replace(suffix,'').trim();break;}
   }
   const digits=currencyMinorUnitDigits(code);
+  source=decimalDigits(source);
+  // U+066C always groups thousands and U+066B always separates decimals.
+  // Never interpret an extra Arabic fraction digit as a thousands separator.
+  if(/[٬٫]/.test(source)){
+    if(!/^(?:[0-9]+|[0-9]{1,3}(?:٬[0-9]{3})+)(?:٫[0-9]+)?$/.test(source))return null;
+    const [,decimals='']=source.split('٫');
+    if(decimals.length>digits)return null;
+    source=source.replace(/٬/g,'').replace('٫','.');
+  }
   if (!source || !/^[\d., ]+$/.test(source) || source.startsWith(' ') || source.endsWith(' ')) return null;
   const comma=source.lastIndexOf(',');
   const dot=source.lastIndexOf('.');
@@ -226,7 +244,10 @@ export function minorUnitsToMajor(value, currency='EUR') {
 
 export function formatMoneyInput(value, currency='EUR') {
   const digits=currencyMinorUnitDigits(currency);
-  return minorUnitsToMajor(value,currency).toFixed(digits);
+  if(!Number.isSafeInteger(Number(value)))return minorUnitsToMajor(value,currency).toFixed(digits);
+  const number=Number(value);
+  const absolute=String(Math.abs(number)).padStart(digits+1,'0');
+  return (number<0?'-':'')+(digits?absolute.slice(0,-digits)+'.'+absolute.slice(-digits):absolute);
 }
 
 // SQLite datetime('now') returns UTC as `YYYY-MM-DD HH:mm:ss` without a zone.
@@ -380,7 +401,8 @@ export function isStrongEnoughPassword(value, minimum = 15) {
 // Requires 7-20 actual digits. Rejects strings like "-------".
 // =========================================================
 export function isValidPhone(value) {
-  const s = String(value ?? '').trim();
+  if(typeof value!=='string')return false;
+  const s = decimalDigits(value).trim();
 
   if (s.length === 0 || s.length > 32) return false;
 

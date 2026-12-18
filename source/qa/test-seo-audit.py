@@ -45,5 +45,22 @@ class SeoAuditBoundaries(unittest.TestCase):
         self.assertIn('document-language-does-not-match-url', audit.check_page(body, {}, 'https://shop.example/?lang=ar', ['fr', 'ar'], 'fr')['problems'])
 
 
+    def test_badini_requires_arabic_script_and_right_to_left_layout(self):
+        url = 'https://shop.example/shop?lang=kmr'
+        body = (
+            '<html lang="kmr-Arab" dir="rtl"><title>Shop</title><h1>Shop</h1>'
+            '<meta name="description" content="Shop">'
+            f'<link rel="canonical" href="{url}">'
+            f'<link rel="alternate" hreflang="kmr" href="{url}">'
+            f'<link rel="alternate" hreflang="x-default" href="{url}"></html>'
+        )
+        def problems(markup):
+            return audit.check_page(markup.encode(), {}, url, ['kmr'])['problems']
+        self.assertEqual(problems(body), [])
+        self.assertIn('wrong-document-direction', problems(body.replace('rtl', 'ltr')))
+        for tag in ('kmr-Latn', 'kmr', 'kmr-Arabic', 'ar', 'ckb'):
+            self.assertIn('document-language-does-not-match-url', problems(body.replace('kmr-Arab', tag)))
+
+
 if __name__ == '__main__':
     unittest.main()

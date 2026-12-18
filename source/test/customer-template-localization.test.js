@@ -123,3 +123,29 @@ test('account password form requires eight characters for customers and fifteen 
     }
   }
 });
+
+
+test('cart totals, status, story controls and postal guidance are localized in every storefront language', () => {
+  const keys = [
+    "Subtotal",
+    "Free",
+    "Payment status",
+    "Finish or cancel active orders first.",
+    "Select each option to check its own SKU and stock.",
+    "Store updates",
+    "Open story",
+    "Previous story",
+    "Next story",
+    "All stories",
+    "Close",
+    "Overview",
+    "Optional when your delivery destination does not use postal codes; add it if available."
+];
+  for (const locale of ['nl','fr','ar','ckb','kmr']) {
+    for (const key of keys) {
+      assert.notEqual(customerText(locale, key), key, locale + ' ' + key);
+      assert.ok(customerText(locale,key).trim());
+      assert.equal(customerText('en', key), key);
+    }
+  }
+});

@@ -17,7 +17,7 @@ const previousEnv={...process.env};
 const cookieName='__Host-sid';
 
 before(async()=>{
-  Object.assign(process.env,{NODE_ENV:'production',PORT:'0',CLOUDFLARE_WORKER:'0',SEED_DEMO_DATA:'false',RATE_LIMIT_BACKEND:'memory-single-instance',TRUST_PROXY:'0',BASE_URL:'https://fix03-security.example.test',MFA_ENCRYPTION_KEY:crypto.randomBytes(32).toString('hex')});
+  Object.assign(process.env,{CUSTOMER_SIGNUP_MODE:'verification',NODE_ENV:'production',PORT:'0',CLOUDFLARE_WORKER:'0',SEED_DEMO_DATA:'false',RATE_LIMIT_BACKEND:'memory-single-instance',TRUST_PROXY:'0',BASE_URL:'https://fix03-security.example.test',MFA_ENCRYPTION_KEY:crypto.randomBytes(32).toString('hex')});
   for(const key of ['RESEND_API_KEY','EMAIL_FROM','MANAGER_EMAIL','MANAGER_PASSWORD','MOLLIE_API_KEY','AI_API_KEY'])delete process.env[key];
   globalThis.fetch=(input,options)=>{
     const url=new URL(typeof input==='string'||input instanceof URL?input:input.url);

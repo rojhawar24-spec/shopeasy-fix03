@@ -50,7 +50,7 @@ if (argIndex<0){
    const body=(await response.text()).slice(0,100_000);
    const ok=response.status===200 && finalOrigin===base &&
      (route==='/robots.txt'?/User-agent:/i.test(body):route==='/sitemap.xml'?/<sitemapindex\b|<urlset\b/i.test(body):
-       /<html\b/i.test(body)&&/<title\b/i.test(body)&&!/<meta\s+name="robots"\s+content="noindex/i.test(body));
+       /<html\b/i.test(body)&&/<title\b/i.test(body)&&!/(?:noindex|none)\b/i.test(response.headers.get('x-robots-tag')||'')&&!/<meta\s+name="robots"\s+content="noindex/i.test(body));
    console.log(`[${ok?'PASS':'FAIL'}] GET ${route}: HTTP ${response.status} ${ok?'expected public document':'Unexpected response or non-indexable page'}`);
    if(!ok)failed++;
   } catch(error){console.log(`[FAIL] GET ${route}: ${error?.message||'Request failed'}`);failed++;}

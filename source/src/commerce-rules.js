@@ -1,9 +1,9 @@
-import { moneyCents, currencyMinorUnitFactor } from './security.js';
+import { decimalDigits, moneyCents, currencyMinorUnitFactor } from './security.js';
 
 const MAX_RULES = 250;
 const MAX_SHIPPING_FEE_MAJOR = 100000;
 const normalizeName = value => String(value ?? '').normalize('NFKC').replace(/\s+/g, ' ').trim().toLocaleLowerCase('en');
-const normalizePostal = value => String(value ?? '').normalize('NFKC').toLocaleUpperCase('en').replace(/[^A-Z0-9]/g, '').slice(0, 20);
+const normalizePostal = value => decimalDigits(value).normalize('NFKC').toLocaleUpperCase('en').replace(/[^A-Z0-9]/g, '').slice(0, 20);
 const safeLines = value => String(value ?? '').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '').replace(/\r\n?/g, '\n').slice(0, 25000);
 
 function validateCountry(country, allowedCountries) {
@@ -23,7 +23,8 @@ function selectorKey(rule) {
 function commonRuleParts(line, lineNumber, allowedCountries) {
   const parts = line.split('|').map(part => part.trim());
   if (parts.length < 3) return { error: `Line ${lineNumber}: use Country | City or * | Postal prefix or * | value.` };
-  const [country, city, postalPrefix] = parts;
+  const [country, city, rawPrefix] = parts;
+  const postalPrefix=decimalDigits(rawPrefix);
   if (!validateCountry(country, allowedCountries)) return { error: `Line ${lineNumber}: country is invalid or is not in the delivery-country list.` };
   if (!validateCity(city)) return { error: `Line ${lineNumber}: city must be * or a valid city/town name.` };
   if (!validatePostalPrefix(postalPrefix)) return { error: `Line ${lineNumber}: postal prefix must be * or 1–20 letters/numbers without spaces.` };
@@ -70,7 +71,8 @@ export function parseTaxRules(text, allowedCountries = []) {
   for (const entry of lines) {
     const parts = entry.raw.split('|').map(part => part.trim());
     if (parts.length !== 5) { errors.push(`Line ${entry.lineNumber}: use exactly 5 fields separated by |.`); continue; }
-    const [country, city, postalPrefix, rateText, shippingTaxableText] = parts;
+    const [country, city, postalPrefix, rateInput, shippingTaxableText] = parts;
+    const rateText=decimalDigits(rateInput).replace('٫','.');
     const common = commonRuleParts([country, city, postalPrefix].join(' | '), entry.lineNumber, allowedCountries);
     if (common.error) { errors.push(common.error); continue; }
     if (!/^(?:\d{1,3})(?:[.,]\d{1,2})?$/.test(rateText)) { errors.push(`Line ${entry.lineNumber}: rate must be 0–100 percent with up to two decimal places.`); continue; }

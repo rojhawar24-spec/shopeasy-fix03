@@ -477,6 +477,12 @@
       const escaped = decoration.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       value = value.replace(new RegExp(`^${escaped}\\s*`, 'i'), '').replace(new RegExp(`\\s*${escaped}$`, 'i'), '').trim();
     }
+    value=value.replace(/[٠-٩۰-۹]/g,d=>String(d.charCodeAt(0)&15));
+    if(/[٬٫]/.test(value)){
+      if(!/^(?:[0-9]+|[0-9]{1,3}(?:٬[0-9]{3})+)(?:٫[0-9]+)?$/.test(value))return null;
+      if((value.split('٫')[1]||'').length>currencyDigits)return null;
+      value=value.replace(/٬/g,'').replace('٫','.');
+    }
     if (!value || !/^[\d., ]+$/.test(value) || value.startsWith(' ') || value.endsWith(' ')) return null;
     const validInteger = part => /^\d+$/.test(part) || /^\d{1,3}(?: \d{3})+$/.test(part) || /^(\d{1,3})([.,])\d{3}(?:\2\d{3})*$/.test(part);
     const comma = value.lastIndexOf(','), dot = value.lastIndexOf('.');
@@ -1048,12 +1054,14 @@
       if (!tokenInput) return;
       event.preventDefault();
       form.dataset.csrfRefreshState = 'loading';
+      form.querySelector('[data-csrf-refresh-status]')?.remove();
       const submitter = event.submitter;
       const submitButtons = Array.from(form.querySelectorAll('button[type="submit"],input[type="submit"]'));
       const previouslyDisabled = submitButtons.map(button => button.disabled);
       submitButtons.forEach(button => { button.disabled = true; });
       try {
         const response = await fetch('/session/csrf', {
+          signal: globalThis.AbortSignal?.timeout?.(12000),
           method: 'GET',
           credentials: 'same-origin',
           cache: 'no-store',
@@ -1067,7 +1075,11 @@
         submitButtons.forEach((button, index) => { button.disabled = previouslyDisabled[index]; });
         if (submitter && submitter.form === form && !submitter.disabled) form.requestSubmit(submitter);
         else form.requestSubmit();
-      } catch (error) {
+        // Native validation can cancel requestSubmit if the user edits a field
+        // while the GET is pending. Never keep a stale 'ready' flag for a retry.
+        delete form.dataset.csrfRefreshState;
+        delete form.dataset.confirmedForCsrfRefresh;
+      } catch {
         delete form.dataset.csrfRefreshState;
         delete form.dataset.confirmedForCsrfRefresh;
         submitButtons.forEach((button, index) => { button.disabled = previouslyDisabled[index]; });
@@ -1079,7 +1091,17 @@
           status.setAttribute('data-csrf-refresh-status', '');
           form.prepend(status);
         }
-        status.textContent = error instanceof Error ? error.message : 'Could not verify this form. Refresh the page and try again.';
+        const messages = {
+          en: 'The form could not be verified. Check your connection and try again.',
+          nl: 'We konden het formulier niet controleren. Controleer je verbinding en probeer opnieuw.',
+          fr: 'Impossible de vérifier le formulaire. Vérifiez votre connexion et réessayez.',
+          ar: 'تعذر التحقق من النموذج. تحقق من اتصالك وحاول مجددًا.',
+          ckb: 'نەتوانرا فۆرمەکە بپشکنرێت. پەیوەندیی ئینتەرنێتەکەت بپشکنە و دووبارە هەوڵ بدە.',
+          kmr: 'فۆرم نەهاتە پشکنین. پەیوەندیا ئینتەرنێتێ بپشکنە و دووبارە هەول بدە.'
+        };
+        status.textContent = messages[document.documentElement.lang.split('-')[0]] || messages.en;
+        status.tabIndex = -1;
+        status.focus();
       }
     });
   });

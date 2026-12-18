@@ -120,6 +120,9 @@ These two routes are intentionally restricted to `NODE_ENV=development`, local f
 |---|---|---|---|
 | `GET` | `/order-lookup` | Public | Displays order lookup form without granting access. Optional numeric `order` prefills the order number; a URL bearer is not accepted. |
 | `POST` | `/order-lookup` | Signed-in owner or guest bearer + CSRF, rate-limited | Requires numeric `orderNumber` and matching `email`. Account orders also require the authenticated owner; guest orders also require their HttpOnly order cookie or private `guestAccessToken` body field. Matching email and number alone fail with a generic HTTP 200 lookup result. Successful guest proof refreshes the root-scoped order cookie. |
+| `GET` | `/order/:id/withdrawal` | Owner or validated guest cookie | Review the full-order statement or open an existing receipt. |
+| `POST` | `/order/:id/withdrawal` | Owner or validated guest cookie, CSRF, rate limit | Record one immutable receipt per order. A resend uses the existing mail ledger. No financial or inventory transition. |
+| `GET` | `/order/:id/withdrawal/receipt` | Owner or validated guest cookie | Private, non-cacheable text receipt with original statement and UTC timestamp. |
 | `POST` | `/order/:id/return-request` | Signed-in owner or guest bearer + CSRF, rate-limited | Requires a completed order, matching `email` (or signed-in email), and the same ownership/bearer proof as lookup. Inputs include `orderItemId`, `quantity`, `requestType`, `reasonCode`, optional `note` and guest `guestAccessToken` if no cookie. Validates remaining return quantity/window and sends a receipt email when configured. Unauthorized/unavailable orders return 404. |
 
 | Method | Path | Access | Purpose / notes |
@@ -180,6 +183,7 @@ All `/admin` routes below require the `Manager` role except the overview, explic
 | `GET` | `/admin/stories/:id/edit` | Manager | Edit a story. |
 | `POST` | `/admin/stories/delete` | Manager + CSRF | Delete a story and attempt uploaded-image cleanup. |
 | `GET` | `/admin/orders` | Manager | Order list; query parameters include `search`, `status`, `page`. |
+| `GET` | `/admin/withdrawals` | Manager | Full-order notices, newest first, 25 per page. Review any fulfilment or refund separately. |
 | `GET` | `/admin/returns` | Manager | Paged queue of return/exchange/refund requests. Accepts allowlisted `status` and one-based `page`; fixed 50 rows per page. Counts all matching rows, clamps the page and preserves status in paging links. A `pageSize` query value does not change this server limit. |
 | `POST` | `/admin/returns/:id/action` | Manager + CSRF | Approve/reject, record receipt/restock, record an already-issued refund, or dispatch/close a like-for-like exchange with reference. Dispatch atomically deducts unreserved stock for the original product/variant and return quantity once. Does not issue payment or book a shipment. |
 | `GET` | `/admin/orders/:id` | Manager | Order detail. Cash-on-delivery orders use their COD-specific view. |

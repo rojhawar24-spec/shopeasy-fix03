@@ -1,4 +1,4 @@
-import { SUPPORTED_CURRENCIES, isValidCurrency, currencyMinorUnitDigits } from './security.js';
+import { formatMoneyInput, SUPPORTED_CURRENCIES, isValidCurrency, currencyMinorUnitDigits } from './security.js';
 import { DEFAULT_STORE_CURRENCY, SUPPORTED_UI_LOCALES } from './store-config.js';
 
 // Cache formatting machinery only, never amounts, prices, cookies or customer data.
@@ -17,7 +17,11 @@ export function createPriceFormatter(locale='en-GB'){
       entry={formatter:new Intl.NumberFormat(locale,{style:'currency',currency:code,minimumFractionDigits:digits,maximumFractionDigits:digits}),factor:10**digits};
       formatters.set(key,entry);
     }
-    return entry.formatter.format(Number(minorUnits||0)/entry.factor);
+    const units=Number(minorUnits||0);
+    // Intl accepts an exact decimal string. Avoid binary rounding for large
+    // integer amounts where converting to a floating major unit can lose a cent.
+    if(Number.isSafeInteger(units)&&Math.abs(units)>=2**51)return entry.formatter.format(formatMoneyInput(units,key));
+    return entry.formatter.format(units/entry.factor);
   };
 }
 

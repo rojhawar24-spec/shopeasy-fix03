@@ -1,7 +1,7 @@
 name: ShopEasy integrated release checks
 on:
   push:
-    branches: ['release-integration-fixes-20261127', 'vercel-preview', 'fix/logic-audit-20261209', 'design/easyshop-11b', 'design/easyshop-11b-no-subscription', 'design/easyshop-11c-no-subscription', 'design/easyshop-11d-no-subscription', 'design/easyshop-11e-no-subscription', 'design/easyshop-11f-no-subscription', 'design/easyshop-11g-no-subscription', 'design/easyshop-11h-no-subscription', 'design/easyshop-11j-no-subscription', 'audit/easyshop-12-backend-no-subscription', 'audit/easyshop-13-security-payments-no-subscription', 'audit/easyshop-14-full-system-no-subscription']
+    branches: ['qa/easyshop-20261218', 'release-integration-fixes-20261127', 'vercel-preview', 'fix/logic-audit-20261209', 'design/easyshop-11b', 'design/easyshop-11b-no-subscription', 'design/easyshop-11c-no-subscription', 'design/easyshop-11d-no-subscription', 'design/easyshop-11e-no-subscription', 'design/easyshop-11f-no-subscription', 'design/easyshop-11g-no-subscription', 'design/easyshop-11h-no-subscription', 'design/easyshop-11j-no-subscription', 'audit/easyshop-12-backend-no-subscription', 'audit/easyshop-13-security-payments-no-subscription', 'audit/easyshop-14-full-system-no-subscription']
   workflow_dispatch:
 permissions:
   contents: read
@@ -196,6 +196,8 @@ jobs:
           psql "$SHOP_POSTGRES_TEST_URL" -v ON_ERROR_STOP=1 -f postgres/runtime-compat.sql
           psql "$SHOP_POSTGRES_TEST_URL" -v ON_ERROR_STOP=1 -f postgres/request-rate-limits.sql
           psql "$SHOP_POSTGRES_TEST_URL" -v ON_ERROR_STOP=1 -f postgres/runtime-role.sql
+          psql "$SHOP_POSTGRES_TEST_URL" --single-transaction -v ON_ERROR_STOP=1 -f postgres/foreign-key-indexes.sql
+          psql "$SHOP_POSTGRES_TEST_URL" --single-transaction -v ON_ERROR_STOP=1 -f postgres/order-withdrawals.sql
           psql "$SHOP_POSTGRES_TEST_URL" -v ON_ERROR_STOP=1 -c "ALTER ROLE shopeasy_runtime LOGIN PASSWORD 'local-ci-runtime-only';"
           psql "$SHOP_POSTGRES_TEST_URL" -v ON_ERROR_STOP=1 -c 'INSERT INTO shopeasy.asset_storage_quota(id,used_bytes,max_bytes) VALUES(1,0,67108864) ON CONFLICT (id) DO NOTHING;'
           psql "$SHOP_POSTGRES_TEST_URL" -XAt -v ON_ERROR_STOP=1 -c "SELECT NOT EXISTS (SELECT 1 FROM pg_tables t WHERE t.schemaname='shopeasy' AND (has_table_privilege('anon',format('%I.%I',t.schemaname,t.tablename),'SELECT') OR has_table_privilege('authenticated',format('%I.%I',t.schemaname,t.tablename),'SELECT')))" | grep -Fx t

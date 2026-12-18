@@ -1,7 +1,12 @@
-# Font packaging
+# ShopEasy typefaces
 
-This release contains no WOFF/WOFF2/TTF/OTF font binaries. The storefront uses system font stacks for Latin, Sorani Kurdish and Arabic text; the browser selects available operating-system fonts.
+Sorani, Badini and Arabic use the local variable-weight Arabic subset of Noto Sans Arabic. The store uses system-font fallbacks and does not request fonts from an external CDN.
 
-`INTER-LICENSE.txt` and `NOTO-LICENSE.txt` are retained historical upstream notice texts. Their presence does not mean those font binaries are bundled or establish rights to newly added font files. Earlier refresh notes about nine self-hosted WOFF2 subsets and locale preloads describe a prior build.
+Both files below are unmodified members of the npm package @fontsource-variable/noto-sans-arabic at version 5.3.0. The source archive is https://registry.npmjs.org/@fontsource-variable/noto-sans-arabic/-/noto-sans-arabic-5.3.0.tgz. The upstream subset is unchanged. No local conversion or additional subsetting was applied.
 
-Before adding self-hosted fonts, record the exact source/version, license, hashes and any subsetting changes, and preserve the required notices. The current design does not request a Google Fonts or other external font CDN.
+| Distributed file | Source in package | SHA-256 |
+| --- | --- | --- |
+| noto-sans-arabic-5.3.0.woff2 | files/noto-sans-arabic-arabic-wght-normal.woff2 | ce85091f020920b65762b387b194ef59457ea5b25b760f2dcc35240a94bb8669 |
+| noto-sans-arabic-OFL.txt | LICENSE | 91053c23e8a0fe5fc9b5fdbe5ff74ceffd66f6f996c123f1a6ca4c23487c1fff |
+
+Copyright 2022 The Noto Project Authors. Keep the included SIL Open Font License 1.1 and copyright notice with the font. INTER-LICENSE.txt and NOTO-LICENSE.txt are historical notices for earlier versions.

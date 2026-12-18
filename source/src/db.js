@@ -322,6 +322,13 @@ CREATE TABLE IF NOT EXISTS order_items (
 );
 CREATE INDEX IF NOT EXISTS idx_order_items_order ON order_items(order_id);
 CREATE INDEX IF NOT EXISTS idx_order_items_product ON order_items(product_id);
+CREATE TABLE IF NOT EXISTS order_withdrawals (
+  order_id INTEGER PRIMARY KEY REFERENCES orders(id) ON DELETE RESTRICT,
+  received_at TEXT NOT NULL CHECK(length(received_at)=24),
+  locale TEXT NOT NULL CHECK(locale IN ('nl','en','ar','fr','ckb','kmr')),
+  statement_text TEXT NOT NULL CHECK(length(statement_text) BETWEEN 1 AND 500)
+);
+CREATE INDEX IF NOT EXISTS idx_order_withdrawals_received ON order_withdrawals(received_at DESC,order_id DESC);
 CREATE TABLE IF NOT EXISTS order_status_history (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   order_id INTEGER NOT NULL,
@@ -1371,6 +1378,10 @@ export async function resetPasswordWithCode(email, submittedHash, passwordHash, 
     if(changed!==1) { await tx.rollback(); return {ok:false,attemptsRemaining:0}; }
     await run('DELETE FROM password_reset_tokens WHERE user_id=?',[token.user_id],tx);
     await revokeCredentialSessions(token.user_id,'',tx);
+    // Only the owner who proved possession of this reset code may clear the
+    // old account lock. Keep IP throttling, other users and MFA intact.
+    await run('DELETE FROM account_login_limits WHERE email_hash=?',
+      [crypto.createHash('sha256').update(normalized).digest('hex')],tx);
     await tx.commit(); return {ok:true,userId:Number(token.user_id)};
   } catch(error) { await tx.rollback(); throw error; }
 }
@@ -2500,7 +2511,7 @@ export async function listOrderReturnRequests({status='',limit=50,offset=0}={}) 
 export async function claimOrderEmailDelivery(orderId,eventKey,eventType,recipientEmail,dailyLimit=10,{payload='',providerFingerprint=''}={}) {
   const recipient=String(recipientEmail||'').trim().toLowerCase();
   const key=String(eventKey||'');
-  const validEvent=eventType==='confirmation'?key==='confirmation':eventType==='status'&&/^status:(pending|paid|processing|shipped|completed|cancelled)$/.test(key);
+  const validEvent=eventType==='confirmation'?key==='confirmation':eventType==='status'&&(key==='withdrawal'||/^status:(pending|paid|processing|shipped|completed|cancelled)$/.test(key));
   if(!validEvent||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipient)||recipient.length>254||
       !/^[a-f0-9]{64}$/.test(providerFingerprint)||!validOrderEmailPayload(payload,recipient)) return {claimed:false,reason:'invalid'};
   const limit=Math.min(Math.max(Math.floor(Number(dailyLimit)||10),1),100);
@@ -2510,6 +2521,9 @@ export async function claimOrderEmailDelivery(orderId,eventKey,eventType,recipie
     const order=await getRow('SELECT id,customer_note FROM orders WHERE id=?',[orderId],tx);
     if(!order){await tx.rollback();return {claimed:false,reason:'order-not-found'};}
     if(isTestOrder(order)){await tx.rollback();return {claimed:false,reason:'test-order'};}
+    if(key==='withdrawal'&&!await getRow('SELECT order_id FROM order_withdrawals WHERE order_id=?',[orderId],tx)){
+      await tx.rollback();return {claimed:false,reason:'notice-not-found'};
+    }
     const existing=await getRow('SELECT * FROM order_email_deliveries WHERE order_id=? AND event_key=?',[orderId,key],tx);
     if(existing?.status==='sent'){await tx.rollback();return {claimed:false,reason:'already-sent',status:'sent'};}
     if(existing?.status==='sending'&&Number(existing.lease_expires_at_ms)>now){await tx.rollback();return {claimed:false,reason:'in-progress',leaseExpiresAtMs:Number(existing.lease_expires_at_ms)};}

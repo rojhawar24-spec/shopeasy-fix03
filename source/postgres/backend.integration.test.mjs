@@ -283,3 +283,12 @@ test('real PostgreSQL: hosted cleanup cooldown is shared and expiry checks remai
     assert.equal(await core.getSession(sid),null,'expired session is not valid during cleanup cooldown');
   }finally{await core.destroySession(sid);await run('DELETE FROM settings WHERE key=?',[key]);}
 });
+
+test('real PostgreSQL: verified recovery releases only the correct account lock and revokes sessions',async()=>{
+  const {verifyRecoveryLock}=await import('../test/helpers/recovery-lock-contract.mjs');
+  await verifyRecoveryLock(core);
+});
+test('real PostgreSQL: immutable withdrawal receipt and no side effects on stock or payment',async()=>{
+  const {verifyWithdrawal}=await import('../test/helpers/withdrawal-contract.mjs');
+  await verifyWithdrawal(core,true);
+});

@@ -15,6 +15,8 @@ const testDatabaseUrl = pathToFileURL(path.join(testDataDir, 'integration.db')).
 process.env.DATABASE_URL = testDatabaseUrl;
 delete process.env.SHOP_DATABASE_URL;
 process.env.NODE_ENV = 'test';
+// Exercise the optional offline approval workflow alongside the direct signup tests.
+process.env.CUSTOMER_SIGNUP_MODE = 'verification';
 process.env.TRUST_PROXY = '1';
 process.env.TEST_IMAGE_STORAGE_IN_DATABASE = '1';
 process.env.VERCEL = '0';

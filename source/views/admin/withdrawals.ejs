@@ -1,0 +1,19 @@
+<%- include('../partials/header',{title:withdrawal.queue}) %>
+<%- include('../partials/admin-nav') %>
+<section class="container section form-stack">
+  <h1><%= withdrawal.queue %></h1>
+  <a href="/admin/returns"><%= customerText('Shipping & returns') %></a>
+  <% if(!rows.length){ %><p role="status"><%= withdrawal.queue %> · 0</p><% } %>
+  <% rows.slice(0,25).forEach(n=>{ %>
+    <article class="panel">
+      <h2><a href="/admin/orders/<%= n.order_id %>"><%= customerText('Order #') %><%= n.order_id %></a></h2>
+      <p dir="auto" data-no-translate><%= n.statement_text %></p>
+      <time dir="ltr" datetime="<%= n.received_at %>"><%= n.received_at %></time>
+    </article>
+  <% }) %>
+  <nav class="form-actions">
+    <% if(page>1){ %><a class="btn btn-light" href="/admin/withdrawals?page=<%= page-1 %>"><%= customerText('Previous') %></a><% } %>
+    <% if(rows.length>25){ %><a class="btn btn-light" href="/admin/withdrawals?page=<%= page+1 %>"><%= customerText('Next') %></a><% } %>
+  </nav>
+</section>
+<%- include('../partials/footer',{managerWorkspaceShell:user?.role==='manager'}) %>

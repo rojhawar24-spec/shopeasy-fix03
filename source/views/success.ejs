@@ -60,4 +60,7 @@ const notice={'provider-pending':(providerCopy[locale]||providerCopy.en).pending
   <% } %>
   <div class="hero-actions"><a class="btn btn-dark" href="<%= isGuestOrder?'/register':'/account' %>"><%= isGuestOrder?copy.createAccount:copy.account %></a><a class="text-link" href="/shop"><%= copy.continue %></a></div>
 </div></section>
+<% if(typeof withdrawal!=='undefined' && order && !(typeof isTestOrder==='function'&&isTestOrder(order))){ %>
+<section class="container section withdrawal-link" data-no-translate><a class="btn btn-light" href="/order/<%= order.id %>/withdrawal"><%= withdrawal.start %></a></section>
+<% } %>
 <%- include('partials/footer') %>

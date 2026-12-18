@@ -97,3 +97,51 @@ test('manager can identify and repair placeholder fields without a payment or em
   assert.match(login,/if\(next==='\/checkout'\)/);
   assert.match(login,/href="\/checkout" data-no-translate/);
 });
+
+test('only exact production POSTs for existing orders reach the protected cancellation and return handlers',()=>{
+  const runtime={environment:'production',nodeEnvironment:'production'};
+  const policy=resolveHostedPaymentPolicy({...runtime,postgresDeployment:true});
+  for(const path of ['/checkout/success/returns','/checkout/success/cancel']){
+    assert.equal(hostedMutationBlocked('POST',path,policy,runtime),false);
+    for(const override of [{environment:'preview'},{nodeEnvironment:'test'},{environment:undefined}]){
+      assert.equal(hostedMutationBlocked('POST',path,policy,{...runtime,...override}),true);
+    }
+    assert.equal(hostedMutationBlocked('PUT',path,policy,runtime),true);
+    assert.equal(hostedMutationBlocked('POST',path+'/',policy,runtime),true);
+  }
+  for(const path of ['/checkout/other','/payments/mollie/webhook','/admin/peppol','/admin/newsletter/send']){
+    assert.equal(hostedMutationBlocked('POST',path,policy,runtime),true);
+  }
+});
+
+test('estimate never changes into an order or accepts personal contact or payment fields',async()=>{
+  const {quoteRequestMatches}=await import('../src/services/checkout-access.js');
+  const q={checkoutIntent:'estimate',shippingCity:'Liège',shippingCountry:'Belgium',shippingPostalCode:'4000'};
+  assert.equal(quoteRequestMatches(q,true),true);
+  assert.equal(quoteRequestMatches(q,false),false);
+  assert.equal(quoteRequestMatches({customerEmail:'guest@example.invalid'},false),true);
+  for(const field of ['customerEmail','customerPhone','shippingAddress','shippingName','paymentMethod','giftCardCode','customerNote','termsAccepted']){
+    assert.equal(quoteRequestMatches({...q,[field]:'x'},true),false);
+  }
+  for(const shippingCity of ['','   ',['Brussel'],'a'.repeat(101),'Brussel\nGent']){
+    assert.equal(quoteRequestMatches({...q,shippingCity},true),false);
+  }
+  assert.equal(quoteRequestMatches({...q,shippingPostalCode:'a'.repeat(21)},true),false);
+});
+
+test('hosted path policy matches Express case-insensitive routing',()=>{
+  const preview={environment:'preview',nodeEnvironment:'production'};
+  for(const path of ['/CheckOut/success/cancel','/PAYMENTS/mollie/webhook','/ADMIN/Newsletter/send','/Admin/peppol']){
+    assert.equal(hostedMutationBlocked('POST',path,{},preview),true);
+  }
+});
+
+test('each supported language has distinct delivery estimate copy',async()=>{
+  const {estimateCopy}=await import('../src/services/checkout-access.js');
+  const languages=['en','nl','fr','ar','ckb','kmr'];
+  for(const key of Object.keys(estimateCopy('en'))){
+    const labels=languages.map(lang=>estimateCopy(lang)[key]);
+    assert.ok(labels.every(Boolean));
+    assert.equal(new Set(labels).size,languages.length);
+  }
+});

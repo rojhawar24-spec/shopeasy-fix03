@@ -1,5 +1,10 @@
 <%- include('../partials/header',{title:`Cash order #${order.id}`}) %>
 <%- include('../partials/admin-nav') %>
+<% if(typeof withdrawal!=='undefined'){ %><div class="container withdrawal-link"><a href="/admin/withdrawals"><%= withdrawal.queue %></a>
+<% if(typeof withdrawalNotice!=='undefined'&&withdrawalNotice){ %>
+  <div class="alert" role="status"><strong><%= withdrawal.received %></strong> · <bdi><%= withdrawalNotice.received_at %></bdi>
+  <p dir="auto" data-no-translate><%= withdrawalNotice.statement_text %></p></div>
+<% } %></div><% } %>
 <section class="container page-head admin-head"><%- include('../partials/back-button', { fallback: '/admin/orders' }) %><div><span class="eyebrow"><span>CASH ON DELIVERY · ORDER #</span> <%= order.id %></span><h1>Customer order.</h1><p><bdi dir="ltr" data-no-translate><%= order.email %></bdi> · <time datetime="<%= order.created_at %>" title="<%= formatDateTimeDisplay(order.created_at,storeTimeZone) %>"><%= formatDateTimeDisplay(order.created_at,storeTimeZone) %> · <%= formatRelativeTime(order.created_at) %></time></p></div><span class="status status-<%= order.status %>"><%= order.status %></span></section>
 <% if(statusError){ %><section class="container"><div class="alert" role="alert"><%= statusError %></div></section><% } %>
 <%- include('../partials/manager-order-summary',{order,orderHistory:typeof orderHistory!=='undefined'?orderHistory:[],returns:typeof returns!=='undefined'?returns:[]}) %>

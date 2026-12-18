@@ -13,12 +13,13 @@ export function normalizeMarketSetupMode(value) {
 // A merchant delivering to Belgium cannot bypass Belgian business disclosure
 // requirements by selecting the lightweight COD setup profile. The delivery
 // country list is authoritative on the server; UI language and currency are not.
-const BELGIUM_COUNTRY_NAMES = new Set(['be', 'belgium', 'belgie', 'belgique', 'belgien', 'belgio', 'belgica']);
+const BELGIUM_COUNTRY_NAMES = new Set(['be', 'bel', 'belgium', 'belgie', 'belgique', 'belgien', 'belgio', 'belgica', 'بلجیکا', 'بەلجیکا', 'بەلجیک', 'بەلژیک', 'بەلژیکا', 'بەلژیکە', 'بەلجیکە', 'belcika']);
 export function deliversToBelgium(countries = []) {
   return Array.isArray(countries) && countries.some(value => {
     if (typeof value !== 'string') return false;
-    const normalized = value.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
-    return BELGIUM_COUNTRY_NAMES.has(normalized);
+    const normalized=value.normalize('NFD')
+      .replace(/[ێیي]/g,'ی').replace(/ك/g,'ک').replace(/[\p{M}ـ]/gu,'').trim().toLowerCase();
+    return normalized.split(/[\s,()&/\-]+/u).some(part=>BELGIUM_COUNTRY_NAMES.has(part));
   });
 }
 

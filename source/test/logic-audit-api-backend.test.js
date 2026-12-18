@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
+import { validCheckoutFields } from '../src/services/checkout-access.js';
 const source=fs.readFileSync(new URL('../src/server.js',import.meta.url),'utf8');
 const read=(start,end)=>{const a=source.indexOf(start),b=source.indexOf(end,a+start.length);assert.ok(a>=0&&b>a);return source.slice(a,b);};
 function deferred(){let resolve,reject;const promise=new Promise((yes,no)=>{resolve=yes;reject=no;});return {promise,resolve,reject};}
@@ -55,8 +56,8 @@ test('both autocomplete routes reject repeated query fields without a catalogue 
 test('malformed checkout destination is rejected before pricing or session mutation',async()=>{
  const code=read("app.post('/checkout-price'", "\napp.get('/checkout'");
  let reads=0;
- const handler=loadRoute(code,{checkoutPriceLimiter(){},storeLaunchConfig:async()=>{reads++;throw Error('unexpected lookup');}});
- for(const body of [undefined,{shippingCountry:['Belgium'],shippingCity:'Brussels'},{shippingCountry:'Belgium',shippingCity:['Brussels']},{shippingCountry:'Belgium',shippingCity:'Brussels',shippingPostalCode:['1000']}]){
+ const handler=loadRoute(code,{validCheckoutFields,checkoutPriceLimiter(){},storeLaunchConfig:async()=>{reads++;throw Error('unexpected lookup');}});
+ for(const body of [undefined,{shippingCountry:'Belgium',shippingCity:'x'.repeat(101)},{shippingCountry:['Belgium'],shippingCity:'Brussels'},{shippingCountry:'Belgium',shippingCity:['Brussels']},{shippingCountry:'Belgium',shippingCity:'Brussels',shippingPostalCode:['1000']}]){
   const {res,record}=response();await handler({body},res);assert.equal(record.status,400);
  }
  assert.equal(reads,0);

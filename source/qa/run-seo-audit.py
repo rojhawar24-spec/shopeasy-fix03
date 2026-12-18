@@ -118,8 +118,11 @@ def check_page(data, headers, public_url, expected_locales, default_locale='en')
     if len(p.meta.get('description', [])) != 1 or not p.meta['description'][0].strip(): problems.append('missing-or-duplicate-description')
     if canonical != [public_url]: problems.append('canonical-does-not-match-indexed-url')
     if 'noindex' in ' '.join(p.meta.get('robots', [])).lower() or 'noindex' in headers.get('x-robots-tag', '').lower(): problems.append('sitemap-url-is-noindex')
-    if not p.lang.lower().startswith(language.lower()): problems.append('document-language-does-not-match-url')
-    if p.direction != ('rtl' if language in ('ar', 'ckb') else 'ltr'): problems.append('wrong-document-direction')
+    # This storefront offers Badini in Arabic script alongside Sorani.
+    expected_tag = 'kmr-arab' if language.lower() == 'kmr' else language.lower()
+    if p.lang.lower() != expected_tag and not p.lang.lower().startswith(expected_tag + '-'):
+        problems.append('document-language-does-not-match-url')
+    if p.direction != ('rtl' if language.lower() in ('ar', 'ckb', 'kmr') else 'ltr'): problems.append('wrong-document-direction')
     if set(alternatives) != set(expected_locales) | {'x-default'}: problems.append('missing-hreflang-alternates')
     schemas = []
     for parts in p.json_ld:
@@ -193,7 +196,7 @@ def main():
     parser.add_argument('--output', required=True, type=Path)
     parser.add_argument('--max-urls', type=int, default=2000)
     parser.add_argument('--delay-ms', type=int, default=100)
-    parser.add_argument('--locales', default='en,ckb,ar,nl,fr')
+    parser.add_argument('--locales', default='en,ckb,ar,nl,fr,kmr')
     parser.add_argument('--default-locale', default='en', help='The audited store default language; the disposable fixture currently uses en.')
     args = parser.parse_args()
     if args.output.exists(): parser.error('Output must name a new file.')

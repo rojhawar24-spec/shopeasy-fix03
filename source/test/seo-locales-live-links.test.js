@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { buildIndexableSeoLinks, indexedLocaleFromQuery, isIndexableStorefrontPath, sitemapLocalePaths, withSelectedPublicLanguage } from '../src/seo-locales.js';
+import { authLocaleFromQuery, buildIndexableSeoLinks, indexedLocaleFromQuery, isIndexableStorefrontPath, sitemapLocalePaths, withSelectedPublicLanguage } from '../src/seo-locales.js';
 
 test('four stable canonical/hreflang languages for public products', () => {
   const args={baseUrl:'https://shop.example/',pathname:'/product/test-shoe',locale:'ckb',enabledLocales:['en','ckb','ar','nl'],defaultLocale:'en'};
@@ -64,4 +64,19 @@ test('public pages redirect a stored nondefault language to its stable language 
   const target=withSelectedPublicLanguage('/product/'+encodeURIComponent('کەلوپەل')+'?variant=15','ckb','en');
   assert.equal(new URL(target,'https://store.example').searchParams.get('lang'),'ckb');
   assert.equal(new URL(target,'https://store.example').searchParams.get('variant'),'15');
+});
+
+test('direct account entry links respect enabled languages without indexing personal pages',()=>{
+  const enabled=['en','nl','ar','fr','ckb','kmr'];
+  for(const path of ['/login','/register','/forgot-password']){
+    for(const lang of enabled)assert.equal(authLocaleFromQuery(lang,enabled,path),lang);
+    for(const bad of ['es','ar ',['nl','fr'],{lang:'nl'},null])assert.equal(authLocaleFromQuery(bad,enabled,path),null);
+    assert.equal(authLocaleFromQuery('nl',['fr','en'],path),null);
+    assert.equal(indexedLocaleFromQuery('nl',enabled,path),null);
+    assert.deepEqual(sitemapLocalePaths([path],enabled,'en'),[]);
+    assert.equal(withSelectedPublicLanguage(path+'?lang=nl&lang=fr&reset=1','ar','en'),path+'?reset=1');
+  }
+  for(const path of ['/account','/admin','/checkout','/payments/mollie/webhook','/login/reset','//login']){
+    assert.equal(authLocaleFromQuery('ar',enabled,path),null);
+  }
 });
