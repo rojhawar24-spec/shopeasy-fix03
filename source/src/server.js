@@ -1,3 +1,5 @@
+import { hasSavedCustomerCode, issueSavedCustomerCode, resetWithSavedCustomerCode } from './db.js';
+import { recoveryCopyFor } from './saved-recovery-copy.js';
 import { withdrawalCopy, withdrawalReceipt, recordWithdrawal, getWithdrawal, listWithdrawals } from './services/withdrawal.js';
 import { prepareWithdrawalEmail } from './services/email.js';
 import { customerText } from './customer-page-copy.js';
@@ -35,7 +37,7 @@ import { claimPeppolSubmission, finishPeppolSubmission, listPeppolSubmissions } 
 import { issueGiftCard, listGiftCards, getGiftCardLedger, refundGiftCardOrderCredit } from './db.js';
 import { toggleWishlist, countOrderReturnRequests, approveCustomerRegistration, getOrderEmailDeliveries, reconcileOrderEmailDelivery } from './db.js';
 import { getEmailVerificationChallenge, productInventoryFingerprint } from './db.js';
-import { attachAuth, authenticate, login, logout, requireAuth, requireManager, requireDashboardAccess, cookieOptions, sessionCookieName, setSessionCookie } from './auth.js';
+import { attachAuth, authenticate, login, logout, requireAuth, requireManager, requireDashboardAccess, cookieOptions, sessionCookieName, setSessionCookie, clearSessionCookie } from './auth.js';
 import { encryptTotpSecret, decryptTotpSecret, generateTotpSecret, buildTotpUri, verifyTotpCode, generateRecoveryCodes, hashRecoveryCodes, parseRecoveryCodeHashes, findRecoveryCodeHashIndex } from './mfa.js';
 import { hashPassword, verifyPassword } from './password-hashing.js';
 import { safeMinorUnitsAdd, safeMinorUnitsMultiply, safePercentOfMinorUnits } from './pricing.js';
@@ -799,6 +801,7 @@ app.use(async(req,res,next)=>{
   }
   res.locals.locale=locale;
   res.locals.accountAccess=accountAccessCopy(locale);
+  res.locals.savedRecovery=recoveryCopyFor(locale);
   res.locals.estimate=estimateCopy(locale);
   res.locals.withdrawal=withdrawalCopy(locale);
   res.locals.catalogOnly=isPostgresPreview && !launch.publicCheckout.ready;
@@ -1430,6 +1433,11 @@ app.get('/',async(req,res)=>{
   const heroProduct=latestProducts.find(hasRealProductImage)||null;
   const spotlightSlides=makeSpotlightSlides(spotlight.slots,heroImage,latestProducts.filter(hasRealProductImage));
   const locale=BRANDING_LOCALES.includes(res.locals.locale)?res.locals.locale:'en';
+  // Recovery is optional. A failed reminder lookup must not block the store.
+  if(req.user?.role==='customer'){
+    try{res.locals.offerRecoverySetup=!await hasSavedCustomerCode(req.user.id);}
+    catch(error){logOperationalFailure('Saved recovery status',error);}
+  }
   render(res,'home',{products,newProducts,hasFeaturedProducts:false,heroProduct,categories,heroEyebrow,heroTitle,heroAccent,heroDescription,heroImage,spotlightSlides,spotlightInterval:spotlight.interval,added:req.query.added==='1'});
 });
 app.get('/category/:slug',async(req,res)=>{
@@ -2240,6 +2248,61 @@ function resetCodeDigest(email,code) {
   const pepper=resetCodePepper(); if(!pepper) throw new Error('RESET_CODE_SECRET_NOT_CONFIGURED');
   return crypto.createHmac('sha256',pepper).update(`${String(email).trim().toLowerCase()}:${String(code)}`).digest('hex');
 }
+app.get('/account/recovery-code',requireAuth,(req,res)=>{
+  if(req.user.role!=='customer')return res.sendStatus(403);
+  return render(res,'customer-recovery',{code:'',reset:false});
+});
+app.post('/account/recovery-code',requireAuth,loginLimiter,async(req,res)=>{
+  if(req.user.role!=='customer')return res.sendStatus(403);
+  const current=req.body.currentPassword;
+  const key=crypto.createHash('sha256').update(req.user.email.trim().toLowerCase()).digest('hex');
+  const deny=()=>res.status(400).render('customer-recovery',{code:'',reset:false,error:res.locals.savedRecovery.current});
+  try {
+    if(typeof current!=='string'||!current||current.length>200||await isAccountLoginBlocked(key))return deny();
+    const verified=await authenticate(req.user.email,current);
+    if(!verified || verified.id!==req.user.id || verified.role!=='customer' || verified.mfaEnabled) {
+      await recordAccountLoginFailure(key);
+      return deny();
+    }
+    const code=await issueSavedCustomerCode(req.user.id,req.sessionId,verified.credentialProof);
+    if(!code)return deny();
+    await safeAudit(req.user.id,'recovery_code_created','user',req.user.id);
+    res.set('Referrer-Policy','no-referrer');
+    return render(res,'customer-recovery',{code,reset:false});
+  }catch(error){
+    logOperationalFailure('Customer recovery code issue',error);
+    return res.status(503).render('customer-recovery',{code:'',reset:false,error:res.locals.savedRecovery.failed});
+  }
+});
+app.post('/forgot-password/saved',passwordResetLimiter,async(req,res)=>{
+  const next=authDestination('customer',req.body.next);
+  const email=typeof req.body.email==='string'&&req.body.email.trim().length<=120?cleanText(req.body.email,120).toLowerCase():'';
+  const password=req.body.password;
+  const retry=(error,status=400)=>res.status(status).render('forgot-password',{
+    sent:false,email,next,error:null,savedError:error,recoveryUnavailable:!res.locals.recoveryConfigured
+  });
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return retry(res.locals.savedRecovery.invalid);
+  if(req.user && (req.user.role!=='customer' || req.user.email.trim().toLowerCase()!==email))return retry(res.locals.savedRecovery.invalid);
+  if(typeof password!=='string'||password.length>200||!isStrongEnoughPassword(password,8))
+    return retry('Use a password with 8–200 characters that is not common or repeated.');
+  if(password!==req.body.confirmPassword)return retry('The passwords do not match.');
+  // Never perform an account lookup before paying the same password-hash cost.
+  try {
+    const result=await resetWithSavedCustomerCode(email,req.body.recoveryCode,await hashPassword(password));
+    if(!result)return retry(res.locals.savedRecovery.invalid);
+    await safeAudit(result.userId,'password_reset','user',result.userId,{method:'saved_code'});
+    if(req.user?.id===result.userId){
+      clearSessionCookie(res);
+      res.locals.user=null;
+      res.locals.isLoggedIn=false;
+    }
+    res.set('Referrer-Policy','no-referrer');
+    return render(res,'customer-recovery',{code:result.code,reset:true,next});
+  }catch(error){
+    logOperationalFailure('Saved customer recovery',error);
+    return retry(res.locals.savedRecovery.failed,503);
+  }
+});
 app.get('/forgot-password',(req,res)=>render(res,'forgot-password',{
   sent:false,email:'',error:null,next:safeNavigationTarget(req.query.next),
   recoveryUnavailable:!emailEnabled()||!resetCodePepper()

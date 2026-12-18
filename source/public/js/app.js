@@ -1118,6 +1118,31 @@
     });
   });
 
+  const savedCode = document.querySelector('[data-recovery-secret]');
+  const copyCode = document.querySelector('[data-copy-recovery]');
+  if (savedCode && copyCode) {
+    const status = document.querySelector('[data-copy-status]');
+    copyCode.hidden = false;
+    copyCode.addEventListener('click', async () => {
+      if (!savedCode.value) return;
+      try {
+        await navigator.clipboard.writeText(savedCode.value);
+        status.textContent = copyCode.dataset.ok;
+      } catch {
+        savedCode.focus();
+        savedCode.select();
+        status.textContent = copyCode.dataset.fallback;
+      }
+    });
+    // Do not restore the plaintext secret from a mobile back/forward snapshot.
+    window.addEventListener('pagehide', () => {
+      savedCode.value = '';
+      savedCode.defaultValue = '';
+      status.textContent = '';
+      copyCode.hidden = true;
+    });
+  }
+
   const couponType = document.querySelector('select[name="type"]');
   const couponValue = document.querySelector('[data-coupon-value]');
   const updateCouponStep = () => {

@@ -1,6 +1,9 @@
 <% const browsingOnly=typeof catalogOnly!=='undefined'&&catalogOnly; %>
 <%- include('partials/header',{title:'Home',description:browsingOnly?estimate.catalogueSummary:heroDescription}) %>
 <div class="container"><% if(newsletterNotice){ %><p role="<%= newsletterNotice==='check-email'?'status':'alert' %>" class="engagement-notice"><%= pageText(newsletterNotice==='check-email' ? (locale==='nl'?'Controleer je e-mail en bevestig je inschrijving.':locale==='ckb'?'ئیمەیڵەکەت بپشکنە و بەشداریکردنەکەت پشتڕاست بکەرەوە.':locale==='ar'?'تحقق من بريدك الإلكتروني وأكد الاشتراك.':'Check your inbox to confirm your subscription.') : newsletterNotice==='invalid' ? (locale==='nl'?'Vul een geldig e-mailadres in.':locale==='ckb'?'ئیمەیڵێکی دروست بنووسە.':locale==='ar'?'أدخل بريدًا إلكترونيًا صالحًا.':'Enter a valid email address.') : (locale==='nl'?'Inschrijven via e-mail is tijdelijk niet beschikbaar.':locale==='ckb'?'بەشداری بە ئیمەیڵ ئێستا بەردەست نییە.':locale==='ar'?'خدمة الاشتراك غير متاحة حالياً.':'Email signup is temporarily unavailable.')) %></p><% } %><%- include('partials/cart-confirmation') %></div>
+<% if(typeof offerRecoverySetup!=='undefined' && offerRecoverySetup){ %>
+<div class="container"><p class="engagement-notice" data-no-translate><%= savedRecovery.prompt %> <a class="text-link" href="/account/recovery-code"><%= savedRecovery.action %></a></p></div>
+<% } %>
 <section class="v17-home-hero container" aria-labelledby="homepage-title">
   <div class="v17-home-copy">
     <span class="v17-kicker"><span class="v17-kicker-mark" aria-hidden="true"></span><span data-no-translate><%= heroEyebrow %></span></span>

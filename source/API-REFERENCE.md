@@ -99,13 +99,16 @@ These two routes are intentionally restricted to `NODE_ENV=development`, local f
 | `GET` | `/login` | Public | Login form. Query parameters may include `next`, `email`, `mode`, and `reset`. |
 | `POST` | `/login` | Public + CSRF, rate-limited | Authenticate a customer/staff account. Form fields follow the login view. |
 | `GET` | `/register` | Public | Registration form. |
-| `POST` | `/register` | Public + CSRF, rate-limited | Validate `email`, `fullName`, `password`, `confirmPassword`, `termsAccepted` and optional safe `next`. A new customer remains pending/unverified and is not signed in. Valid new and duplicate email submissions share the generic HTTP 200 notice. Email verification or trusted Manager ownership approval is required; disabling email does not auto-activate a registration. |
+| `POST` | `/register` | Public + CSRF, rate-limited | Validate `email`, `fullName`, `password`, `confirmPassword`, `termsAccepted` and an optional safe `next`. Password signup starts a customer session and defaults to the homepage. With `accountIntent=create-or-sign-in` an existing eligible customer must prove their current password. Sign-in limits apply. Legacy verification mode keeps pending accounts separate. |
 | `GET` | `/verify-email` | Public, read-only | A valid unexpired `token` shows a confirmation form. Opening the link does not activate an account or consume the token. Invalid/unavailable links show a generic error. |
 | `POST` | `/verify-email` | Public + CSRF, rate-limited | Requires the mail `token` and original registration `password`. Both proofs must match the same pending customer before activation. Tokens expire after 24 hours and are consumed on successful verification; incorrect/expired proof returns a neutral error. A recipient who did not register should ignore the message. |
 | `POST` | `/verify-email/resend` | Public + CSRF, rate-limited | Send a replacement verification email where the account requires verification; response is neutral to limit account enumeration. |
 | `POST` | `/logout` | Session + CSRF | End the current session and redirect to `/`. |
-| `GET` | `/forgot-password` | Public | Password-reset form. |
+| `GET` | `/forgot-password` | Public | Recovery by a saved code, and by email if a sender and reset secret are configured. |
 | `POST` | `/forgot-password` | Public + CSRF, rate-limited | Request/verify the password-reset flow. Resend configuration and the reset-code secret are required for sending; live delivery is not proven by local checks. |
+| `POST` | `/forgot-password/saved` | Public + CSRF, rate-limited | Redeem `email`, `recoveryCode`, `password`, `confirmPassword`. A successful reset revokes the customer’s sessions and outstanding reset credentials, replaces the single-use code and requires a new sign-in. Never log the body or response. |
+| `GET` | `/account/recovery-code` | Signed-in customer | Display the password confirmation form without revealing an existing code. |
+| `POST` | `/account/recovery-code` | Signed-in customer + CSRF, sign-in limits | Confirm `currentPassword` and the current session to replace a saved code. The receipt is shown once. The server stores only a digest of a random 128-bit code for 365 days. Changing a password revokes old codes. |
 | `GET` | `/account` | Customer | Account page and customer's account/order information. |
 | `GET` | `/account/security` | Signed-in account | Account security/change-password form, including restricted Admin. |
 | `POST` | `/account/security` | Signed-in account + CSRF, rate-limited | Change the account's password after current-password, new-password and confirmation validation. |

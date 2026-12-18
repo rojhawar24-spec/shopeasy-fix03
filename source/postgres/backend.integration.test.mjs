@@ -292,3 +292,8 @@ test('real PostgreSQL: immutable withdrawal receipt and no side effects on stock
   const {verifyWithdrawal}=await import('../test/helpers/withdrawal-contract.mjs');
   await verifyWithdrawal(core,true);
 });
+
+test('real PostgreSQL: saved code is isolated, single-use under contention and rotates credentials',async()=>{
+  const {savedRecoveryContract}=await import('../test/helpers/saved-recovery-contract.mjs');
+  await savedRecoveryContract(core);
+});

@@ -1339,6 +1339,68 @@ export async function updateUserPassword(userId,passwordHash,{keepSessionId='',e
   } catch(error) { try { await tx.rollback(); } catch {} throw error; }
 }
 export async function destroyUserSessionsExcept(userId,keepSessionId) { await run('DELETE FROM sessions WHERE user_id=? AND id<>?',[userId,keepSessionId||'']); }
+// Saved customer codes are 128 random bits. Use a distinct token namespace so
+// anonymous mail requests and six-digit attempts cannot overwrite or burn one.
+const SAVED_CODE_LIFETIME=365*24*60*60*1000;
+const savedDigest=(email,code)=>'saved:v1:'+crypto.createHash('sha256')
+  .update('customer-recovery-v1\0'+email.trim().toLowerCase()+'\0'+code).digest('hex');
+
+async function writeSavedCode(tx,id,email) {
+  const secret=crypto.randomBytes(16).toString('hex').toUpperCase();
+  const now=Date.now();
+  await run("DELETE FROM password_reset_tokens WHERE user_id=? AND token_hash LIKE 'saved:v1:%'",[id],tx);
+  await run('INSERT INTO password_reset_tokens(token_hash,user_id,expires_at_ms,created_at_ms) VALUES(?,?,?,?)',
+    [savedDigest(email,secret),id,now+SAVED_CODE_LIFETIME,now],tx);
+  return secret.match(/.{8}/g).join('-');
+}
+
+export async function hasSavedCustomerCode(userId) {
+  return Boolean(await getRow("SELECT 1 AS active FROM password_reset_tokens WHERE user_id=? AND token_hash LIKE 'saved:v1:%' AND expires_at_ms>? LIMIT 1",[userId,Date.now()]));
+}
+
+export async function issueSavedCustomerCode(userId,sessionId,proof) {
+  if(!sessionId || !proof?.passwordHash || proof.role!=='customer' || !proof.email)return null;
+  const tx=await db.transaction('write');
+  try {
+    const row=await getRow(`SELECT u.id,u.email FROM users u JOIN sessions s ON s.user_id=u.id
+      WHERE u.id=? AND s.id=? AND s.expires_at>? AND s.absolute_expires_at>? AND u.email=? AND u.password_hash=?
+      AND u.role='customer' AND u.mfa_enabled=0 AND (u.email_verification_required=0 OR u.email_verified_at IS NOT NULL)`,
+      [userId,sessionId,Date.now(),Date.now(),proof.email,proof.passwordHash],tx);
+    if(!row){await tx.rollback();return null;}
+    const code=await writeSavedCode(tx,row.id,row.email);
+    await tx.commit();
+    return code;
+  }catch(error){try{await tx.rollback();}catch{}throw error;}
+}
+
+export async function resetWithSavedCustomerCode(email,submitted,passwordHash) {
+  const normalized=String(email||'').trim().toLowerCase();
+  const code=typeof submitted==='string' && submitted.length<=64 ? submitted.replace(/[- ]/g,'').toUpperCase():'';
+  if(!normalized || !/^[0-9A-F]{32}$/.test(code) || !passwordHash)return null;
+  const digest=savedDigest(normalized,code);
+  const tx=await db.transaction('write');
+  try {
+    const now=Date.now();
+    const row=await getRow(`SELECT u.id,u.email,u.password_hash FROM password_reset_tokens t JOIN users u ON u.id=t.user_id
+      WHERE t.token_hash=? AND t.expires_at_ms>? AND lower(u.email)=? AND u.role='customer'
+      AND u.mfa_enabled=0 AND (u.email_verification_required=0 OR u.email_verified_at IS NOT NULL)`,
+      [digest,now,normalized],tx);
+    if(!row){await tx.rollback();return null;}
+    const consumed=await run('DELETE FROM password_reset_tokens WHERE token_hash=? AND user_id=? AND expires_at_ms>?',[digest,row.id,Date.now()],tx);
+    if(consumed.changes!==1){await tx.rollback();return null;}
+    const changed=await run("UPDATE users SET password_hash=? WHERE id=? AND password_hash=? AND role='customer' AND mfa_enabled=0",
+      [passwordHash,row.id,row.password_hash],tx);
+    if(changed.changes!==1){await tx.rollback();return null;}
+    await run('DELETE FROM password_reset_tokens WHERE user_id=?',[row.id],tx);
+    await run('DELETE FROM email_verification_tokens WHERE user_id=?',[row.id],tx);
+    await revokeCredentialSessions(row.id,'',tx);
+    await run('DELETE FROM account_login_limits WHERE email_hash=?',[crypto.createHash('sha256').update(normalized).digest('hex')],tx);
+    const replacement=await writeSavedCode(tx,row.id,row.email);
+    await tx.commit();
+    return {userId:row.id,code:replacement};
+  }catch(error){try{await tx.rollback();}catch{}throw error;}
+}
+
 export async function createPasswordResetToken(userId, tokenHash, expiresAtMs) {
   const tx=await db.transaction('write');
   try {
@@ -1349,7 +1411,7 @@ export async function createPasswordResetToken(userId, tokenHash, expiresAtMs) {
       return false;
     }
     await run('INSERT INTO password_reset_cooldowns(user_id,last_requested_at_ms) VALUES(?,?) ON CONFLICT(user_id) DO UPDATE SET last_requested_at_ms=excluded.last_requested_at_ms',[userId,now],tx);
-    await run('DELETE FROM password_reset_tokens WHERE user_id=? OR expires_at_ms<=?',[userId,now],tx);
+    await run("DELETE FROM password_reset_tokens WHERE (user_id=? AND token_hash NOT LIKE 'saved:v1:%') OR expires_at_ms<=?",[userId,now],tx);
     await run('INSERT INTO password_reset_tokens(token_hash,user_id,expires_at_ms,created_at_ms) VALUES(?,?,?,?)',[tokenHash,userId,expiresAtMs,now],tx);
     await tx.commit();
     return true;
@@ -1359,10 +1421,10 @@ export async function resetPasswordWithCode(email, submittedHash, passwordHash, 
   const normalized=String(email||'').trim().toLowerCase();
   const tx=await db.transaction('write');
   try {
-    const token=await getRow(`SELECT t.token_hash,t.user_id,t.expires_at_ms,t.attempts FROM password_reset_tokens t JOIN users u ON u.id=t.user_id WHERE lower(u.email)=?${customerOnly?" AND u.role='customer'":""} ORDER BY t.created_at_ms DESC LIMIT 1`,[normalized],tx);
+    const token=await getRow(`SELECT t.token_hash,t.user_id,t.expires_at_ms,t.attempts FROM password_reset_tokens t JOIN users u ON u.id=t.user_id WHERE t.token_hash NOT LIKE 'saved:v1:%' AND lower(u.email)=?${customerOnly?" AND u.role='customer'":""} ORDER BY t.created_at_ms DESC LIMIT 1`,[normalized],tx);
     const now=Date.now();
     if(!token || Number(token.expires_at_ms)<=now || Number(token.attempts||0)>=5) {
-      if(token && (Number(token.expires_at_ms)<=now || Number(token.attempts||0)>=5)) await run('DELETE FROM password_reset_tokens WHERE user_id=?',[token.user_id],tx);
+      if(token && (Number(token.expires_at_ms)<=now || Number(token.attempts||0)>=5)) await run('DELETE FROM password_reset_tokens WHERE token_hash=?',[token.token_hash],tx);
       await tx.commit(); return {ok:false,attemptsRemaining:0};
     }
     const stored=Buffer.from(String(token.token_hash||''),'hex');
@@ -1370,7 +1432,7 @@ export async function resetPasswordWithCode(email, submittedHash, passwordHash, 
     const matches=stored.length===32 && supplied.length===32 && crypto.timingSafeEqual(stored,supplied);
     if(!matches) {
       const attempts=Number(token.attempts||0)+1;
-      if(attempts>=5) await run('DELETE FROM password_reset_tokens WHERE user_id=?',[token.user_id],tx);
+      if(attempts>=5) await run('DELETE FROM password_reset_tokens WHERE token_hash=?',[token.token_hash],tx);
       else await run('UPDATE password_reset_tokens SET attempts=? WHERE token_hash=?',[attempts,token.token_hash],tx);
       await tx.commit(); return {ok:false,attemptsRemaining:Math.max(0,5-attempts)};
     }

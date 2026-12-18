@@ -1,0 +1,43 @@
+import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
+
+export async function savedRecoveryContract(core) {
+  const digest=v=>crypto.createHash('sha256').update(v).digest('hex');
+  const email='offline-recovery@example.invalid',before=digest('before');
+  const id=await core.createUser(email,before,'customer','Private fixture',null,false,{requireEmailVerification:false});
+  const proof={email,passwordHash:before,role:'customer'};
+  const sid=await core.createSession(id),other=await core.createSession(id);
+  const issue=()=>core.issueSavedCustomerCode(id,sid,proof);
+  assert.equal(await core.hasSavedCustomerCode(id),false);
+  assert.ok(!await core.issueSavedCustomerCode(id,'different',proof));
+  assert.ok(!await core.issueSavedCustomerCode(id,sid,{...proof,passwordHash:digest('old')}));
+  const first=await issue();
+  assert.ok(/^[A-F0-9]{8}(?:-[A-F0-9]{8}){3}$/.test(first));
+  assert.equal(await core.hasSavedCustomerCode(id),true);
+  const fresh=await issue();
+  assert.ok(first!==fresh);
+  const reset=code=>core.resetWithSavedCustomerCode(email,code,digest('after'));
+  assert.ok(!await reset(first));
+  assert.ok(!await core.resetWithSavedCustomerCode('wrong@example.invalid',fresh,before));
+  assert.ok(!await core.resetWithSavedCustomerCode(email,[fresh],before));
+  const mailProof=digest('mail');
+  assert.equal(await core.createPasswordResetToken(id,mailProof,Date.now()+60_000),true);
+  for(let i=0;i<5;i++)assert.equal((await core.resetPasswordWithCode(email,digest('wrong'),digest('bad'))).ok,false);
+  assert.equal(await core.hasSavedCustomerCode(id),true,'requesting or exhausting mail codes cannot cancel the saved code');
+  for(let i=0;i<10;i++)await core.recordAccountLoginFailure(digest(email));
+  const results=await Promise.all([reset(fresh),reset(fresh.toLowerCase().replaceAll('-',''))]);
+  assert.equal(results.filter(Boolean).length,1,'one of two simultaneous redemptions wins');
+  const success=results.find(Boolean);
+  assert.ok(success.code && success.code!==fresh);
+  assert.ok(!await reset(fresh));
+  assert.equal(await core.isAccountLoginBlocked(digest(email)),false);
+  assert.ok(!await core.getSession(sid) && !await core.getSession(other));
+  assert.ok(!await issue());
+  const row=await core.getUserAuthByEmail(email);
+  assert.ok(row.password_hash===digest('after')&&row.email_verified_at===null);
+  const used=await reset(success.code);
+  assert.ok(used?.code && used.code!==success.code);
+  await core.updateUserPassword(id,digest('manual'));
+  assert.ok(!await reset(used.code));
+  assert.equal(await core.hasSavedCustomerCode(id),false);
+}
