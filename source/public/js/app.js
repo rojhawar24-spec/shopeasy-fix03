@@ -277,6 +277,41 @@
     let requestVersion = 0;
     let options = [];
     let activeIndex = -1;
+    const fitResults = () => {
+      if (results.hidden || !results.getBoundingClientRect) return;
+      const view = window.visualViewport;
+      let bottom = view ? view.offsetTop + view.height : window.innerHeight;
+      const top = results.getBoundingClientRect().top;
+      // Fixed phone navigation and the purchase bar can sit above the viewport edge.
+      for (const bar of document.querySelectorAll('.mobile-bottom-nav, .product-mobile-purchase')) {
+        const rect = bar.getBoundingClientRect();
+        if (rect.height && rect.top > top && rect.top < bottom && window.getComputedStyle(bar).position === 'fixed') bottom = rect.top;
+      }
+      const space = Math.floor(bottom - top - 12);
+      results.toggleAttribute('data-small-viewport', space < 190);
+      // Stop at a whole product when the footer would cover the next price.
+      let height = Math.max(space, 82);
+      const footer = results.querySelector('.search-view-all');
+      if (footer && space >= 190) {
+        const style = window.getComputedStyle(results);
+        let used = footer.offsetHeight + results.offsetHeight - results.clientHeight +
+          parseFloat(style.paddingTop) + parseFloat(style.paddingBottom);
+        for (const row of results.querySelectorAll('.search-result')) {
+          if (used + row.offsetHeight > space) break;
+          used += row.offsetHeight;
+          height = used;
+        }
+      }
+      results.style.setProperty('--result-space', height + 'px');
+    };
+    window.visualViewport?.addEventListener('resize', fitResults);
+    window.visualViewport?.addEventListener('scroll', fitResults);
+    window.addEventListener?.('resize', fitResults);
+    const reveal = () => {
+      results.hidden = false;
+      input.setAttribute('aria-expanded', 'true');
+      fitResults();
+    };
     const selectOption = index => {
       activeIndex = index;
       options.forEach((option, i) => option.setAttribute('aria-selected', String(i === index)));
@@ -298,6 +333,7 @@
       announcement.textContent = '';
     };
     input.addEventListener('keydown', event => {
+      if (event.isComposing) return;
       if (event.key === 'Escape' && (!results.hidden || input.getAttribute('aria-busy') === 'true')) {
         event.preventDefault();
         event.stopPropagation();
@@ -307,8 +343,7 @@
         closeResults();
       } else if ((event.key === 'ArrowDown' || event.key === 'ArrowUp') && options.length) {
         event.preventDefault();
-        results.hidden = false;
-        input.setAttribute('aria-expanded', 'true');
+        reveal();
         const next = event.key === 'ArrowDown'
           ? (activeIndex + 1) % options.length
           : (activeIndex <= 0 ? options.length - 1 : activeIndex - 1);
@@ -348,45 +383,71 @@
             link.setAttribute('aria-selected', 'false');
             link.tabIndex = -1;
             const image = document.createElement('img');
+            image.addEventListener('error', () => { image.src = '/assets/product-placeholder.svg'; }, {once:true});
             image.src = String(item.image || '/assets/product-placeholder.svg');
             image.alt = '';
-            image.width = 72;
-            image.height = 90;
+            image.width = 52;
+            image.height = 52;
             image.loading = 'lazy';
             image.decoding = 'async';
             const copy = document.createElement('span');
+            copy.className = 'search-result-info';
             const name = document.createElement('strong');
+            name.setAttribute('dir','auto');
             name.setAttribute('data-no-translate', '');
             name.setAttribute('translate', 'no');
             name.textContent = String(item.name || '');
             const meta = document.createElement('small');
             meta.setAttribute('data-no-translate', '');
             meta.setAttribute('translate', 'no');
-            meta.textContent = String(item.price || '') + (item.discount ? ` · -${Number(item.discount)}%` : '');
+            const price = document.createElement('bdi');
+            price.textContent = String(item.price || '');
+            meta.append(price);
+            const discount = Number(item.discount);
+            if (item.soldOut || (discount > 0 && discount <= 100)) {
+              const badge = document.createElement('span');
+              badge.className = item.soldOut ? 'search-unavailable' : 'search-offer';
+              if (!item.soldOut) badge.setAttribute('dir','ltr');
+              badge.textContent = item.soldOut ? (results.dataset.sold || translate('Sold out')) : '−' + discount + '%';
+              meta.append(badge);
+            }
             copy.append(name, meta);
             link.append(image, copy);
             results.append(link);
             return link;
           });
-          if (!options.length) {
+          const productCount = options.length;
+          if (productCount && results.dataset.more) {
+            const more = document.createElement('a');
+            more.className = 'search-view-all';
+            more.href = '/shop?search=' + encodeURIComponent(query);
+            more.id = listId + '-all';
+            more.tabIndex = -1;
+            more.setAttribute('role','option');
+            more.setAttribute('aria-selected','false');
+            more.setAttribute('data-no-translate','');
+            more.textContent = results.dataset.more;
+            results.append(more);
+            options.push(more);
+          }
+          if (!productCount) {
             const empty = document.createElement('div');
             empty.className = 'search-empty';
-            empty.textContent = translate('No matching products');
+            empty.textContent = results.dataset.empty || translate('No matching products');
             results.append(empty);
           }
-          results.hidden = false;
-          input.setAttribute('aria-expanded', 'true');
-          announcement.textContent = options.length ? `${options.length} ${translate('Products')}` : translate('No matching products');
+          reveal();
+          results.scrollTop = 0;
+          announcement.textContent = productCount ? productCount + ' ' + (results.dataset.products || translate('Products')) : (results.dataset.empty || translate('No matching products'));
         } catch (error) {
           if (version !== requestVersion || error?.name === 'AbortError') return;
           options = [];
           results.replaceChildren();
           const message = document.createElement('div');
           message.className = 'search-error';
-          message.textContent = translate('Search is temporarily unavailable. Please try again.');
+          message.textContent = results.dataset.error || translate('Search is temporarily unavailable. Please try again.');
           results.append(message);
-          results.hidden = false;
-          input.setAttribute('aria-expanded', 'true');
+          reveal();
           announcement.textContent = message.textContent;
         } finally {
           if (version === requestVersion) {

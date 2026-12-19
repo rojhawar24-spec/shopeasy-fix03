@@ -90,6 +90,14 @@
 <body data-design-version="research-2027" data-page-kind="<%= isAdminRoute ? 'manager' : isCheckoutRoute ? 'checkout' : 'storefront' %>" data-motion="<%= appearance.motion?'on':'off' %>" class="<%= isAdminRoute ? 'is-admin-app' : 'is-storefront-app' %>">
 <a class="skip-link" href="#main-content"><%= customerText('Skip to content') %></a>
 <div class="announcement" role="region" aria-label="<%= announcementLabel %>"><div class="container announcement-inner"><div class="announcement-message"><% if(typeof catalogOnly!=='undefined'&&catalogOnly&&!isAdminRoute){ %><span data-no-translate><%= estimate.closed %></span><% } else { %><span><%= checkoutCardEnabled ? (locale==='kmr'?customerText('Cash on delivery and card'):locale==='ckb'?'کاش و کارت':locale==='ar'?'الدفع نقدًا وبالبطاقة':locale==='nl'?'Contant of met kaart betalen':locale==='fr'?'Paiement à la livraison ou par carte':'Cash on delivery and card') : (locale==='kmr'?customerText('Cash on delivery'):locale==='ckb'?'پارەدان لە کاتی گەیاندن':locale==='ar'?'الدفع نقدًا عند التسليم':locale==='nl'?'Contant betalen bij levering':locale==='fr'?'Paiement à la livraison':'Cash on delivery') %><% if(bankTransferEnabled){ %><%= locale==='kmr'?' · '+customerText('Bank transfer'):locale==='ckb'?' · گواستنەوەی بانکی':locale==='ar'?' · تحويل مصرفي':locale==='nl'?' · Bankoverschrijving':locale==='fr'?' · Virement bancaire':' · Bank transfer' %><% } %></span><span class="announcement-divider" aria-hidden="true">·</span><span><%= locale==='kmr'?customerText('Clear pricing'):locale==='ckb'?'نرخی ڕوون':locale==='ar'?'أسعار واضحة':locale==='nl'?'Duidelijke prijzen':locale==='fr'?'Prix transparents':'Clear pricing' %></span><% } %></div><div class="announcement-tools"><form class="language-switch" action="/language" method="post" aria-label="<%= customerText('Choose language') %>"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="returnTo" value="<%= returnTo||path||'/' %>"><span class="header-language-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg></span><label class="sr-only" for="site-language"><%= customerText('Language') %></label><select id="site-language" name="language" data-language-select aria-label="<%= customerText('Language') %>"><% if((availableUiLocales||['en','ckb','ar','nl','fr']).includes('en')){ %><option value="en" <%= locale==='en'?'selected':'' %>>English</option><% } %><% if((availableUiLocales||['en','ckb','ar','nl','fr']).includes('ckb')){ %><option value="ckb" <%= locale==='ckb'?'selected':'' %>>کوردی (سۆرانی)</option><% } %><% if((availableUiLocales||[]).includes('kmr')){ %><option value="kmr" <%= locale==='kmr'?'selected':'' %>>کوردی (بادینی)</option><% } %><% if((availableUiLocales||['en','ckb','ar','nl','fr']).includes('ar')){ %><option value="ar" <%= locale==='ar'?'selected':'' %>>العربية</option><% } %><% if((availableUiLocales||['en','ckb','ar','nl','fr']).includes('nl')){ %><option value="nl" <%= locale==='nl'?'selected':'' %>>Nederlands</option><% } %><% if((availableUiLocales||['en','ckb','ar','nl','fr']).includes('fr')){ %><option value="fr" <%= locale==='fr'?'selected':'' %>>Français</option><% } %></select><noscript><button class="language-apply" type="submit"><%= customerText('Apply') %></button></noscript></form><% if(appearance.darkMode&&!isAdminRoute){ %><button type="button" class="theme-toggle theme-toggle-inline" data-theme-toggle data-no-translate aria-label="<%= themeModeLabel %>" aria-pressed="false" title="<%= themeModeLabel %>"><span data-theme-icon aria-hidden="true"><%- include('ui-icon',{iconName:'moon',iconClass:'theme-icon-moon'}) %><%- include('ui-icon',{iconName:'sun',iconClass:'theme-icon-sun'}) %></span><span class="sr-only" data-theme-label><%= themeModeLabel %></span></button><% } %></div></div></div>
+<% const searchCopy = ({
+  en:['View all results','No matching products','Suggestions unavailable. Press Search to see results.'],
+  nl:['Alle resultaten bekijken','Geen passende producten','Geen suggesties beschikbaar. Kies Zoeken om de resultaten te bekijken.'],
+  fr:['Voir tous les résultats','Aucun produit trouvé','Suggestions indisponibles. Lancez la recherche pour voir les résultats.'],
+  ar:['عرض كل النتائج','لا توجد منتجات مطابقة','الاقتراحات غير متاحة. اضغط على بحث لعرض النتائج.'],
+  ckb:['بینینی هەموو ئەنجامەکان','هیچ بەرهەمێک نەدۆزرایەوە','پێشنیار بەردەست نییە. بۆ بینینی ئەنجامەکان لە گەڕان بدە.'],
+  kmr:['هەمی ئەنجامان ببینە','چ بەرهەم نەهاتنە دیتن','پێشنیار بەردەست نینن. بۆ دیتنا ئەنجامان ل لێگەڕیانێ بدە.']
+})[locale]; %>
 <header class="site-header<%= !isAdminRoute?' store-header-refined':'' %>">
   <div class="container nav-row">
     <a class="brand" href="/" aria-label="<%= storeName %> — <%= customerText('Home') %>"><img class="brand-logo" src="<%= safeImageUrl(shopLogo) %>" alt="" width="38" height="38"><span class="brand-word" translate="no" data-no-translate><%= storeName %></span></a>
@@ -97,19 +105,25 @@
     <div class="search-box storefront-search" <%= featureAutocompleteEnabled?'data-search-box':'' %>>
       <form class="search" action="/shop" method="get" role="search">
         <span class="search-icon" aria-hidden="true"><%- include('ui-icon',{iconName:'search'}) %></span>
-        <input data-search-input name="search" autocomplete="off" aria-label="<%= customerText('Search products') %>" placeholder="<%= customerText('What are you looking for?') %>" value="<%= typeof search !== 'undefined' ? search : '' %>">
+        <input data-search-input name="search" autocomplete="off" aria-label="<%= customerText('Search products') %>" enterkeyhint="search" maxlength="80" placeholder="<%= customerText('Search') %>" value="<%= typeof search !== 'undefined' ? search : '' %>">
         <button type="submit" aria-label="<%= customerText('Search') %>"><%- include('ui-icon',{iconName:'arrow'}) %></button>
       </form>
-      <div class="search-results" data-search-results hidden></div>
+      <div class="search-results" data-search-results hidden
+        data-more="<%= searchCopy?.[0] || 'View all results' %>" data-empty="<%= searchCopy?.[1] || 'No matching products' %>"
+        data-error="<%= searchCopy?.[2] || 'Suggestions unavailable. Press Search to see results.' %>"
+        data-sold="<%= customerText('Sold out') %>" data-products="<%= customerText('Products') %>"></div>
     </div>
     <% } else if (!isAdminRoute) { %>
     <div class="search-box" <%= featureAutocompleteEnabled?'data-search-box':'' %>>
       <form class="search" action="/shop" method="get" role="search">
         <span class="search-icon" aria-hidden="true"><%- include('ui-icon',{iconName:'search'}) %></span>
-        <input data-search-input name="search" autocomplete="off" aria-label="<%= customerText('Search products') %>" placeholder="<%= customerText('What are you looking for?') %>" value="<%= typeof search !== 'undefined' ? search : '' %>">
+        <input data-search-input name="search" autocomplete="off" aria-label="<%= customerText('Search products') %>" enterkeyhint="search" maxlength="80" placeholder="<%= customerText('Search') %>" value="<%= typeof search !== 'undefined' ? search : '' %>">
         <button type="submit" aria-label="<%= customerText('Search') %>"><%- include('ui-icon',{iconName:'arrow'}) %></button>
       </form>
-      <div class="search-results" data-search-results hidden></div>
+      <div class="search-results" data-search-results hidden
+        data-more="<%= searchCopy?.[0] || 'View all results' %>" data-empty="<%= searchCopy?.[1] || 'No matching products' %>"
+        data-error="<%= searchCopy?.[2] || 'Suggestions unavailable. Press Search to see results.' %>"
+        data-sold="<%= customerText('Sold out') %>" data-products="<%= customerText('Products') %>"></div>
     </div>
     <% } %>
     <% if (isAdminRoute) { %>
@@ -150,20 +164,26 @@
     <form class="search" action="/shop" method="get" role="search">
       <label class="sr-only" for="mobile-storefront-search-input"><%= customerText('Search products') %></label>
       <span class="search-icon" aria-hidden="true"><%- include('ui-icon',{iconName:'search'}) %></span>
-      <input id="mobile-storefront-search-input" data-search-input name="search" autocomplete="off" aria-label="<%= customerText('Search products') %>" placeholder="<%= customerText('What are you looking for?') %>" value="<%= typeof search !== 'undefined' ? search : '' %>">
+      <input id="mobile-storefront-search-input" data-search-input name="search" autocomplete="off" aria-label="<%= customerText('Search products') %>" enterkeyhint="search" maxlength="80" placeholder="<%= customerText('Search') %>" value="<%= typeof search !== 'undefined' ? search : '' %>">
       <button type="submit" aria-label="<%= customerText('Search') %>"><%- include('ui-icon',{iconName:'arrow'}) %></button>
       <button type="button" data-search-close aria-label="<%= customerText('Close search') %>"><span aria-hidden="true">×</span></button>
     </form>
-    <div class="search-results" data-search-results hidden></div>
+    <div class="search-results" data-search-results hidden
+        data-more="<%= searchCopy?.[0] || 'View all results' %>" data-empty="<%= searchCopy?.[1] || 'No matching products' %>"
+        data-error="<%= searchCopy?.[2] || 'Suggestions unavailable. Press Search to see results.' %>"
+        data-sold="<%= customerText('Sold out') %>" data-products="<%= customerText('Products') %>"></div>
   </div>
   <% } else if (!isAdminRoute) { %>
   <div class="container mobile-search" <%= featureAutocompleteEnabled?'data-search-box':'' %>>
     <form class="search" action="/shop" method="get" role="search">
       <span class="search-icon" aria-hidden="true"><%- include('ui-icon',{iconName:'search'}) %></span>
-      <input data-search-input name="search" autocomplete="off" aria-label="<%= customerText('Search products') %>" placeholder="<%= customerText('What are you looking for?') %>" value="<%= typeof search !== 'undefined' ? search : '' %>">
+      <input data-search-input name="search" autocomplete="off" aria-label="<%= customerText('Search products') %>" enterkeyhint="search" maxlength="80" placeholder="<%= customerText('Search') %>" value="<%= typeof search !== 'undefined' ? search : '' %>">
       <button type="submit" aria-label="<%= customerText('Search') %>"><%- include('ui-icon',{iconName:'arrow'}) %></button>
     </form>
-    <div class="search-results" data-search-results hidden></div>
+    <div class="search-results" data-search-results hidden
+        data-more="<%= searchCopy?.[0] || 'View all results' %>" data-empty="<%= searchCopy?.[1] || 'No matching products' %>"
+        data-error="<%= searchCopy?.[2] || 'Suggestions unavailable. Press Search to see results.' %>"
+        data-sold="<%= customerText('Sold out') %>" data-products="<%= customerText('Products') %>"></div>
   </div>
   <% } %>
 </header>

@@ -252,3 +252,27 @@ test('FIX03 UI-RISK-02: empty/error results announce recovery and clearing input
   f.pending[2].resolve(response(suggestions(['Stale']))); await pending;
   assert.equal(f.results.hidden, true); assert.equal(f.results.children.length, 0); assert.equal(f.input.getAttribute('aria-busy'), null);
 });
+
+test('search suggestions keep names, prices, discounts and availability separate and expose all results',async()=>{
+  const f=searchFixture();
+  Object.assign(f.results.dataset,{more:'Alle resultaten bekijken',sold:'Uitverkocht',products:'Producten'});
+  f.input.value='a & b';
+  await f.input.fire('input');
+  const pending=f.debounce();
+  f.pending[0].resolve(response({results:[
+    {name:'A & B',slug:'a-b',price:'€ 18,00',discount:10},
+    {name:'B',slug:'b',price:'€ 20,00',discount:5,soldOut:true}
+  ]}));
+  await pending;
+  const [first,second,all]=f.results.children;
+  assert.equal(first.children[1].children[0].textContent,'A & B');
+  assert.equal(first.children[1].children[1].children[0].textContent,'€ 18,00');
+  assert.equal(first.children[1].children[1].children[1].textContent,'−10%');
+  assert.equal(second.children[1].children[1].children[1].textContent,'Uitverkocht');
+  assert.equal(f.announcement.textContent,'2 Producten');
+  assert.equal(all.textContent,'Alle resultaten bekijken');
+  await f.input.fire('keydown',{key:'ArrowUp'});
+  assert.equal(all.getAttribute('aria-selected'),'true');
+  await f.input.fire('keydown',{key:'Enter'});
+  assert.deepEqual(f.navigations,['/shop?search=a%20%26%20b']);
+});

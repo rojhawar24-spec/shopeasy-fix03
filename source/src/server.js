@@ -501,7 +501,7 @@ if(isPostgresPreview) app.get('/api/search',searchLimiter,async(req,res)=>{
   const q=cleanText(req.query.q,80);
   if(!q) return res.json({results:[]});
   const [results,currency]=await Promise.all([listProducts({search:q,onlyActive:true,limit:6,offset:0}),getSetting('currency',DEFAULT_STORE_CURRENCY)]);
-  return res.json({results:results.map(p=>({id:p.id,name:p.name,slug:p.slug,image:app.locals.safeImageUrl(p.image_url),price:app.locals.formatPrice(app.locals.effectivePrice(p),currency),discount:app.locals.discountPercent(p)}))});
+  return res.json({results:results.map(p=>({id:p.id,name:p.name,slug:p.slug,image:app.locals.safeImageUrl(p.image_url),price:app.locals.formatPrice(app.locals.effectivePrice(p),currency),soldOut:Number(p.available_stock)<=0,discount:app.locals.discountPercent(p)}))});
 });
 // The theme contains only allowlisted public colors/font. It needs no login,
 // customer session, cart, checkout readiness, or private page middleware.
@@ -1492,7 +1492,7 @@ app.get('/api/search',searchLimiter,async(req,res)=>{
   if(!q) return res.json({results:[]});
   const currency=res.locals.currency||DEFAULT_STORE_CURRENCY;
   const results=await listProducts({search:q,onlyActive:true,limit:6,offset:0});
-  return res.json({results:results.map(p=>({id:p.id,name:p.name,slug:p.slug,image:app.locals.safeImageUrl(p.image_url),price:app.locals.formatPrice(app.locals.effectivePrice(p),currency),discount:app.locals.discountPercent(p)}))});
+  return res.json({results:results.map(p=>({id:p.id,name:p.name,slug:p.slug,image:app.locals.safeImageUrl(p.image_url),price:app.locals.formatPrice(app.locals.effectivePrice(p),currency),soldOut:Number(p.available_stock)<=0,discount:app.locals.discountPercent(p)}))});
 });
 
 // Compare is a public, read-only catalogue lookup. Refresh the selected prices
