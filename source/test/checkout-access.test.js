@@ -227,3 +227,20 @@ test('sales setup is available in all six storefront languages',()=>{
   assert.equal(new Set(['nl','en','fr','ar','ckb','kmr'].map(locale=>salesSetupCopy(locale).instructions)).size,6);
   assert.deepEqual(salesSetupCopy('__proto__'),salesSetupCopy('en'));
 });
+test('hosted manager form applies placeholder removal after merging request locals and preserves the session',async()=>{
+  const {readFileSync}=await import('node:fs');
+  const {runInNewContext}=await import('node:vm');
+  const source=readFileSync(new URL('../src/server.js',import.meta.url),'utf8');
+  const block=source.slice(source.indexOf('function render(res,view,data='),source.indexOf('function localRedirect('));
+  const render=runInNewContext('('+block+')',{merchantSettingsDraft});
+  const locals={salesSetup:salesSetupCopy('nl'),csrf:'isolated',supportEmail:'support@example.com',vatNumber:'DEMO-VAT',legalName:'Demo shop',storeReady:true};
+  const data={storeName:'My shop',launch:{publicCheckout:{ready:false}},policies:{terms:{en:'Demo only'}}};
+  const response={locals,render:(view,values)=>values};
+  const values=render(response,'admin/settings',data);
+  for(const key of ['supportEmail','legalName','vatNumber','termsPolicy'])assert.equal(values[key],'');
+  assert.equal(values.storeReady,false);
+  assert.equal(values.storeName,'My shop');
+  assert.equal(values.csrf,'isolated');
+  assert.equal(render(response,'admin/settings',{...data,supportEmail:'correct@shop.invalid'}).supportEmail,'correct@shop.invalid');
+  assert.equal(render(response,'admin/branding',data).legalName,locals.legalName);
+});

@@ -883,6 +883,11 @@ function render(res,view,data={}) {
   // session/request-local values such as csrf, locale, user, cart or wishlist into
   // the defaults, otherwise every view would silently override the live middleware
   // state and forms would submit an empty CSRF token.
+  // Header locals also contain the stored contact fields. Apply the draft
+  // after merging so those fields cannot repopulate the merchant form.
+  if(view==='admin/settings'&&res.locals.salesSetup){
+    return res.render(view,merchantSettingsDraft({...defaults,...res.locals,...data}));
+  }
   return res.render(view,{...defaults,...data,...res.locals});
 }
 function localRedirect(req,res,fallback='/') {
@@ -4365,7 +4370,7 @@ app.post('/admin/branding',requireManager,upload.single('heroImage'),verifyCsrf,
 app.get('/admin/settings',requireManager,async(req,res)=>{
   try {
     const data=await buildAdminSettingsData({saved:req.query.saved==='1',currencyChanged:req.query.currencyChanged==='1',deliveryCountriesWarning:req.query.deliveryCountriesWarning==='1',shippingRulesReset:req.query.shippingRulesReset==='1'});
-    return render(res,'admin/settings',res.locals.salesSetup?merchantSettingsDraft(data):data);
+    return render(res,'admin/settings',data);
   } catch(error) {
     logOperationalFailure('Store settings page load',error);
     return res.status(503).render('error',{
