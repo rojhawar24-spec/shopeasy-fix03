@@ -4,7 +4,7 @@
 <section class="container" role="status" data-settings-receipt data-no-translate>
   <div class="success-alert"><strong><%= salesSetup.saved %></strong> <%= launch?.publicCheckout?.ready?salesSetup.open:salesSetup.closed %></div>
   <% if(!launch?.checkoutEligible){ %>
-    <a class="btn btn-light" href="/admin/settings#sales-checklist"><%= salesSetup.review %> →</a>
+    <a class="btn btn-light" href="/admin/settings?open=1#sales-checklist"><%= salesSetup.complete %> →</a>
   <% } %>
 </section>
 <% } %>
@@ -20,7 +20,7 @@
     <div class="manager-setup-copy">
       <h2 id="order-status-title" role="status"><%= live?orderControl.open:orderControl.closed %></h2>
       <p><%= live?orderControl.accepting:orderControl.paused %></p>
-      <% if(!launch.checkoutEligible){ %><p><a href="/admin/settings#sales-checklist"><%= orderControl.missing %></a></p><% } %>
+      <% if(!launch.checkoutEligible){ %><p><a href="/admin/settings?open=1#sales-checklist"><%= typeof salesSetup!=='undefined'&&salesSetup?salesSetup.complete:orderControl.missing %> →</a></p><% } %>
     </div>
     <div class="manager-setup-actions">
       <form method="post" action="/admin/store-status" data-submit-once>
@@ -52,11 +52,11 @@
 <section class="container section manager-setup-section">
   <div class="manager-setup-panel <%= ready?'is-ready':'is-incomplete' %>">
     <% if(!ready&&typeof salesSetup!=='undefined'&&salesSetup){ %>
-    <div class="manager-setup-copy" data-no-translate><h2><%= salesSetup.title %></h2><p><%= salesSetup.instructions %></p></div>
+    <div class="manager-setup-copy" data-no-translate><h2><%= orderControl.closed %></h2><p><%= launch.demoIdentity?salesSetup.examples:orderControl.missing %></p></div>
     <% }else{ %>
     <div class="manager-setup-copy"><span class="eyebrow">STORE READINESS</span><h2><%= ready?'Your checkout setup is ready':reason==='preview'?'Preview checkout only':reason==='identity'?'Verify your business identity':'Finish setting up your store' %></h2><p><%= ready?'The launch checks are complete. Keep product prices, delivery coverage and order handling up to date.':reason==='preview'?'This preview can calculate delivery prices but cannot accept public orders.':'You can keep editing settings and products now. Checkout remains closed until the required setup and inventory are ready.' %></p><p class="field-note manager-setup-note">A missing product, country or policy keeps checkout closed. It must never prevent you from saving business details and configuration drafts.</p><span class="status <%= ready?'status-completed':'off' %>"><%= ready?'Ready to accept orders':reason==='preview'?'Quote only · public sales blocked':'Checkout closed · setup incomplete' %></span></div>
     <% } %>
-    <div class="manager-setup-actions"><% if(user?.role==='manager'){ %><a class="btn btn-dark" href="/admin/settings">Review store settings →</a><% } %><a class="btn btn-light" href="/admin/products"><%= Number(launch.sellableProductCount||0)>0?'Review products':'Add your first product' %> →</a><a class="btn btn-light" href="/admin/orders">Manage orders →</a></div>
+    <div class="manager-setup-actions"><% if(user?.role==='manager'){ %><% if(typeof salesSetup!=='undefined'&&salesSetup&&!launch.checkoutEligible){ %><a class="btn btn-dark" data-no-translate href="/admin/settings?open=1#sales-checklist"><%= salesSetup.complete %> →</a><% }else{ %><a class="btn btn-dark" href="/admin/settings">Review store settings →</a><% } %><% } %><a class="btn btn-light" href="/admin/products"><%= Number(launch.sellableProductCount||0)>0?'Review products':'Add your first product' %> →</a><a class="btn btn-light" href="/admin/orders">Manage orders →</a></div>
   </div>
 </section>
 <% } %>

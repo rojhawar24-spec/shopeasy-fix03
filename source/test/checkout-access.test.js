@@ -277,3 +277,21 @@ test('manager can identify opening and closing in all storefront languages',()=>
   assert.equal(orderControlCopy('nl').enable,'Winkel openen');
   assert.equal(orderControlCopy('nl').pause,'Winkel sluiten');
 });
+
+test('opening instructions explain draft corrections and a distinct action in each language',()=>{
+  const flows=['nl','en','fr','ar','ckb','kmr'].map(salesSetupCopy);
+  assert.equal(new Set(flows.map(flow=>flow.saveOpen)).size,6);
+  assert.equal(flows[0].saveOpen,'Opslaan en winkel openen');
+  for(const entry of flows)assert.ok(entry.stillClosed&&entry.replace&&entry.vatHint&&entry.complete&&entry.guide);
+});
+
+test('the first submit saves a draft and only the separate manager submit requests opening',async()=>{
+  const {readFileSync}=await import('node:fs');
+  const template=readFileSync(new URL('../views/admin/settings.ejs',import.meta.url),'utf8');
+  assert.match(template,/data-save-button[\s\S]+name="salesAction" value="open"/);
+  assert.equal((template.match(/name="salesAction"/g)||[]).length,1);
+  assert.match(template,/id="saved-<%= name %>"/);
+  for(const key of ['legalName','businessAddress','enterpriseNumber','supportEmail','businessPhone','vatNumber']){
+    assert.ok(template.includes('data-replace="'+key+'"'));
+  }
+});

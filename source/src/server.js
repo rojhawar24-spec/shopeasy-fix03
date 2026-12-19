@@ -808,6 +808,7 @@ app.use(async(req,res,next)=>{
   res.locals.catalogOnly=launch.ordersPaused||(isPostgresPreview && !launch.publicCheckout.ready);
   res.locals.orderControl=orderControlCopy(locale);
   res.locals.orderIntakePaused=launch.ordersPaused;
+  res.locals.orderIntakeEligible=launch.checkoutEligible;
   // Do not publish a synthetic merchant identity, even in footers or JSON-LD.
   const hideMerchant=isPostgresPreview && launch.demoIdentity && !/^\/admin(?:\/|$)/i.test(req.path);
   if(hideMerchant) {
@@ -3228,18 +3229,22 @@ app.post('/admin/staff/change-password',managerAccountLimiter,requireManager,asy
 // Short-lived display hint only. The sales status always comes from a fresh
 // database read. No personal data or authorization is stored in this cookie.
 const settingsNoticeCookie={httpOnly:true,secure:process.env.NODE_ENV==='production',sameSite:'lax',path:'/admin'};
-// Explicit targets make a repeated click idempotent. Only the manager may
-// change this setting. Saving the seller form never changes this preference.
+// Both manager actions check the current store, including stock and delivery.
+// A draft save must never be treated as an instruction to start taking orders.
+async function updateOrderIntake(managerId,target){
+  const launch=await storeLaunchConfig();
+  if(target==='open'&&!launch.checkoutEligible)return false;
+  if((target==='closed')!==launch.ordersPaused){
+    await setSetting('store_order_status',target);
+    await safeAudit(managerId,'store_order_status_changed','store',null,{orderStatus:target});
+  }
+  return true;
+}
 app.post('/admin/store-status',requireManager,verifyCsrf,async(req,res)=>{
   if(isPostgresPreview&&process.env.VERCEL_ENV!=='production')return res.sendStatus(403);
   const target=req.body?.orderStatus;
   if(target!=='open'&&target!=='closed')return res.sendStatus(400);
-  const launch=await storeLaunchConfig();
-  if(target==='open'&&!launch.checkoutEligible)return res.redirect(303,'/admin/settings#sales-checklist');
-  if((target==='closed')!==launch.ordersPaused){
-    await setSetting('store_order_status',target);
-    await safeAudit(req.user.id,'store_order_status_changed','store',null,{orderStatus:target});
-  }
+  if(!await updateOrderIntake(req.user.id,target))return res.redirect(303,'/admin/settings?open=1#sales-checklist');
   return res.redirect(303,'/admin#store-status');
 });
 app.get('/admin',requireDashboardAccess,async(req,res)=>{
@@ -4396,6 +4401,7 @@ app.post('/admin/branding',requireManager,upload.single('heroImage'),verifyCsrf,
   return res.redirect(303,'/admin/branding?saved=1');
 });
 app.get('/admin/settings',requireManager,async(req,res)=>{
+  res.locals.openingShop=Boolean(res.locals.salesSetup&&req.query.open==='1');
   try {
     const data=await buildAdminSettingsData({saved:req.query.saved==='1',currencyChanged:req.query.currencyChanged==='1',deliveryCountriesWarning:req.query.deliveryCountriesWarning==='1',shippingRulesReset:req.query.shippingRulesReset==='1'});
     return render(res,'admin/settings',data);
@@ -4408,6 +4414,8 @@ app.get('/admin/settings',requireManager,async(req,res)=>{
   }
 });
 app.post('/admin/settings',requireManager,async(req,res)=>{
+  if(req.body?.salesAction!==undefined&&(!res.locals.salesSetup||req.body.salesAction!=='open'))return res.sendStatus(400);
+  res.locals.openingShop=req.body?.salesAction==='open';
   // Keep a simple, bounded copy of submitted strings before any validation or
   // database access, so a failure during normalization can still return the form.
   const body=req.body||{};
@@ -4704,6 +4712,12 @@ app.post('/admin/settings',requireManager,async(req,res)=>{
     // Only leave the form once every submitted value has been read back.
     // Keep currency reviews and delivery warnings next to the affected fields.
     if(res.locals.salesSetup&&deliveryCountriesValid&&currency===oldCurrency){
+      if(res.locals.openingShop){
+        failureStage='open-saved-store';
+        if(!await updateOrderIntake(req.user.id,'open')){
+          return res.redirect(303,'/admin/settings?open=1&saved=1#sales-checklist');
+        }
+      }
       res.cookie('settings_saved','1',{...settingsNoticeCookie,maxAge:60000});
       return res.redirect(303,'/admin');
     }

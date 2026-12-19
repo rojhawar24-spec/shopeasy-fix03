@@ -124,10 +124,19 @@ const SALES_SETUP={
   ckb:['ڕێکخستنی فرۆشتن','کاڵا، نرخ، کۆگا، باج و گەیاندن بپشکنە. زانیاری و مەرجەکان پاشەکەوت بکە و لە بەڕێوەبردندا «کردنەوەی فرۆشگا» هەڵبژێرە.','کردنەوەی ڕێکخستنەکانی فرۆشگا'],
   kmr:['ڕێکخستنا فرۆتنێ','بەرهەم و بها و کۆگەه و باج و گەهاندنێ بپشکنە. پێزانین و مەرجان پاشەکەفت بکە و پاشی «ڤەکرنا فرۆشگەهێ» ل بەڕێڤەبرنێ هەلبژێرە.','ڤەکرنا ڕێکخستنێن فرۆشگەهێ']
 };
+const OPENING_STEPS={
+  nl:['Gegevens invullen en openen','Opslaan en winkel openen','Vervang deze voorbeeldtekst','Vul je eigen btw-nummer in of laat dit leeg als je geen btw-nummer hebt.','Controleer de gemarkeerde velden. Zodra alles klopt, kun je onderaan de winkel openen.','Markt en talen','Levering, betalen en andere instellingen','Opgeslagen. De winkel is nog gesloten.'],
+  en:['Complete details and open','Save and open store','Replace this example','Enter your VAT number or leave blank if it does not apply.','Check the marked fields. When everything is correct, open the store at the bottom of this form.','Market and languages','Delivery, payments and other settings','Saved. The store is still closed.'],
+  fr:['Compléter et ouvrir','Enregistrer et ouvrir la boutique','Remplacez cet exemple','Renseignez votre numéro de TVA ou laissez vide si non applicable.','Vérifiez les champs signalés, puis ouvrez la boutique en bas du formulaire.','Marché et langues','Livraison, paiements et autres paramètres','Données enregistrées. La boutique reste fermée.'],
+  ar:['إكمال البيانات وفتح المتجر','حفظ وفتح المتجر','استبدل هذا المثال','أدخل رقم ضريبة القيمة المضافة أو اتركه فارغًا إن لم ينطبق عليك.','راجع الحقول المحددة ثم افتح المتجر من أسفل النموذج.','السوق واللغات','التوصيل والدفع وإعدادات أخرى','تم الحفظ. المتجر ما زال مغلقًا.'],
+  ckb:['تەواوکردنی زانیاری و کردنەوە','پاشەکەوتکردن و کردنەوەی فرۆشگا','ئەم نموونەیە بگۆڕە','ژمارەی باج بنووسە یان ئەگەر بۆت ناگونجێت بەتاڵی بهێڵە.','خانە دیاریکراوەکان بپشکنە و لە خوارەوە فرۆشگاکە بکەرەوە.','بازاڕ و زمانەکان','گەیاندن و پارەدان و ڕێکخستنەکانی تر','پاشەکەوت کرا. فرۆشگاکە هێشتا داخراوە.'],
+  kmr:['پێزانینان تەمام بکە و ڤەکە','پاشەکەفتکرن و ڤەکرنا فرۆشگەهێ','ڤێ نموونەیێ بگوهۆڕە','ژمارا باجێ بنڤیسە یان بەتاڵ بهێلە ئەگەر پێدڤی نەبیت.','خانەیێن دیارکری بپشکنە و ل خوارێ فرۆشگەهێ ڤەکە.','بازاڕ و زمان','گەهاندن و پارەدان و ڕێکخستنێن دی','هاتە پاشەکەفتکرن. فرۆشگەه هێشتا گرتییە.']
+};
 export function salesSetupCopy(locale){
+  const [complete,saveOpen,replace,vatHint,guide,market,advanced,stillClosed]=Object.hasOwn(OPENING_STEPS,locale)?OPENING_STEPS[locale]:OPENING_STEPS.en;
   const [title,instructions,action]=Object.hasOwn(SALES_SETUP,locale)?SALES_SETUP[locale]:SALES_SETUP.en;
   const [saved,open,closed,examples,tax,review,taxLabel]=Object.hasOwn(SAVE_MESSAGES,locale)?SAVE_MESSAGES[locale]:SAVE_MESSAGES.en;
-  return {title,instructions,action,saved,open,closed,examples,tax,review,taxLabel};
+  return {title,instructions,action,saved,open,closed,examples,tax,review,taxLabel,complete,saveOpen,replace,vatHint,guide,market,advanced,stillClosed};
 }
 
 // A manager may pause intake independently of the catalogue and of fulfilment.
