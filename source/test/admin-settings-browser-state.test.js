@@ -94,3 +94,17 @@ test('blur change leaves the pressed save button and its label intact until subm
   assert.equal(page.button.textContent,'Save settings');
   assert.equal(page.button.disabled,false);
 });
+
+test('appending characters to an example is visible both before and after saving',async()=>{
+  const {salesSetupCopy, findDemoIdentityFields}=await import('../src/launch-gate.js');
+  const fields={businessAddress:'Shop at Teststraat 5 extra text',enterpriseNumber:'DEMO-1234',businessPhone:'+32 000 00 00 00',privacyPolicy:'TEST'.repeat(12)+'new'};
+  const found=findDemoIdentityFields(fields);
+  assert.deepEqual(found.sort(),Object.keys(fields).sort());
+  assert.deepEqual(findDemoIdentityFields({businessAddress:'New Street 8',businessPhone:'+32 470 00 12 34',enterpriseNumber:'',vatNumber:''}),[]);
+  for(const locale of ['nl','en','fr','ar','ckb','kmr']){
+    const copy=salesSetupCopy(locale);
+    assert.ok(copy.nextExample&&copy.selectAll&&copy.replaceAll&&copy.exampleCount);
+    assert.equal(new RegExp(copy.exampleChecks.text,'i').test(fields.privacyPolicy),true);
+    assert.equal(new RegExp(copy.exampleChecks.phone).test('+32000000000'),true);
+  }
+});

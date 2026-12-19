@@ -23,6 +23,82 @@
     return JSON.stringify(parts);
   };
   const initialSignature = signature();
+
+  // A saved example mixed with new text is still an example. Let the manager
+  // select the whole value in one gesture without erasing any stored content.
+  const tools = form.querySelector('[data-correction-tools]');
+  if (tools) {
+    const rules = JSON.parse(tools.dataset.exampleRules);
+    const example = new RegExp(rules.text, 'i');
+    const email = new RegExp(rules.email, 'i');
+    const phone = new RegExp(rules.phone);
+    const list = document.querySelector('[data-example-check]');
+    const count = list.querySelector('[data-example-count]');
+    const hint = list.querySelector('[data-correction-hint]');
+    const instruction = hint.textContent;
+    const next = form.querySelector('[data-next-example]');
+    const start = document.querySelector('[data-open-settings]');
+    const selectValue = field => {
+      for (let node = field.parentElement; node; node = node.parentElement) {
+        if (node.tagName === 'DETAILS') node.open = true;
+      }
+      field.focus({preventScroll:true});
+      field.select();
+      field.scrollIntoView({block:'center',behavior:'instant'});
+    };
+    const fields = Array.from(form.querySelectorAll('[data-replace]'), note => {
+      const field = form.elements.namedItem(note.dataset.replace);
+      const item = list.querySelector('[data-example-item="' + field.name + '"]');
+      const select = document.createElement('button');
+      select.type = 'button';
+      select.className = 'btn btn-light';
+      select.textContent = tools.dataset.selectLabel;
+      select.setAttribute('data-select-example', field.name);
+      select.setAttribute('aria-controls', field.id);
+      select.setAttribute('aria-label', tools.dataset.selectLabel + ' · ' + item.textContent.replace('→','').trim());
+      const label = field.closest('label');
+      const group = document.createElement('div');
+      group.className = 'form-stack';
+      label.before(group);
+      group.append(label, select);
+      select.addEventListener('click', () => selectValue(field));
+      item.querySelector('a').addEventListener('click', event => {
+        event.preventDefault();
+        selectValue(field);
+      });
+      return {field, item, note, select};
+    });
+    let target;
+    const refresh = () => {
+      const active = fields.filter(({field, item, note, select}) => {
+        const value = field.value.trim();
+        const blocked = example.test(value)
+          || (field.name === 'supportEmail' && email.test(value))
+          || (field.name === 'businessPhone' && phone.test(value.replace(/[\s()-]/g, '')));
+        item.hidden = note.hidden = select.hidden = !blocked;
+        return blocked;
+      });
+      target = active[0]?.field;
+      count.textContent = String(active.length);
+      hint.textContent = target ? instruction : tools.dataset.complete;
+      next.hidden = !target;
+      if (target) {
+        next.href = '#' + target.id;
+        next.textContent = tools.dataset.next + ' (' + active.length + ') →';
+      }
+      if (start) start.href = target ? '#' + target.id : '#sales-checklist';
+    };
+    const goToExample = event => {
+      if (!target) return;
+      event.preventDefault();
+      selectValue(target);
+    };
+    next.addEventListener('click', goToExample);
+    if (start) start.addEventListener('click', goToExample);
+    form.addEventListener('input', refresh);
+    window.addEventListener('pageshow', refresh);
+    refresh();
+  }
   const hasServerError = form.dataset.saveFailed === 'true';
   const savedBanner = document.querySelector('.form-page .success-alert');
   const update = () => {

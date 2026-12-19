@@ -91,13 +91,19 @@ export function evaluateLaunchReadiness({
 // Only known field names are returned; never echo business values in diagnostics.
 // Reuse the existing demo marker rule so the owner checklist cannot disagree
 // with the production checkout gate.
+// Use the same expressions in the manager's live hints and the server gate.
+// Only the server can decide whether to accept orders.
+const exampleText=/\b(?:demo|demonstration|simulated|testing purposes|teststraat|fake|onlytest)\b|(?:test){3,}|example\.(?:com|org|net)/i;
+const exampleEmail=/^test@test\.com$/i;
+const examplePhone=/^\+32000/;
+const exampleChecks=Object.freeze({text:exampleText.source,email:exampleEmail.source,phone:examplePhone.source});
 export function findDemoIdentityFields(values={}){
   const fields=['legalName','businessAddress','enterpriseNumber','supportEmail','businessPhone','vatNumber','privacyPolicy','termsPolicy','shippingPolicy','returnsPolicy'];
   return fields.filter(key=>{
     const value=String(values?.[key]||'').trim();
-    if(key==='supportEmail'&&/^test@test\.com$/i.test(value))return true;
-    if(key==='businessPhone'&&/^\+32000/.test(value.replace(/[\s()-]/g,'')))return true;
-    return /\b(?:demo|demonstration|simulated|testing purposes|teststraat|fake|onlytest)\b|(?:test){3,}|example\.(?:com|org|net)/i.test(value);
+    if(key==='supportEmail'&&exampleEmail.test(value))return true;
+    if(key==='businessPhone'&&examplePhone.test(value.replace(/[\s()-]/g,'')))return true;
+    return exampleText.test(value);
   });
 }
 
@@ -132,11 +138,20 @@ const OPENING_STEPS={
   ckb:['تەواوکردنی زانیاری و کردنەوە','پاشەکەوتکردن و کردنەوەی فرۆشگا','ئەم نموونەیە بگۆڕە','ژمارەی باج بنووسە یان ئەگەر بۆت ناگونجێت بەتاڵی بهێڵە.','خانە دیاریکراوەکان بپشکنە و لە خوارەوە فرۆشگاکە بکەرەوە.','بازاڕ و زمانەکان','گەیاندن و پارەدان و ڕێکخستنەکانی تر','پاشەکەوت کرا. فرۆشگاکە هێشتا داخراوە.'],
   kmr:['پێزانینان تەمام بکە و ڤەکە','پاشەکەفتکرن و ڤەکرنا فرۆشگەهێ','ڤێ نموونەیێ بگوهۆڕە','ژمارا باجێ بنڤیسە یان بەتاڵ بهێلە ئەگەر پێدڤی نەبیت.','خانەیێن دیارکری بپشکنە و ل خوارێ فرۆشگەهێ ڤەکە.','بازاڕ و زمان','گەهاندن و پارەدان و ڕێکخستنێن دی','هاتە پاشەکەفتکرن. فرۆشگەه هێشتا گرتییە.']
 };
+const CORRECTION_COPY={
+  nl:['Velden met voorbeeldgegevens','Selecteer alles','Vervang de hele inhoud van elk gemarkeerd veld. Alleen tekst toevoegen laat het voorbeeld staan.','Ga naar het volgende voorbeeld','Gebruik hier je eigen Engelse tekst van minimaal 40 tekens.','Alle voorbeelden vervangen. Sla op om de overige gegevens te controleren.'],
+  en:['Fields containing examples','Select all','Replace the entire contents of each marked field. Adding text leaves the old example in place.','Go to next example','Use your own English text of at least 40 characters here.','All examples replaced. Save to check the other requirements.'],
+  fr:['Champs contenant des exemples','Tout sélectionner','Remplacez tout le contenu des champs signalés. Ajouter du texte laisse l’exemple en place.','Exemple suivant','Saisissez votre propre texte en anglais de 40 caractères minimum.','Exemples remplacés. Enregistrez pour vérifier les autres conditions.'],
+  ar:['حقول تحتوي على أمثلة','تحديد الكل','استبدل محتوى كل حقل محدد بالكامل. إضافة نص تبقي المثال القديم.','المثال التالي','اكتب نصك بالإنجليزية بما لا يقل عن 40 حرفًا.','تم استبدال الأمثلة. احفظ للتحقق من الشروط الأخرى.'],
+  ckb:['خانەکانی نموونە','هەمووی دیاری بکە','هەموو ناوەڕۆکی خانە دیاریکراوەکان بگۆڕە. زیادکردنی دەق نموونەکە ناسڕێتەوە.','نموونەی داهاتوو','دەقی خۆت بە ئینگلیزی بنووسە، بەلایەنی کەم ٤٠ پیت.','نموونەکان گۆڕدران. پاشەکەوت بکە بۆ پشکنینی مەرجەکانی تر.'],
+  kmr:['خانەیێن نموونە','هەمیان دیار بکە','هەمی ناڤەڕۆکا خانەیێن دیارکری بگوهۆڕە. زێدەکرنا دەقی نموونەیێ ژناڤ نابەت.','نموونەیا پاشتر','دەقێ خۆ ب ئینگلیزی بنڤیسە، کێمتر ژ ٤٠ پیتان نەبیت.','نموونە هاتنە گوهۆڕین. پاشەکەفت بکە بۆ پشکنینا مەرجێن دی.']
+};
 export function salesSetupCopy(locale){
+  const [exampleCount,selectAll,replaceAll,nextExample,policyHint,examplesDone]=Object.hasOwn(CORRECTION_COPY,locale)?CORRECTION_COPY[locale]:CORRECTION_COPY.en;
   const [complete,saveOpen,replace,vatHint,guide,market,advanced,stillClosed]=Object.hasOwn(OPENING_STEPS,locale)?OPENING_STEPS[locale]:OPENING_STEPS.en;
   const [title,instructions,action]=Object.hasOwn(SALES_SETUP,locale)?SALES_SETUP[locale]:SALES_SETUP.en;
   const [saved,open,closed,examples,tax,review,taxLabel]=Object.hasOwn(SAVE_MESSAGES,locale)?SAVE_MESSAGES[locale]:SAVE_MESSAGES.en;
-  return {title,instructions,action,saved,open,closed,examples,tax,review,taxLabel,complete,saveOpen,replace,vatHint,guide,market,advanced,stillClosed};
+  return {exampleChecks,exampleCount,selectAll,replaceAll,nextExample,policyHint,examplesDone,title,instructions,action,saved,open,closed,examples,tax,review,taxLabel,complete,saveOpen,replace,vatHint,guide,market,advanced,stillClosed};
 }
 
 // A manager may pause intake independently of the catalogue and of fulfilment.

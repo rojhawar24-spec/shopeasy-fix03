@@ -4,7 +4,10 @@
 <section class="container" role="status" data-settings-receipt data-no-translate>
   <div class="success-alert"><strong><%= salesSetup.saved %></strong> <%= launch?.publicCheckout?.ready?salesSetup.open:salesSetup.closed %></div>
   <% if(!launch?.checkoutEligible){ %>
-    <a class="btn btn-light" href="/admin/settings?open=1#sales-checklist"><%= salesSetup.complete %> →</a>
+    <% if(launch?.demoIdentityFields?.length){ %>
+      <p data-example-receipt><strong><%= salesSetup.exampleCount %> · <%= launch.demoIdentityFields.length %></strong> <%= salesSetup.replaceAll %></p>
+    <% } %>
+    <a class="btn btn-mint" href="/admin/settings?open=1#sales-checklist"><%= salesSetup.complete %> →</a>
   <% } %>
 </section>
 <% } %>
@@ -20,6 +23,9 @@
     <div class="manager-setup-copy">
       <h2 id="order-status-title" role="status"><%= live?orderControl.open:orderControl.closed %></h2>
       <p><%= live?orderControl.accepting:orderControl.paused %></p>
+      <% if(launch.demoIdentityFields?.length&&typeof salesSetup!=='undefined'&&salesSetup){ %>
+        <p><strong><%= salesSetup.exampleCount %> · <%= launch.demoIdentityFields.length %></strong></p>
+      <% } %>
       <% if(!launch.checkoutEligible){ %><p><a href="/admin/settings?open=1#sales-checklist"><%= typeof salesSetup!=='undefined'&&salesSetup?salesSetup.complete:orderControl.missing %> →</a></p><% } %>
     </div>
     <div class="manager-setup-actions">
