@@ -8,7 +8,10 @@
   const button = form.querySelector('[data-save-button]');
   if (!state || !help || !button) return;
 
+  const dutch = document.documentElement?.lang?.toLowerCase().split('-')[0] === 'nl';
+  const idleLabel = dutch ? 'Instellingen opslaan' : button.textContent;
   let submitting = false;
+  let lastDirty;
   const signature = () => {
     const parts = [];
     for (const [key, value] of new FormData(form).entries()) {
@@ -25,9 +28,12 @@
   const update = () => {
     if (submitting) return;
     const dirty = signature() !== initialSignature;
-    state.textContent = dirty ? 'Unsaved changes' : (hasServerError ? 'Save needs attention' : 'All changes saved');
-    help.textContent = dirty ? 'Select Save settings to store your updates.' : (hasServerError ? 'Your entries are not confirmed as saved. Correct the reported errors and try again.' : 'You can save a draft before checkout is ready.');
-    button.textContent = 'Save settings';
+    // A field may fire change on blur between pointerdown and click in WebKit.
+    // Replacing the pressed button's text can cancel that click.
+    if (lastDirty === dirty) return;
+    lastDirty = dirty;
+    state.textContent = dutch ? (dirty ? 'Niet-opgeslagen wijzigingen' : (hasServerError ? 'Opslaan niet gelukt' : 'Alle wijzigingen opgeslagen')) : dirty ? 'Unsaved changes' : (hasServerError ? 'Save needs attention' : 'All changes saved');
+    help.textContent = dutch ? (dirty ? 'Sla je wijzigingen op om ze te bewaren.' : (hasServerError ? 'Controleer de gemarkeerde velden.' : 'Je kunt ook tussentijds opslaan.')) : dirty ? 'Select Save settings to store your updates.' : (hasServerError ? 'Your entries are not confirmed as saved. Correct the reported errors and try again.' : 'You can save a draft before checkout is ready.');
     form.dataset.dirty = dirty ? 'true' : 'false';
   };
   form.addEventListener('input', update);
@@ -37,9 +43,9 @@
     if (!form.reportValidity()) { event.preventDefault(); return; }
     submitting = true;
     button.disabled = true;
-    button.textContent = 'Saving…';
-    state.textContent = 'Saving settings…';
-    help.textContent = 'Saving your settings now. Keep this page open until the save finishes.';
+    button.textContent = dutch ? 'Opslaan…' : 'Saving…';
+    state.textContent = dutch ? 'Instellingen opslaan…' : 'Saving settings…';
+    help.textContent = dutch ? 'Laat deze pagina open tot het opslaan klaar is.' : 'Saving your settings now. Keep this page open until the save finishes.';
     form.setAttribute('aria-busy', 'true');
   });
   window.addEventListener('pageshow', event => {
@@ -48,6 +54,8 @@
     // this script. Restore controls while retaining its unsaved-change baseline.
     submitting = false;
     button.disabled = false;
+    button.textContent = idleLabel;
+    lastDirty = undefined;
     form.removeAttribute('aria-busy');
     update();
   });

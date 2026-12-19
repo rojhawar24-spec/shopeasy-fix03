@@ -1,5 +1,13 @@
 <%- include('../partials/header',{title:'Store manager'}) %>
 <%- include('../partials/admin-nav') %>
+<% if(typeof settingsJustSaved!=='undefined'&&settingsJustSaved&&typeof salesSetup!=='undefined'&&salesSetup){ %>
+<section class="container" role="status" data-settings-receipt data-no-translate>
+  <div class="success-alert"><strong><%= salesSetup.saved %></strong> <%= launch?.publicCheckout?.ready?salesSetup.open:salesSetup.closed %></div>
+  <% if(!launch?.publicCheckout?.ready){ %>
+    <a class="btn btn-light" href="/admin/settings#sales-checklist"><%= salesSetup.review %> →</a>
+  <% } %>
+</section>
+<% } %>
 <div class="container manager-dashboard-shell">
   <div class="manager-dashboard-content">
 <section class="container page-head admin-head"><div><span class="eyebrow">STORE OVERVIEW</span><h1>Manage your store</h1><p>A clear control centre for setup, products, inventory, customer orders and storefront content.</p></div><div class="quick-links"><a class="btn btn-mint" href="/admin/products/new">+ Add product</a></div></section>

@@ -28,6 +28,7 @@ function settingsPage(initialEntries = [['legalName','Roj’s shop'],['businessA
   });
   return {
     form,state,button,attributes,
+    blurChange(){formEvents.get('change')();},
     change(next){entries=next;formEvents.get('input')();},
     submit(){const event={prevented:false,preventDefault(){this.prevented=true;}};formEvents.get('submit')(event);return event;},
     restore(){windowEvents.get('pageshow')({persisted:true});},
@@ -77,4 +78,19 @@ test('successful page load without a validation failure stays clean',()=>{
   const page=settingsPage();
   assert.equal(page.state.textContent,'All changes saved');
   assert.equal(page.unload().prevented,false);
+});
+
+test('blur change leaves the pressed save button and its label intact until submit',()=>{
+  const page=settingsPage();
+  let label='Save settings',writes=0;
+  Object.defineProperty(page.button,'textContent',{get(){return label;},set(value){label=value;writes++;}});
+  page.change([['businessAddress','Updated address']]);
+  page.blurChange();
+  assert.equal(writes,0);
+  assert.equal(page.submit().prevented,false);
+  assert.equal(writes,1);
+  assert.equal(page.button.disabled,true);
+  page.restore();
+  assert.equal(page.button.textContent,'Save settings');
+  assert.equal(page.button.disabled,false);
 });

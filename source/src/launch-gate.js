@@ -93,27 +93,28 @@ export function evaluateLaunchReadiness({
 // with the production checkout gate.
 export function findDemoIdentityFields(values={}){
   const fields=['legalName','businessAddress','enterpriseNumber','supportEmail','businessPhone','vatNumber','privacyPolicy','termsPolicy','shippingPolicy','returnsPolicy'];
-  return fields.filter(key=>/\b(?:demo|demonstration|simulated|testing purposes|teststraat|fake)\b|example\.(?:com|org|net)|\+32\s*000\s*00\s*00\s*00/i.test(String(values?.[key]||'')));
+  return fields.filter(key=>{
+    const value=String(values?.[key]||'').trim();
+    if(key==='supportEmail'&&/^test@test\.com$/i.test(value))return true;
+    if(key==='businessPhone'&&/^\+32000/.test(value.replace(/[\s()-]/g,'')))return true;
+    return /\b(?:demo|demonstration|simulated|testing purposes|teststraat|fake|onlytest)\b|(?:test){3,}|example\.(?:com|org|net)/i.test(value);
+  });
 }
 
-// Prepare a form only. Never write on GET or change the store name, market,
-// catalogue, prices or payment choices. Keep real entries in mixed drafts.
+// The authenticated manager must see exactly what was saved. Public display
+// and order eligibility are controlled separately by the launch checks.
 export function merchantSettingsDraft(data){
-  const draft={...data,policies:{...data.policies}};
-  for(const key of ['legalName','businessAddress','enterpriseNumber','supportEmail','businessPhone','vatNumber','bankContactName','bankContactEmail','bankContactPhone']){
-    if(findDemoIdentityFields({termsPolicy:data[key]}).length)draft[key]='';
-  }
-  for(const key of ['privacy','terms','shipping','returns']){
-    const translations={...data.policies?.[key]};
-    for(const [language,body] of Object.entries(translations)){
-      if(findDemoIdentityFields({termsPolicy:body}).length||/^[,،\s]+$/u.test(body))translations[language]='';
-    }
-    draft.policies[key]=translations;
-    draft[key+'Policy']=translations.en??'';
-  }
-  draft.storeReady=data.launch?.publicCheckout?.ready===true;
-  return draft;
+  return {...data,storeReady:data.launch?.publicCheckout?.ready===true};
 }
+
+const SAVE_MESSAGES={
+  nl:['Instellingen opgeslagen','Klanten kunnen bestellen.','Bestellen is nog gesloten. Je gegevens blijven bewaard.','Vervang de voorbeeldgegevens hieronder. Laat een optioneel veld leeg als het niet van toepassing is.','Controleer of je prijzen inclusief belasting zijn en bevestig dit als het klopt.','Bekijk wat nog nodig is','Prijzen inclusief belasting'],
+  en:['Settings saved','Customers can place orders.','Orders are still closed. Your changes are saved.','Replace the example entries below. Clear optional fields that do not apply.','Check whether your prices include tax and confirm if correct.','Review remaining steps','Prices include tax'],
+  fr:['Paramètres enregistrés','Les clients peuvent commander.','Les commandes restent fermées. Vos données sont enregistrées.','Remplacez les exemples ci-dessous. Laissez les champs facultatifs vides si nécessaire.','Vérifiez que vos prix comprennent les taxes et confirmez si nécessaire.','Voir les étapes restantes','Prix taxes comprises'],
+  ar:['تم حفظ الإعدادات','يمكن للعملاء الطلب.','الطلبات مغلقة حاليًا. تم حفظ بياناتك.','استبدل البيانات التجريبية أدناه واترك الحقول الاختيارية فارغة إن لم تنطبق.','تحقق من شمول الأسعار للضرائب وأكّد ذلك إذا كان صحيحًا.','عرض الخطوات المتبقية','الأسعار تشمل الضرائب'],
+  ckb:['ڕێکخستنەکان پاشەکەوت کران','کڕیاران دەتوانن داوا بکەن.','وەرگرتنی داواکاری هێشتا داخراوە. زانیارییەکانت پاشەکەوت کران.','نموونەکانی خوارەوە بگۆڕە. خانە ئارەزوومەندەکان بەتاڵ بهێڵە ئەگەر پێویست نین.','بپشکنە ئایا باج لە نرخدایە و ئەگەر ڕاستە پشتڕاستی بکەوە.','هەنگاوە ماوەکان ببینە','باج لە نرخدایە'],
+  kmr:['ڕێکخستن هاتنە پاشەکەفتکرن','بکارئینەر دشێن داخواز بکەن.','داخواز هێشتا گرتینە. پێزانینێن تە هاتنە پاشەکەفتکرن.','نموونەیێن خوارێ بگوهۆڕە. خانەیێن ئیختیاری بەتاڵ بهێلە ئەگەر پێدڤی نەبن.','بپشکنە کا باج د بهای دا هەیە و ئەگەر دروستە پشتڕاست بکە.','پێنگاڤێن مای بنێرە','باج د بهای دا هەیە']
+};
 
 const SALES_SETUP={
   en:['Set up sales','Check your products, prices, stock, taxes and delivery. Enter your business details and customer policies. Once all required items are complete, saving opens checkout to everyone, including guests. Customers pay on delivery.','Open store settings'],
@@ -125,5 +126,6 @@ const SALES_SETUP={
 };
 export function salesSetupCopy(locale){
   const [title,instructions,action]=Object.hasOwn(SALES_SETUP,locale)?SALES_SETUP[locale]:SALES_SETUP.en;
-  return {title,instructions,action};
+  const [saved,open,closed,examples,tax,review,taxLabel]=Object.hasOwn(SAVE_MESSAGES,locale)?SAVE_MESSAGES[locale]:SAVE_MESSAGES.en;
+  return {title,instructions,action,saved,open,closed,examples,tax,review,taxLabel};
 }

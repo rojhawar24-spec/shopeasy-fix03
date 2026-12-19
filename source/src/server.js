@@ -883,8 +883,7 @@ function render(res,view,data={}) {
   // session/request-local values such as csrf, locale, user, cart or wishlist into
   // the defaults, otherwise every view would silently override the live middleware
   // state and forms would submit an empty CSRF token.
-  // Header locals also contain the stored contact fields. Apply the draft
-  // after merging so those fields cannot repopulate the merchant form.
+  // The manager edits the saved settings, even when they are not publishable.
   if(view==='admin/settings'&&res.locals.salesSetup){
     return res.render(view,merchantSettingsDraft({...defaults,...res.locals,...data}));
   }
@@ -3218,9 +3217,16 @@ app.post('/admin/staff/change-password',managerAccountLimiter,requireManager,asy
 });
 
 // Admin / manager area
+// Short-lived display hint only. The sales status always comes from a fresh
+// database read. No personal data or authorization is stored in this cookie.
+const settingsNoticeCookie={httpOnly:true,secure:process.env.NODE_ENV==='production',sameSite:'lax',path:'/admin'};
 app.get('/admin',requireDashboardAccess,async(req,res)=>{
   if (String(req.user?.role ?? '').trim().toLowerCase() === 'admin') return render(res,'admin/limited-dashboard');
   const [stats,recentOrders,launch,lowStockInventory]=await Promise.all([getDashboardStats(),listOrders({limit:6,offset:0}),req.shopLaunchSnapshot??storeLaunchConfig(),listLowStockInventory(12)]);
+  if(res.locals.salesSetup&&req.cookies?.settings_saved==='1'){
+    res.locals.settingsJustSaved=true;
+    res.clearCookie('settings_saved',settingsNoticeCookie);
+  }
   render(res,'admin/dashboard',{launch,productCount:Number(stats.products.total||0),activeProducts:Number(stats.products.active||0),soldOutProducts:Number(stats.products.sold_out||0),orderCount:Number(stats.orders.total||0),testOrderCount:Number(stats.testOrders?.total||0),pendingTestOrders:Number(stats.testOrders?.pending||0),storyCount:Number(stats.stories.total||0),liveStories:Number(stats.stories.live||0),customerCount:Number(stats.customers.total||0),pendingOrders:Number(stats.orders.pending||0),paidRevenue:Number(stats.orders.revenue||0),grossProfitCents:Number(stats.accounting.gross_profit_cents||0),grossProfitMissingOrders:Number(stats.accounting.completed_orders_missing_cost||0),grossProductRevenueCents:Number(stats.accounting.product_revenue_cents||0),lowStockCount:Number(stats.lowStock?.count||0),lowStockInventory,recentOrders});
 });
 function renderCategoryManager(res,categories,editCategory,error=null,categoryNotice='',categoryUploadRetry=false){
@@ -4673,6 +4679,12 @@ app.post('/admin/settings',requireManager,async(req,res)=>{
     }));
     failureStage='write-audit-event';
     await safeAudit(req.user.id,'settings_updated','store',null,{storeName,currency,paymentMode,paymentProvider,paymentMerchantCountry,deliveryCountryCount:effectiveDeliveryCountries.length,shippingRuleCount:shippingRulesValidation.rules.length,taxRuleCount:taxRulesValidation.rules.length,policyLocales:SUPPORTED_UI_LOCALES,uiDefaultLocale,uiEnabledLocales,currencyAmountReviewRequired:currencyChangedWithAmounts,currencyOrdersPreserved:currencyOrdersCount, currencyProductsRescaled:currencyProductsCount, currencyCouponsRescaled:currencyCouponsCount});
+    // Only leave the form once every submitted value has been read back.
+    // Keep currency reviews and delivery warnings next to the affected fields.
+    if(res.locals.salesSetup&&deliveryCountriesValid&&currency===oldCurrency){
+      res.cookie('settings_saved','1',{...settingsNoticeCookie,maxAge:60000});
+      return res.redirect(303,'/admin');
+    }
     return res.redirect(303,`/admin/settings?saved=1${currencyChangedWithAmounts?'&currencyChanged=1':''}${deliveryCountriesValid?'':'&deliveryCountriesWarning=1'}${currency!==oldCurrency&&String(storedShippingZoneRulesSetting||'').trim()?'&shippingRulesReset=1':''}`);
   } catch(error) {
     logOperationalFailure(`Store settings request failed at ${failureStage}`,error);

@@ -193,15 +193,11 @@ test('catalogue home replaces order promises in the page and its shared descript
 });
 
 import {merchantSettingsDraft,salesSetupCopy,findDemoIdentityFields,evaluateLaunchReadiness} from '../src/launch-gate.js';
-test('seller setup keeps the catalogue, branding and real draft values, removing only placeholder values from the form',()=>{
+test('private seller form preserves saved values and never opens sales for placeholders',()=>{
   const existing={storeName:'My shop',products:[{id:7,price:200,stock:5}],marketSetupMode:'standard',legalName:'Demo shop',businessPhone:'+32 000 00 00 00',enterpriseNumber:'DEMO-123',vatNumber:'DEMO-VAT',businessAddress:'Teststraat 1',supportEmail:'support@example.com',bankContactName:'Demo shop',bankContactEmail:'contact@example.net',policies:{terms:{en:'For testing purposes only',ar:',,',nl:'Geldige voorwaarden'},shipping:{en:'Shipping by arrangement'}},launch:{publicCheckout:{ready:false}}};
   const pristine=structuredClone(existing);
   const draft=merchantSettingsDraft(existing);
-  for(const key of ['legalName','businessPhone','enterpriseNumber','vatNumber','businessAddress','supportEmail','bankContactName','bankContactEmail','termsPolicy'])assert.equal(draft[key],'');
-  assert.equal(draft.policies.terms.ar,'');
-  assert.equal(draft.policies.terms.nl,'Geldige voorwaarden');
-  assert.equal(draft.shippingPolicy,existing.policies.shipping.en);
-  for(const key of ['storeName','products','marketSetupMode'])assert.deepEqual(draft[key],existing[key]);
+  assert.deepEqual(draft,{...pristine,storeReady:false});
   assert.deepEqual(existing,pristine);
   assert.deepEqual(findDemoIdentityFields({vatNumber:'DEMO-VAT'}),['vatNumber']);
 });
@@ -227,7 +223,7 @@ test('sales setup is available in all six storefront languages',()=>{
   assert.equal(new Set(['nl','en','fr','ar','ckb','kmr'].map(locale=>salesSetupCopy(locale).instructions)).size,6);
   assert.deepEqual(salesSetupCopy('__proto__'),salesSetupCopy('en'));
 });
-test('hosted manager form applies placeholder removal after merging request locals and preserves the session',async()=>{
+test('hosted manager form shows saved draft values after merging request locals and preserves the session',async()=>{
   const {readFileSync}=await import('node:fs');
   const {runInNewContext}=await import('node:vm');
   const source=readFileSync(new URL('../src/server.js',import.meta.url),'utf8');
@@ -237,10 +233,21 @@ test('hosted manager form applies placeholder removal after merging request loca
   const data={storeName:'My shop',launch:{publicCheckout:{ready:false}},policies:{terms:{en:'Demo only'}}};
   const response={locals,render:(view,values)=>values};
   const values=render(response,'admin/settings',data);
-  for(const key of ['supportEmail','legalName','vatNumber','termsPolicy'])assert.equal(values[key],'');
+  for(const key of ['supportEmail','legalName','vatNumber'])assert.equal(values[key],locals[key]);
+  assert.equal(values.policies.terms.en,'Demo only');
   assert.equal(values.storeReady,false);
   assert.equal(values.storeName,'My shop');
   assert.equal(values.csrf,'isolated');
   assert.equal(render(response,'admin/settings',{...data,supportEmail:'correct@shop.invalid'}).supportEmail,'correct@shop.invalid');
   assert.equal(render(response,'admin/branding',data).legalName,locals.legalName);
+});
+
+test('saved examples remain editable without allowing the hosted store to accept them',()=>{
+  const example={businessAddress:'Teststraat 1',enterpriseNumber:'DEMO-TEST-1',vatNumber:'DEMO-VAT-1',termsPolicy:'TEST'.repeat(12),supportEmail:'test@test.com',legalName:'onlytest',businessPhone:'+32 000 00000 00'};
+  assert.deepEqual(findDemoIdentityFields(example).sort(),Object.keys(example).sort());
+  assert.deepEqual(findDemoIdentityFields({legalName:'Latest Fashion',businessPhone:'+32 470 00 00 00',supportEmail:'info@shop.invalid',termsPolicy:'We test our products carefully before dispatch.'}),[]);
+  const draft=merchantSettingsDraft({...example,launch:{publicCheckout:{ready:false}}});
+  assert.equal(draft.enterpriseNumber,example.enterpriseNumber);
+  assert.equal(draft.storeReady,false);
+  assert.equal(salesSetupCopy('nl').saved,'Instellingen opgeslagen');
 });
