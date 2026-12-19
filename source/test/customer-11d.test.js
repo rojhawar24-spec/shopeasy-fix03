@@ -17,20 +17,20 @@ const block=checkout.slice(modeStart,modeEnd);
 const renderMode=(locale,managerTestCheckout)=>JSON.parse(ejs.render(block+'<%- JSON.stringify({copy:checkoutModeCopy,label:checkoutFinalLabel}) %>',{locale,managerTestCheckout,customerText:x=>x}));
 
 for(const locale of ['en','nl','fr','ckb','kmr','ar']){
-  test('checkout distinguishes test orders and real payment obligation: '+locale,()=>{
+  test('legacy manager flag cannot change the payment obligation: '+locale,()=>{
     const real=renderMode(locale,false),sandbox=renderMode(locale,true);
-    assert.equal(real.copy.length,6);
+    assert.equal(real.copy.length,3);
     assert.ok(real.copy.every(x=>typeof x==='string'&&x.trim()));
-    assert.equal(sandbox.label,real.copy[4]);
-    assert.notEqual(real.label,sandbox.label);
-    assert.ok(!real.label.includes(real.copy[4]));
+    assert.equal(sandbox.label,real.label);
+    assert.ok(real.label.trim());
+    assert.doesNotMatch(checkout,/checkoutManagerTest|Save test order|Testwinkel/);
   });
 }
-test('quote-only and Manager test screens do not show the real payment obligation note',()=>{
-  assert.match(checkout,/if\(!demoCheckoutOnly&&!checkoutManagerTest&&\(!pricingRulesActive\|\|quoteReady\)\)/);
+test('quote-only screens do not show the real payment obligation note',()=>{
+  assert.match(checkout,/if\(!demoCheckoutOnly&&\(!pricingRulesActive\|\|quoteReady\)\)/);
   assert.match(checkout,/data-final-label="<%= checkoutFinalLabel %>"/);
-  assert.match(checkout,/demoCheckoutOnly\?checkoutModeCopy\[2\]:checkoutManagerTest\?checkoutModeCopy\[5\]/);
-  assert.match(checkout,/checkoutModeCopy\[1\]/);
+  assert.match(checkout,/demoCheckoutOnly\?checkoutModeCopy\[1\]:pricingRulesActive/);
+  assert.match(checkout,/checkoutModeCopy\[0\]/);
 });
 test('checkout preserves provider and server payment gates; no raw card fields',()=>{
   assert.match(checkout,/<% if\(checkoutCardEnabled\)\{ %>/);

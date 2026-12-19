@@ -1,17 +1,12 @@
-// Quote-only previews never create an order. A known demo identity must not
-// accept public sales in a production deployment backed by the staging adapter.
-export function resolveCheckoutAccess({postgresDeployment=false,environment='',demoIdentity=false,user=null}={}){
-  if(!postgresDeployment)return {managerTest:false,quoteOnly:false};
-  if(environment!=='production')return {managerTest:false,quoteOnly:true};
-  if(!demoIdentity)return {managerTest:false,quoteOnly:false};
-  const managerTest=mayCreateTestOrder(user);
-  return {managerTest,quoteOnly:!managerTest};
+// The hosted storefront offers the same checkout to visitors, customers and staff.
+// Only a production deployment with actual merchant information may take orders.
+// The server also checks stock, prices and store readiness on each submission.
+export function resolveCheckoutAccess({postgresDeployment=false,environment='',demoIdentity=false}={}){
+  return {managerTest:false,quoteOnly:postgresDeployment&&(environment!=='production'||demoIdentity)};
 }
 
-// The Manager readiness panel must describe access for a PUBLIC customer,
-// not the special access granted to an authenticated test-order Manager.
 export function resolvePublicCheckoutStatus({postgresDeployment=false,environment='',launch=null}={}){
-  const access=resolveCheckoutAccess({postgresDeployment,environment,demoIdentity:launch?.demoIdentity===true,user:null});
+  const access=resolveCheckoutAccess({postgresDeployment,environment,demoIdentity:launch?.demoIdentity===true});
   if(postgresDeployment&&environment!=='production')return {ready:false,reason:'preview'};
   if(access.quoteOnly)return {ready:false,reason:'identity'};
   return launch?.ready===true?{ready:true,reason:'ready'}:{ready:false,reason:'setup'};

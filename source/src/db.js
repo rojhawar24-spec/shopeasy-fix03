@@ -2807,7 +2807,7 @@ export async function createOrderAtomic({userId, email, guestAccessTokenHash=nul
   if (typeof clientToken !== 'string' || !/^[A-Za-z0-9_-]{24,100}$/.test(clientToken)) throw new Error('INVALID_IDEMPOTENCY');
   if (!['cash_on_delivery','mollie','bank_transfer','gift_card'].includes(paymentProvider)) throw new Error('INVALID_PAYMENT_PROVIDER');
   if(typeof testOrder!=='boolean'||testOrder!==isTestOrder({customer_note:customerNote}))throw new Error('INVALID_TEST_ORDER');
-  if(testOrder&&(!userId||!expectedCheckoutSession||paymentProvider!=='cash_on_delivery'))throw new Error('INVALID_TEST_ORDER');
+  if(testOrder&&(isPostgresPreview||!userId||!expectedCheckoutSession||paymentProvider!=='cash_on_delivery'))throw new Error('INVALID_TEST_ORDER');
   const paymentCredentialFingerprintValue=paymentProvider==='mollie'?String(paymentCredentialFingerprint||''):'';
   if(paymentProvider==='gift_card'&&!validGiftCardCode(giftCardCode))throw new Error('GIFT_CARD_INVALID');
   if(paymentProvider!=='gift_card'&&giftCardCode)throw new Error('GIFT_CARD_UNEXPECTED');

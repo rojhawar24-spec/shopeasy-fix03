@@ -6,9 +6,9 @@ const manager={role:'manager',mfa_enabled:1};
 test('preview always remains quote-only, including Manager sessions',()=>{
   for(const user of [null,{role:'customer'},manager])for(const demoIdentity of [false,true])assert.deepEqual(resolveCheckoutAccess({postgresDeployment:true,environment:'preview',demoIdentity,user}),{managerTest:false,quoteOnly:true});
 });
-test('demo identity can only save labeled test orders for an MFA-enrolled Manager',()=>{
+test('no production role can save a simulated order or bypass missing merchant information',()=>{
   for(const user of [null,{role:'customer'},{role:'admin',mfa_enabled:1},{role:'manager',mfa_enabled:0}])assert.deepEqual(resolveCheckoutAccess({postgresDeployment:true,environment:'production',demoIdentity:true,user}),{managerTest:false,quoteOnly:true});
-  assert.deepEqual(resolveCheckoutAccess({postgresDeployment:true,environment:'production',demoIdentity:true,user:manager}),{managerTest:true,quoteOnly:false});
+  assert.deepEqual(resolveCheckoutAccess({postgresDeployment:true,environment:'production',demoIdentity:true,user:manager}),{managerTest:false,quoteOnly:true});
 });
 test('configured production and other supported deployment paths keep their existing checkout access',()=>{
   assert.deepEqual(resolveCheckoutAccess({postgresDeployment:true,environment:'production',demoIdentity:false}),{managerTest:false,quoteOnly:false});
@@ -190,4 +190,40 @@ test('catalogue home replaces order promises in the page and its shared descript
     assert.match(open,/shop-service-strip/);
     assert.ok(!open.includes(copy.catalogueSummary));
   }
+});
+
+import {merchantSettingsDraft,salesSetupCopy,findDemoIdentityFields,evaluateLaunchReadiness} from '../src/launch-gate.js';
+test('seller setup keeps the catalogue, branding and real draft values, removing only placeholder values from the form',()=>{
+  const existing={storeName:'My shop',products:[{id:7,price:200,stock:5}],marketSetupMode:'standard',legalName:'Demo shop',businessPhone:'+32 000 00 00 00',enterpriseNumber:'DEMO-123',vatNumber:'DEMO-VAT',businessAddress:'Teststraat 1',supportEmail:'support@example.com',bankContactName:'Demo shop',bankContactEmail:'contact@example.net',policies:{terms:{en:'For testing purposes only',ar:',,',nl:'Geldige voorwaarden'},shipping:{en:'Shipping by arrangement'}},launch:{publicCheckout:{ready:false}}};
+  const pristine=structuredClone(existing);
+  const draft=merchantSettingsDraft(existing);
+  for(const key of ['legalName','businessPhone','enterpriseNumber','vatNumber','businessAddress','supportEmail','bankContactName','bankContactEmail','termsPolicy'])assert.equal(draft[key],'');
+  assert.equal(draft.policies.terms.ar,'');
+  assert.equal(draft.policies.terms.nl,'Geldige voorwaarden');
+  assert.equal(draft.shippingPolicy,existing.policies.shipping.en);
+  for(const key of ['storeName','products','marketSetupMode'])assert.deepEqual(draft[key],existing[key]);
+  assert.deepEqual(existing,pristine);
+  assert.deepEqual(findDemoIdentityFields({vatNumber:'DEMO-VAT'}),['vatNumber']);
+});
+test('Belgian guest and account checkout opens only with complete merchant details and available stock',()=>{
+  const data={mode:'simplified_cod',deliveryCountries:['Belgium'],storeName:'Shop',supportEmail:'sales@shop.invalid',businessPhone:'123456789',enterpriseNumber:'BE123',legalName:'Merchant',businessAddress:'Address',policies:true,pricesIncludeTax:true,shippingConfigured:true,deliveryCountriesConfigured:true,sellableProductCount:34};
+  const hosted={postgresDeployment:true,environment:'production'};
+  const gate=values=>resolvePublicCheckoutStatus({...hosted,launch:{ready:evaluateLaunchReadiness(values),demoIdentity:findDemoIdentityFields(values).length>0}});
+  for(const key of ['supportEmail','businessPhone','enterpriseNumber','legalName','businessAddress','policies','pricesIncludeTax','shippingConfigured','deliveryCountriesConfigured','sellableProductCount'])assert.equal(gate({...data,[key]:null}).ready,false,key);
+  assert.equal(gate({...data,vatNumber:'DEMO-VAT'}).ready,false);
+  assert.equal(gate(data).ready,true);
+  for(const user of [null,{role:'customer'},manager])assert.deepEqual(resolveCheckoutAccess({...hosted,user}),{managerTest:false,quoteOnly:false});
+});
+test('hosted order submission never generates a test order or takes a test flag from HTTP',async()=>{
+  const {readFileSync}=await import('node:fs');
+  const db=readFileSync(new URL('../src/db.js',import.meta.url),'utf8');
+  const server=readFileSync(new URL('../src/server.js',import.meta.url),'utf8');
+  assert.match(db,/if\(testOrder&&\(isPostgresPreview\|\|/);
+  assert.doesNotMatch(server,/testOrderNote|managerTestCheckout|testOrder:access/);
+  assert.match(server,/if\(isTestOrder\(\{customer_note:rawCustomerNote\}\)\)/);
+  assert.match(server,/testOrder:false\}\)/);
+});
+test('sales setup is available in all six storefront languages',()=>{
+  assert.equal(new Set(['nl','en','fr','ar','ckb','kmr'].map(locale=>salesSetupCopy(locale).instructions)).size,6);
+  assert.deepEqual(salesSetupCopy('__proto__'),salesSetupCopy('en'));
 });
