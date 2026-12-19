@@ -3,7 +3,7 @@
 <% if(typeof settingsJustSaved!=='undefined'&&settingsJustSaved&&typeof salesSetup!=='undefined'&&salesSetup){ %>
 <section class="container" role="status" data-settings-receipt data-no-translate>
   <div class="success-alert"><strong><%= salesSetup.saved %></strong> <%= launch?.publicCheckout?.ready?salesSetup.open:salesSetup.closed %></div>
-  <% if(!launch?.publicCheckout?.ready){ %>
+  <% if(!launch?.checkoutEligible){ %>
     <a class="btn btn-light" href="/admin/settings#sales-checklist"><%= salesSetup.review %> →</a>
   <% } %>
 </section>
@@ -11,6 +11,27 @@
 <div class="container manager-dashboard-shell">
   <div class="manager-dashboard-content">
 <section class="container page-head admin-head"><div><span class="eyebrow">STORE OVERVIEW</span><h1>Manage your store</h1><p>A clear control centre for setup, products, inventory, customer orders and storefront content.</p></div><div class="quick-links"><a class="btn btn-mint" href="/admin/products/new">+ Add product</a></div></section>
+<% if(typeof orderControl!=='undefined'&&orderControl&&user?.role==='manager'&&launch?.publicCheckout?.reason!=='preview'){
+   const live=launch.publicCheckout.ready;
+   const paused=launch.ordersPaused;
+%>
+<section id="store-status" class="container manager-setup-section" aria-labelledby="order-status-title" data-no-translate>
+  <div class="manager-setup-panel <%= live?'is-ready':'is-incomplete' %>">
+    <div class="manager-setup-copy">
+      <h2 id="order-status-title" role="status"><%= live?orderControl.open:orderControl.closed %></h2>
+      <p><%= live?orderControl.accepting:orderControl.paused %></p>
+      <% if(!launch.checkoutEligible){ %><p><a href="/admin/settings#sales-checklist"><%= orderControl.missing %></a></p><% } %>
+    </div>
+    <div class="manager-setup-actions">
+      <form method="post" action="/admin/store-status" data-submit-once>
+        <input type="hidden" name="_csrf" value="<%= csrf %>">
+        <input type="hidden" name="orderStatus" value="<%= paused?'open':'closed' %>">
+        <button class="btn <%= paused?'btn-mint':'btn-dark' %>" type="submit"><%= paused?orderControl.enable:live?orderControl.pause:orderControl.keepClosed %></button>
+      </form>
+    </div>
+  </div>
+</section>
+<% } %>
 <% const taskText=message=>typeof managerWorkspaceText==='function'?managerWorkspaceText(typeof locale==='string'?locale:'en',message):message; %>
 <section class="container manager-quick-actions" aria-labelledby="manager-quick-actions-title" data-no-translate>
   <h2 id="manager-quick-actions-title"><%= taskText('Common actions') %></h2>
@@ -27,7 +48,7 @@
 </section>
 
 <section class="container admin-grid"><a class="stat-card" href="/admin/products"><span>Products</span><strong><%= productCount %></strong><small><%= activeProducts %> live · <%= soldOutProducts %> sold out</small></a><a class="stat-card" href="/admin/orders"><span>Orders</span><strong><%= orderCount %></strong><small><%= pendingOrders %> <%= paymentMode==='cash_on_delivery'?'awaiting acceptance':'waiting for payment' %></small></a><a class="stat-card" href="/admin/customers"><span>Customers</span><strong><%= customerCount %></strong><small>Accounts with protected order history</small></a><a class="stat-card" href="#low-stock"><span>Low-stock alerts</span><strong><%= lowStockCount||0 %></strong><small>Products or variants at/below their reorder level</small></a><div class="stat-card"><span>Recorded revenue</span><strong><%= formatPrice(paidRevenue,currency) %></strong><small>Cash-collected / fulfilled orders</small></div><div class="stat-card"><span>Estimated gross profit</span><strong><%= formatPrice(grossProfitCents,currency) %></strong><small>After product costs and coupons; excludes operating costs, tax and shipping. <%= grossProfitMissingOrders %> completed order(s) excluded because historical unit cost is unknown.</small></div></section>
-<% if(launch){ const ready=Boolean(launch.publicCheckout?.ready); const reason=launch.publicCheckout?.reason||'setup'; %>
+<% if(launch&&launch.publicCheckout?.reason!=='paused'){ const ready=Boolean(launch.publicCheckout?.ready); const reason=launch.publicCheckout?.reason||'setup'; %>
 <section class="container section manager-setup-section">
   <div class="manager-setup-panel <%= ready?'is-ready':'is-incomplete' %>">
     <% if(!ready&&typeof salesSetup!=='undefined'&&salesSetup){ %>

@@ -52,7 +52,7 @@ import { MAX_ADDITIONAL_GALLERY_UPLOADS, normalizeProductGallery } from './produ
 import { selectNewDiscoveryProducts, selectRelatedDiscoveryProducts } from './product-discovery.js';
 import { SPOTLIGHT_SLOTS, SPOTLIGHT_INTERVALS, DEFAULT_SPOTLIGHT_INTERVAL, spotlightImageKey, spotlightAltKey, spotlightProductKey, spotlightSlotKeys, spotlightSlotRevision, readSpotlightProductId, normalizeSpotlightProductId, isSpotlightProductImage, isSpotlightUpload, parseSpotlightSlot, normalizeSpotlightInterval, readSpotlightInterval, normalizeSpotlightAlt, makeSpotlightSlides } from './home-spotlight.js';
 import { readImageDimensions } from './image-dimensions.js';
-import { evaluateLaunchReadiness, launchGateMessage, minimumCustomerTermsLength, MARKET_SETUP_MODES, normalizeMarketSetupMode, effectiveLaunchMode, findDemoIdentityFields, merchantSettingsDraft, salesSetupCopy } from './launch-gate.js';
+import { evaluateLaunchReadiness, launchGateMessage, minimumCustomerTermsLength, MARKET_SETUP_MODES, normalizeMarketSetupMode, effectiveLaunchMode, findDemoIdentityFields, merchantSettingsDraft, salesSetupCopy, orderAvailability, orderControlCopy } from './launch-gate.js';
 import { csrfToken, verifyCsrf, cleanText, validId, optionalFormId, moneyCents, formatDateTimeLocal, formatDateTimeDisplay, dateTimeLocalToISOString, isSafeUrl, isSafeLocalPath, assertUploadSignature, isValidCurrency, SUPPORTED_CURRENCIES, currencyMinorUnitFactor, currencyMinorUnitDigits, formatMoneyInput, isStrongEnoughPassword, passwordValidationIssue, registrationPasswordRules, isValidPhone, normalizeDeliveryCountries, matchDeliveryCountry, escapeHtml, parseStoredTimestamp } from './security.js';
 import { emailEnabled, sendPasswordResetCodeEmail, sendEmailVerificationEmail, sendReturnRequestEmail, prepareOrderNotificationEmail, sendPreparedOrderNotificationEmail, sendEngagementEmail, sendNewsletterCampaignEmail } from './services/email.js';
 import { finishAccountEmail } from './services/account-mail-lifecycle.js';
@@ -805,7 +805,9 @@ app.use(async(req,res,next)=>{
   res.locals.estimate=estimateCopy(locale);
   res.locals.salesSetup=isPostgresPreview&&process.env.VERCEL_ENV==='production'?salesSetupCopy(locale):null;
   res.locals.withdrawal=withdrawalCopy(locale);
-  res.locals.catalogOnly=isPostgresPreview && !launch.publicCheckout.ready;
+  res.locals.catalogOnly=launch.ordersPaused||(isPostgresPreview && !launch.publicCheckout.ready);
+  res.locals.orderControl=orderControlCopy(locale);
+  res.locals.orderIntakePaused=launch.ordersPaused;
   // Do not publish a synthetic merchant identity, even in footers or JSON-LD.
   const hideMerchant=isPostgresPreview && launch.demoIdentity && !/^\/admin(?:\/|$)/i.test(req.path);
   if(hideMerchant) {
@@ -1010,8 +1012,9 @@ async function applyMolliePaymentState(order,payment) {
 }
 
 async function storeLaunchConfig({exactSellableCount=true}={}) {
-  const [storeName,supportEmail,businessPhone,enterpriseNumber,legalName,businessAddress,vatNumber,privacyPolicy,termsPolicy,shippingPolicy,returnsPolicy,pricesSetting,sellableProducts,shippingFee,currency,deliveryCountriesSetting,marketSetupSetting,currencyReviewSetting,shippingZoneRulesText,taxRulesText,paymentConfig]=await Promise.all([
-    getSetting('store_name',storeNameFallback),getSetting('support_email',''),getSetting('business_phone',''),getSetting('enterprise_number',''),getSetting('legal_name',''),getSetting('business_address',''),getSetting('vat_number',''),getSetting('privacy_policy',''),getSetting('terms_policy',''),getSetting('shipping_policy',''),getSetting('returns_policy',''),getSetting('prices_include_tax','0'),countSellableProducts({exact:exactSellableCount}),getSetting('shipping_fee_cents','0'),getSetting('currency',DEFAULT_STORE_CURRENCY),getSetting('delivery_countries',''),getSetting('market_setup_mode',MARKET_SETUP_MODES.STANDARD),getSetting('currency_price_review_required','0'),getSetting('shipping_zone_rules',''),getSetting('tax_rules',''),readPaymentConfiguration()
+  const [storeName,supportEmail,businessPhone,enterpriseNumber,legalName,businessAddress,vatNumber,privacyPolicy,termsPolicy,shippingPolicy,returnsPolicy,pricesSetting,sellableProducts,shippingFee,currency,deliveryCountriesSetting,marketSetupSetting,currencyReviewSetting,shippingZoneRulesText,taxRulesText,paymentConfig,orderStatus]=await Promise.all([
+    getSetting('store_name',storeNameFallback),getSetting('support_email',''),getSetting('business_phone',''),getSetting('enterprise_number',''),getSetting('legal_name',''),getSetting('business_address',''),getSetting('vat_number',''),getSetting('privacy_policy',''),getSetting('terms_policy',''),getSetting('shipping_policy',''),getSetting('returns_policy',''),getSetting('prices_include_tax','0'),countSellableProducts({exact:exactSellableCount}),getSetting('shipping_fee_cents','0'),getSetting('currency',DEFAULT_STORE_CURRENCY),getSetting('delivery_countries',''),getSetting('market_setup_mode',MARKET_SETUP_MODES.STANDARD),getSetting('currency_price_review_required','0'),getSetting('shipping_zone_rules',''),getSetting('tax_rules',''),readPaymentConfiguration(),
+    getSetting('store_order_status',isPostgresPreview?'closed':'open')
   ]);
   const policyChecks={privacy:String(privacyPolicy||'').trim().length>=40,terms:String(termsPolicy||'').trim().length>=40,shipping:String(shippingPolicy||'').trim().length>=40,returns:String(returnsPolicy||'').trim().length>=40};
   const pricesIncludeTax=pricesSetting==='1';
@@ -1037,8 +1040,9 @@ async function storeLaunchConfig({exactSellableCount=true}={}) {
   const demoIdentityFields=findDemoIdentityFields({legalName,businessAddress,enterpriseNumber,supportEmail,businessPhone,vatNumber,privacyPolicy,termsPolicy,shippingPolicy,returnsPolicy});
   const demoIdentity=demoIdentityFields.length>0;
   const gateMessage=!pricingRulesValid?'The manager must correct the regional delivery/tax rules in Settings before checkout can accept orders.':launchGateMessage(setupMode);
-  const publicCheckout=resolvePublicCheckoutStatus({postgresDeployment:isPostgresPreview,environment:process.env.VERCEL_ENV,launch:{ready,demoIdentity}});
-  return {demoIdentity,demoIdentityFields,publicCheckout,storeName,supportEmail,businessPhone,enterpriseNumber,legalName,businessAddress,policies:Object.values(policyChecks).every(Boolean),policyChecks,termsPolicy,pricesIncludeTax,sellableProductCount,shippingConfigured,deliveryCountries,deliveryCountriesConfigured,currencyPriceReviewRequired,paymentMode,paymentProvider:paymentConfig.provider,paymentMerchantCountry:paymentConfig.merchantCountry,paymentStatus:paymentConfig.status,bankTransferReady:paymentConfig.bankTransferAvailable,emailEnabled:emailEnabled(),marketSetupMode:setupMode,shippingZoneRulesText,taxRulesText,pricingRulesValid,pricingRulesErrors,configurationReady,ready,gateMessage};
+  const configuredCheckout=resolvePublicCheckoutStatus({postgresDeployment:isPostgresPreview,environment:process.env.VERCEL_ENV,launch:{ready,demoIdentity}});
+  const availability=orderAvailability(configuredCheckout,orderStatus);
+  return {demoIdentity,demoIdentityFields,...availability,storeName,supportEmail,businessPhone,enterpriseNumber,legalName,businessAddress,policies:Object.values(policyChecks).every(Boolean),policyChecks,termsPolicy,pricesIncludeTax,sellableProductCount,shippingConfigured,deliveryCountries,deliveryCountriesConfigured,currencyPriceReviewRequired,paymentMode,paymentProvider:paymentConfig.provider,paymentMerchantCountry:paymentConfig.merchantCountry,paymentStatus:paymentConfig.status,bankTransferReady:paymentConfig.bankTransferAvailable,emailEnabled:emailEnabled(),marketSetupMode:setupMode,shippingZoneRulesText,taxRulesText,pricingRulesValid,pricingRulesErrors,configurationReady,ready,gateMessage};
 }
 const POLICY_FIELDS = Object.freeze({ privacy:'privacy_policy', terms:'terms_policy', shipping:'shipping_policy', returns:'returns_policy' });
 const POLICY_LABELS = Object.freeze({
@@ -2523,6 +2527,7 @@ app.post('/payments/mollie/webhook',paymentWebhookLimiter,async(req,res)=>{
 });
 
 function checkoutAccess(launch){
+  if(launch.ordersPaused)return {managerTest:false,quoteOnly:true};
   return resolveCheckoutAccess({postgresDeployment:isPostgresPreview,environment:process.env.VERCEL_ENV,demoIdentity:launch.demoIdentity});
 }
 const checkoutPriceLimiter=makeRateLimiter('checkout-price',{windowMs:10*60*1000,max:120,standardHeaders:true,legacyHeaders:false,message:'Too many price requests. Please try again later.'});
@@ -2595,6 +2600,8 @@ app.post('/checkout',checkoutDiagnosticStage('checkout-rate-limit'),checkoutLimi
   if(!summary.items.length) return res.redirect(303,'/cart');
   setCheckoutStage('store-and-payment-configuration');
   const [launch,payments]=await Promise.all([storeLaunchConfig(),readPaymentConfiguration()]);
+  // A checkout form opened before a pause must not create an order.
+  if(launch.ordersPaused&&req.body.checkoutIntent!=='estimate')return res.redirect(303,'/cart');
   const access=checkoutAccess(launch);
   const checkoutCardEnabled=cardCheckoutAvailable(payments.status,access);
   res.locals.demoCheckoutOnly=access.quoteOnly;
@@ -2813,6 +2820,7 @@ app.post('/checkout',checkoutDiagnosticStage('checkout-rate-limit'),checkoutLimi
     if(guestAccessToken) res.cookie(guestOrderCookieName(created.orderId),guestAccessToken,{httpOnly:true,sameSite:'lax',secure:isProd,path:'/',maxAge:1000*60*60*24*365});
     return res.redirect(303,`/checkout/success?order=${created.orderId}`);
   } catch(err) {
+    if(err?.message==='STORE_ORDERS_CLOSED')return res.redirect(303,'/cart');
     // A duplicate idempotency key can occur when a customer double-clicks or the network retries.
     if(err?.message==='IDEMPOTENCY_EXISTS'){
       const duplicate=await getOrderByClientToken(idem);
@@ -3220,6 +3228,20 @@ app.post('/admin/staff/change-password',managerAccountLimiter,requireManager,asy
 // Short-lived display hint only. The sales status always comes from a fresh
 // database read. No personal data or authorization is stored in this cookie.
 const settingsNoticeCookie={httpOnly:true,secure:process.env.NODE_ENV==='production',sameSite:'lax',path:'/admin'};
+// Explicit targets make a repeated click idempotent. Only the manager may
+// change this setting. Saving the seller form never changes this preference.
+app.post('/admin/store-status',requireManager,verifyCsrf,async(req,res)=>{
+  if(isPostgresPreview&&process.env.VERCEL_ENV!=='production')return res.sendStatus(403);
+  const target=req.body?.orderStatus;
+  if(target!=='open'&&target!=='closed')return res.sendStatus(400);
+  const launch=await storeLaunchConfig();
+  if(target==='open'&&!launch.checkoutEligible)return res.redirect(303,'/admin/settings#sales-checklist');
+  if((target==='closed')!==launch.ordersPaused){
+    await setSetting('store_order_status',target);
+    await safeAudit(req.user.id,'store_order_status_changed','store',null,{orderStatus:target});
+  }
+  return res.redirect(303,'/admin#store-status');
+});
 app.get('/admin',requireDashboardAccess,async(req,res)=>{
   if (String(req.user?.role ?? '').trim().toLowerCase() === 'admin') return render(res,'admin/limited-dashboard');
   const [stats,recentOrders,launch,lowStockInventory]=await Promise.all([getDashboardStats(),listOrders({limit:6,offset:0}),req.shopLaunchSnapshot??storeLaunchConfig(),listLowStockInventory(12)]);

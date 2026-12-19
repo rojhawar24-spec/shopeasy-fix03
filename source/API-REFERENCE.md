@@ -213,6 +213,7 @@ All `/admin` routes below require the `Manager` role except the overview, explic
 | `GET` | `/admin/license` | Manager | View license metadata format/status; does not verify ownership or cryptographic license validity. |
 | `GET` | `/admin/appearance` | Manager | Appearance studio for shop logo, allowlisted brand colours/font, and optional design functionality. |
 | `POST` | `/admin/appearance` | Manager + CSRF + upload checks | Persist allowlisted appearance options; product/order/payment settings unchanged. |
+| `POST` | `/admin/store-status` | Manager + CSRF | Set `orderStatus` to `open` or `closed`. Opening requires a complete store and available inventory. Pausing keeps the catalogue and existing orders available. |
 | `GET` | `/admin/settings` | Manager | View store-wide settings and launch checklist. |
 | `POST` | `/admin/settings` | Manager + CSRF | Save store-wide settings: currency, legal/contact fields, default/regional shipping fees and country allow-list, configured tax rules/policy text, related configuration. Saving settings does not mean every launch gate is satisfied. |
 | `GET` | `/admin/staff` | Manager | List restricted Admin accounts and render Manager email/password controls. |

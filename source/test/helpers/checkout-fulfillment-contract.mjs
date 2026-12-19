@@ -63,6 +63,14 @@ export async function verifyCheckoutFulfillmentContract(store,run){
   assert.ok(containsTestOrder(await store.listUserOrders(managerId)));
   await run('UPDATE orders SET customer_note=? WHERE id=?',[testOrderNote('Archived'),testResult.orderId]);
   let p=await store.getProductById(productId);assert.equal(Number(p.stock),3);assert.equal(Number(p.reserved_stock),0);
+  const previousIntake=await store.getSetting('store_order_status','open');
+  await store.setSetting('store_order_status','closed');
+  const pausedToken='fulfillment-ci-token-paused-0001';
+  try {
+    await assert.rejects(store.createOrderAtomic({...base,clientToken:pausedToken}),/STORE_ORDERS_CLOSED/);
+    assert.ok(!await store.getOrderByClientToken(pausedToken));
+    assert.equal(Number((await store.getProductById(productId)).reserved_stock),0);
+  } finally {await store.setSetting('store_order_status',previousIntake);}
   const ordinary=await store.createOrderAtomic({...base,clientToken:'fulfillment-ci-token-ordinary-001',customerNote:'Normal order'});
   assert.equal(isTestOrder(await store.getOrder(ordinary.orderId)),false);
   assert.equal(await store.setOrderStatus(ordinary.orderId,'processing',managerId),true);

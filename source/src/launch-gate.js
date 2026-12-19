@@ -117,15 +117,36 @@ const SAVE_MESSAGES={
 };
 
 const SALES_SETUP={
-  en:['Set up sales','Check your products, prices, stock, taxes and delivery. Enter your business details and customer policies. Once all required items are complete, saving opens checkout to everyone, including guests. Customers pay on delivery.','Open store settings'],
-  nl:['Verkoop instellen','Controleer de producten, prijzen, voorraad, belastingen en levering. Vul je bedrijfsgegevens en voorwaarden in. Zodra alles compleet is en je opslaat, kan iedereen bestellen, ook zonder account. Klanten betalen bij levering.','Open winkelinstellingen'],
-  fr:['Configurer les ventes','Vérifiez les produits, les prix, le stock, les taxes et la livraison. Complétez les informations de l’entreprise et les conditions. Enregistrez le dossier complet pour ouvrir les commandes à tous, même sans compte. Paiement à la livraison.','Ouvrir les paramètres de la boutique'],
-  ar:['إعداد المبيعات','تحقق من المنتجات والأسعار والمخزون والضرائب والتوصيل. أكمل بيانات المتجر والسياسات. عند حفظ جميع البيانات المطلوبة يصبح الطلب متاحًا للجميع حتى دون حساب. الدفع عند الاستلام.','فتح إعدادات المتجر'],
-  ckb:['ڕێکخستنی فرۆشتن','کاڵاکان و نرخ و کۆگا و باج و گەیاندن بپشکنە. زانیارییەکانی کارەکەت و مەرجەکان پڕ بکەرەوە. کاتێک هەموو پێداویستییەکان تەواو بوون و پاشەکەوتت کرد، هەمووان تەنانەت بەبێ هەژمار دەتوانن داوا بکەن. پارە لە کاتی وەرگرتندا دەدرێت.','کردنەوەی ڕێکخستنەکانی فرۆشگا'],
-  kmr:['ڕێکخستنا فرۆتنێ','بەرهەم و بها و کۆگەه و باج و گەهاندنێ بپشکنە. پێزانینێن کارێ خۆ و مەرجان پڕ بکە. دەمێ هەمی پێدڤی تەواو بن و پاشەکەفت دکەی، هەمی کەس دشێن بێ هەژمار ژی داخواز بکەن. پارە ل دەمێ وەرگرتنێ دهێتە دان.','ڤەکرنا ڕێکخستنێن فرۆشگەهێ']
+  en:['Set up sales','Review products, prices, stock, tax and delivery. Save your business details and policies, then choose “Open store” on the dashboard.','Open store settings'],
+  nl:['Verkoop instellen','Controleer de producten, prijzen, voorraad, belastingen en levering. Sla je bedrijfsgegevens en voorwaarden op. Kies daarna ‘Winkel openen’ in Beheer.','Open winkelinstellingen'],
+  fr:['Configurer les ventes','Vérifiez les produits, prix, stocks, taxes et la livraison. Enregistrez les coordonnées de l’entreprise et les conditions, puis choisissez « Ouvrir la boutique » dans le tableau de bord.','Ouvrir les paramètres de la boutique'],
+  ar:['إعداد المبيعات','راجع المنتجات والأسعار والمخزون والضرائب والتوصيل. احفظ بيانات المتجر والسياسات ثم اختر «فتح المتجر» في لوحة التحكم.','فتح إعدادات المتجر'],
+  ckb:['ڕێکخستنی فرۆشتن','کاڵا، نرخ، کۆگا، باج و گەیاندن بپشکنە. زانیاری و مەرجەکان پاشەکەوت بکە و لە بەڕێوەبردندا «کردنەوەی فرۆشگا» هەڵبژێرە.','کردنەوەی ڕێکخستنەکانی فرۆشگا'],
+  kmr:['ڕێکخستنا فرۆتنێ','بەرهەم و بها و کۆگەه و باج و گەهاندنێ بپشکنە. پێزانین و مەرجان پاشەکەفت بکە و پاشی «ڤەکرنا فرۆشگەهێ» ل بەڕێڤەبرنێ هەلبژێرە.','ڤەکرنا ڕێکخستنێن فرۆشگەهێ']
 };
 export function salesSetupCopy(locale){
   const [title,instructions,action]=Object.hasOwn(SALES_SETUP,locale)?SALES_SETUP[locale]:SALES_SETUP.en;
   const [saved,open,closed,examples,tax,review,taxLabel]=Object.hasOwn(SAVE_MESSAGES,locale)?SAVE_MESSAGES[locale]:SAVE_MESSAGES.en;
   return {title,instructions,action,saved,open,closed,examples,tax,review,taxLabel};
+}
+
+// A manager may pause intake independently of the catalogue and of fulfilment.
+export function orderAvailability(configured,stored){
+  const ordersPaused=stored!=='open';
+  const checkoutEligible=configured.ready===true;
+  const publicCheckout=ordersPaused&&checkoutEligible?{ready:false,reason:'paused'}:configured;
+  return {ordersPaused,checkoutEligible,publicCheckout};
+}
+
+const ORDER_CONTROL={
+  en:["Store open", "Store closed", "Open store", "Close store", "Customers can place orders. Closing pauses new orders only.", "Products are visible. Customers cannot place new orders.", "Complete the required store settings before opening.", "Keep store closed"],
+  nl:["Winkel open", "Winkel gesloten", "Winkel openen", "Winkel sluiten", "Klanten kunnen bestellen. Sluiten pauzeert alleen nieuwe bestellingen.", "Je producten blijven zichtbaar.", "Vul eerst je winkelgegevens in.", "Winkel gesloten houden"],
+  fr:["Boutique ouverte", "Boutique fermée", "Ouvrir la boutique", "Fermer la boutique", "Les clients peuvent commander. La fermeture suspend uniquement les nouvelles commandes.", "Les produits restent visibles. Les nouvelles commandes sont suspendues.", "Complétez les paramètres requis avant l’ouverture.", "Garder la boutique fermée"],
+  ar:["المتجر مفتوح", "المتجر مغلق", "فتح المتجر", "إغلاق المتجر", "يمكن للعملاء الطلب. الإغلاق يوقف الطلبات الجديدة فقط.", "المنتجات ظاهرة ولا يمكن تقديم طلبات جديدة.", "أكمل إعدادات المتجر المطلوبة أولاً.", "إبقاء المتجر مغلقًا"],
+  ckb:["فرۆشگا کراوەیە", "فرۆشگا داخراوە", "کردنەوەی فرۆشگا", "داخستنی فرۆشگا", "کڕیاران دەتوانن داوا بکەن. داخستن تەنها داواکاریی نوێ ڕادەگرێت.", "کاڵاکان دەبینرێن. داواکاریی نوێ وەرناگیرێت.", "سەرەتا ڕێکخستنە پێویستەکان تەواو بکە.", "فرۆشگا بە داخراوی بهێڵەوە"],
+  kmr:["فرۆشگەه ڤەکرییە", "فرۆشگەه گرتییە", "ڤەکرنا فرۆشگەهێ", "گرتنا فرۆشگەهێ", "کڕیار دشێن داخواز بکەن. گرتن بتنێ داخوازێن نوی ڕادگریت.", "بەرهەم دیارن. داخوازێن نوی ناهێنە وەرگرتن.", "بەری هەمی تشتێ ڕێکخستنێن پێدڤی تەواو بکە.", "فرۆشگەهێ گرتی بهێلە"]
+};
+export function orderControlCopy(locale){
+  const [open,closed,enable,pause,accepting,paused,missing,keepClosed]=Object.hasOwn(ORDER_CONTROL,locale)?ORDER_CONTROL[locale]:ORDER_CONTROL.en;
+  return {open,closed,enable,pause,accepting,paused,missing,keepClosed};
 }

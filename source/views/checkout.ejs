@@ -1,6 +1,6 @@
 <%- include('partials/header',{title:demoCheckoutOnly?estimate.title:'Checkout'}) %>
 <% if(typeof salesSetup!=='undefined'&&salesSetup&&typeof user!=='undefined'&&user?.role==='manager'&&typeof catalogOnly!=='undefined'&&catalogOnly){ %>
-<section class="container" data-no-translate><div class="tip-box"><strong><%= salesSetup.title %></strong><p><%= salesSetup.instructions %></p><a class="btn btn-dark" href="/admin/settings#manager-business-identity"><%= salesSetup.action %></a></div></section>
+<section class="container" data-no-translate><div class="tip-box"><strong><%= salesSetup.title %></strong><p><%= salesSetup.instructions %></p><a class="btn btn-dark" href="<%= typeof orderIntakePaused!=='undefined'&&orderIntakePaused?'/admin#store-status':'/admin/settings#manager-business-identity' %>"><%= typeof orderIntakePaused!=='undefined'&&orderIntakePaused&&typeof orderControl!=='undefined'?orderControl.enable:salesSetup.action %></a></div></section>
 <% } %>
 <% if(demoCheckoutOnly){ %>
 <section class="container page-head checkout-head checkout-studio-head" data-no-translate>

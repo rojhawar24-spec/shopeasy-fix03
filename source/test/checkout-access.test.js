@@ -251,3 +251,29 @@ test('saved examples remain editable without allowing the hosted store to accept
   assert.equal(draft.storeReady,false);
   assert.equal(salesSetupCopy('nl').saved,'Instellingen opgeslagen');
 });
+
+import {orderAvailability,orderControlCopy} from '../src/launch-gate.js';
+test('the manager switch can pause sales but cannot bypass setup, identity or preview restrictions',()=>{
+  const ready={ready:true,reason:'ready'};
+  assert.deepEqual(orderAvailability(ready,'open').publicCheckout,ready);
+  for(const status of ['closed',null,'OPEN','broken']){
+    const control=orderAvailability(ready,status);
+    assert.equal(control.checkoutEligible,true);
+    assert.equal(control.ordersPaused,true);
+    assert.deepEqual(control.publicCheckout,{ready:false,reason:'paused'});
+  }
+  for(const reason of ['setup','identity','preview']){
+    for(const mode of ['open','closed']){
+      const gate=orderAvailability({ready:false,reason},mode);
+      assert.equal(gate.checkoutEligible,false);
+      assert.equal(gate.publicCheckout.ready,false);
+    }
+  }
+});
+test('manager can identify opening and closing in all storefront languages',()=>{
+  const labels=['nl','en','fr','ar','ckb','kmr'].map(orderControlCopy);
+  assert.equal(new Set(labels.map(x=>x.enable)).size,6);
+  assert.ok(labels.every(x=>x.pause&&x.enable&&x.pause!==x.enable));
+  assert.equal(orderControlCopy('nl').enable,'Winkel openen');
+  assert.equal(orderControlCopy('nl').pause,'Winkel sluiten');
+});

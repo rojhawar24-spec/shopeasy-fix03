@@ -2848,6 +2848,11 @@ export async function createOrderAtomic({userId, email, guestAccessTokenHash=nul
   const tx = await db.transaction('write');
   try {
     if (await getRow('SELECT id FROM orders WHERE client_token=?',[clientToken],tx)) throw new Error('IDEMPOTENCY_EXISTS');
+    // Serialize a pause against new orders, without blocking parallel buyers.
+    // PostgreSQL holds the shared row lock until commit. SQLite already has
+    // its write lock here. Never touch the status of an existing order.
+    const intake=await getRow('SELECT value FROM settings WHERE key=?'+(isPostgresStaging?' FOR SHARE':''),['store_order_status'],tx);
+    if((intake?.value??(isPostgresPreview?'closed':'open'))!=='open')throw new Error('STORE_ORDERS_CLOSED');
     // Bind HTTP checkout to its current persisted cart and token, inside the
     // same write transaction as stock reservation and order creation.
     if(expectedCheckoutSession!==null){
