@@ -39,6 +39,7 @@ const ASSETS = new Set([
   "/js/checkout-auto-price-v1.js",
   "/js/checkout-studio.js",
   "/js/easy-photo-upload-v1.js",
+  "/js/home-arrivals.js",
   "/js/home-login.js",
   "/js/home-spotlight.js",
   "/js/i18n-ar.js",

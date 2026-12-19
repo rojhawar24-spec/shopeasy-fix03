@@ -54,9 +54,82 @@
 <% for(let copy=0;copy<(animateArrivals?2:1);copy++){ %>
 <div class="<%= staticArrivalGrid?'home-arrival-grid':'arrival-ribbon-group' %>" <% if(copy){ %>aria-hidden="true" data-arrival-copy<% } %>>
 <% newProducts.forEach(p=>{ const clothing=/clothing|apparel|fashion|kleding|vêtements|ملابس|جلوبەرگ/i.test(String(p.category_slug||'')+' '+String(p.category_name||'')); %>
-<a class="home-arrival-tile<%= clothing?' arrival-clothing':'' %>" href="/product/<%= encodeURIComponent(p.slug) %>" <% if(copy){ %>tabindex="-1"<% } %>>
+<a class="home-arrival-tile<%= clothing?' arrival-clothing':'' %>" href="/product/<%= encodeURIComponent(p.slug) %>" <% if(!copy){ %>data-second="<%= p.gallery_image_2 ? safeImageUrl(p.gallery_image_2,'') : '' %>" data-third="<%= p.gallery_image_3 ? safeImageUrl(p.gallery_image_3,'') : '' %>" data-summary="<%= String(p.short_description||p.description||'').trim().slice(0,320) %>"<% } %> <% if(copy){ %>tabindex="-1"<% } %>>
 <div class="home-arrival-media"><img src="<%= safeImageUrl(p.image_url) %>" data-fallback-src="/assets/product-placeholder.svg" alt="" width="800" height="800" loading="lazy" decoding="async"><% const ribbonDiscount=(typeof discountPercent==='function'?discountPercent(p):typeof app!=='undefined'&&typeof app.locals?.discountPercent==='function'?app.locals.discountPercent(p):0); const ribbonNew=true; if(ribbonDiscount>0||ribbonNew){ %><span class="se-ribbon-stack" dir="<%= ['ar','ckb','kmr'].includes(locale)?'rtl':'ltr' %>" role="group" aria-label="<%= pageText('Product highlights') %>"><% if(ribbonDiscount>0){ %><span class="se-product-ribbon se-ribbon-sale" dir="ltr" data-no-translate>-<%= ribbonDiscount %>%</span><% } %><% if(ribbonNew){ %><span class="se-product-ribbon se-ribbon-new" data-no-translate><%= pageText('NEW') %></span><% } %></span><% } %><div class="arrival-caption" dir="<%= arrivalTextDir %>"><strong class="arrival-name" dir="auto" data-no-translate><%= p.name %></strong><strong class="arrival-price" dir="auto"><%= formatPrice(effectivePrice(p),currency) %></strong></div></div></a>
-<% }) %></div><% } %><% if(!staticArrivalGrid){ %></div><% } %></div></section>
+<% }) %></div><% } %><% if(!staticArrivalGrid){ %></div><% } %></div>
+<%
+ const railCopy = ({
+   en:['Previous product','Next product','View product','Close','Photo','Select a product to see it up close.'],
+   nl:['Vorig product','Volgend product','Bekijk product','Sluiten','Foto','Kies een product om het van dichtbij te bekijken.'],
+   fr:['Produit précédent','Produit suivant','Voir le produit','Fermer','Photo','Sélectionnez un produit pour le voir de plus près.'],
+   ar:['المنتج السابق','المنتج التالي','عرض المنتج','إغلاق','صورة','اختر منتجًا لرؤيته عن قرب.'],
+   ckb:['بەرهەمی پێشوو','بەرهەمی داهاتوو','بینینی بەرهەم','داخستن','وێنە','بەرهەمێک هەڵبژێرە بۆ بینینی لە نزیکەوە.'],
+   kmr:['بەرهەمێ بەری','بەرهەمێ داهاتی','بەرهەمی ببینە','داخستن','وێنە','بەرهەمەکی هەلبژێرە دا ژ نێزیک ڤە ببینی.']
+ })[locale] || ['Previous product','Next product','View product','Close','Photo','Select a product to see it up close.'];
+%>
+<template data-rail-template>
+  <div class="rail-window" dir="<%= arrivalTextDir %>" data-no-translate>
+    <div class="rail-heading">
+      <span><%= pageText('JUST ADDED') %></span>
+      <h2 id="rail-title"><%= pageText('New in the shop') %></h2>
+    </div>
+    <% if(animateArrivals){ %>
+    <button class="rail-round rail-play" data-rail-play type="button" aria-label="<%= pageText('Pause animation') %>" data-start="<%= pageText('Resume animation') %>" data-stop="<%= pageText('Pause animation') %>">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6v12m6-12v12"/><path d="M7 5l11 7-11 7z"/></svg>
+    </button>
+    <% } %>
+    <div class="rail-stage" role="group" aria-labelledby="rail-title" aria-describedby="rail-hint">
+      <div class="rail-pole" aria-hidden="true"><i></i><i></i></div>
+      <div class="rail-track"></div>
+    </div>
+    <div class="rail-info">
+      <% if(newProducts.length>1){ %>
+      <button type="button" class="rail-round rail-back" data-rail-back aria-label="<%= railCopy[0] %>"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 5l-7 7 7 7"/></svg></button>
+      <% } %>
+      <div class="rail-focus" aria-live="off" aria-atomic="true">
+        <a class="rail-link" dir="auto"></a>
+        <span class="rail-amount"><bdi></bdi><small dir="ltr"></small></span>
+      </div>
+      <% if(newProducts.length>1){ %>
+      <button type="button" class="rail-round rail-forward" data-rail-forward aria-label="<%= railCopy[1] %>"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 5l7 7-7 7"/></svg></button>
+      <% } %>
+    </div>
+    <div class="rail-dots"></div>
+    <p id="rail-hint"><%= railCopy[5] %></p>
+    <a class="rail-all" href="/shop?sort=newest"><%= pageText('See all products →') %></a>
+    <dialog class="rail-detail" aria-labelledby="rail-product" data-photo="<%= railCopy[4] %>">
+      <button type="button" class="rail-round rail-close" data-rail-close autofocus aria-label="<%= railCopy[3] %>"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M6 18L18 6"/></svg></button>
+      <div class="rail-studio"><img alt="" width="800" height="800" data-fallback-src="/assets/product-placeholder.svg"></div>
+      <div class="rail-thumbs"></div>
+      <h3 id="rail-product" dir="auto"></h3>
+      <strong class="rail-cost" dir="auto"></strong>
+      <p class="rail-description" dir="auto"></p>
+      <a class="rail-open"><%= railCopy[2] %></a>
+    </dialog>
+  </div>
+</template>
+<template data-hanger-template>
+  <button type="button" class="rail-item" data-rail-item aria-haspopup="dialog">
+    <span class="rail-swing" aria-hidden="true">
+      <span class="rail-turn">
+        <svg viewBox="0 0 200 59" class="rail-hook" fill="none" stroke-linecap="round">
+          <path d="M100 38V0a8 8 0 1 1 14 5" stroke="#484e4c" stroke-width="4"/>
+          <path d="M99 38V0a8 8 0 1 1 14 5" stroke="#dfe4df" stroke-width="2"/>
+          <path d="M31 52Q70 38 94 32Q100 30 106 32Q130 38 169 52" stroke="#724426" stroke-width="11"/>
+          <path d="M31 51Q70 37 94 31Q100 29 106 31Q130 37 169 51" stroke="#c18350" stroke-width="10"/>
+          <path d="M31 49Q70 35 94 29Q100 27 106 29Q130 35 169 49" stroke="#f8c892" stroke-width="5"/>
+          <path d="M32 48Q75 33 94 28Q100 26 106 28Q128 34 167 48" stroke="#ffe0b6" stroke-width="1.6"/>
+        </svg>
+        <span class="rail-print">
+          <img alt="" width="800" height="800" draggable="false" loading="lazy" decoding="async" data-fallback-src="/assets/product-placeholder.svg">
+          <span class="rail-tag" dir="auto"></span>
+        </span>
+      </span>
+    </span>
+  </button>
+</template>
+</section>
+<script src="/js/home-arrivals.js?v=1<%= typeof assetRevision === 'string' ? assetRevision : '' %>" defer></script>
 <% } %>
 
 <% if (categories && categories.some(c=>!c.parent_id)) { const homeRoots=categories.filter(c=>!c.parent_id);

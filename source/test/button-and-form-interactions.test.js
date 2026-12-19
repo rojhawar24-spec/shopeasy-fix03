@@ -75,7 +75,15 @@ test('every non-submit button in EJS has a matching app.js interaction handler',
   const homeLoginJs = fs.readFileSync(path.join(root, 'public/js/home-login.js'), 'utf8');
   const cartStudioJs = fs.readFileSync(path.join(root, 'public/js/cart-studio.js'), 'utf8');
   const checkoutAutoJs = fs.readFileSync(path.join(root, 'public/js/checkout-auto-price-v1.js'), 'utf8');
+  const railControls = [
+  ["data-rail-play", "home-arrivals", "play"],
+  ["data-rail-forward", "home-arrivals", "next"],
+  ["data-rail-back", "home-arrivals", "back"],
+  ["data-rail-close", "home-arrivals", "closeDetail"],
+  ["data-rail-item", "home-arrivals", "button"]
+  ];
   const scopedHandlers = [
+  ...railControls,
   [
     "data-design-reset",
     "manager-content-easy",
@@ -173,6 +181,11 @@ test('every non-submit button in EJS has a matching app.js interaction handler',
   for(const [attribute,script] of [["data-design-reset","manager-content-easy"],["data-category-reset","manager-categories-easy"],["data-gallery-add","product-image-preview"],["data-gallery-clear","product-image-preview"],["data-home-category-left","category-scroll"],["data-home-category-right","category-scroll"],["data-manager-nav-toggle","manager-workspace-easy"],["data-manager-nav-clear","manager-workspace-easy"],["data-spotlight-toggle","home-spotlight"],["data-spotlight-prev","home-spotlight"],["data-spotlight-next","home-spotlight"],["data-spotlight-go","home-spotlight"],["data-record-reset","manager-content-easy"],["data-news-prev","product-news"],["data-news-toggle","product-news"],["data-news-next","product-news"],["data-shop-category-left","shop-category-nav"],["data-shop-category-right","shop-category-nav"]]){
     assert.ok(scopedSources[script].includes('['+attribute+']'),attribute+' is selected by '+script);
     assert.ok(fs.readFileSync(path.join(viewsRoot,'partials/footer.ejs'),'utf8').includes('/js/'+script+'.js?v='),script+' must be loaded by the shell');
+  }
+  const home = fs.readFileSync(path.join(viewsRoot, 'home.ejs'), 'utf8');
+  for(const [attribute,script] of railControls){
+    assert.ok(home.includes(attribute) && home.includes('/js/'+script+'.js?v='));
+    assert.ok(scopedSources[script].includes('['+attribute+']'),attribute+' is selected by '+script);
   }
   const handlers = [
     ...scopedHandlers,
