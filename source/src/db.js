@@ -2302,19 +2302,26 @@ export async function deleteGdprCustomerData(identity,{actorUserId,mode='delete'
     throw error;
   }
 }
-export async function listOrders({limit=100,offset=0,search='',status=''}={}) {
+// Cancelled historical simulations are retained for audit by exact order ID.
+// Keep pending records visible for cancellation and never hide ordinary returns.
+function orderListFilter(search,status){
   const conditions=[]; const params={};
+  conditions.push("(o.status<>'cancelled' OR substr(COALESCE(o.customer_note,''),1,@prefixLength)<>@testPrefix OR CAST(o.id AS TEXT)=@auditId)");
+  params.auditId=String(search||'');
+  params.prefixLength=TEST_ORDER_PREFIX.length;
+  params.testPrefix=TEST_ORDER_PREFIX;
   if(search){conditions.push("(CAST(o.id AS TEXT)=@search OR o.shipping_name LIKE @likeSearch ESCAPE '!' OR o.email LIKE @likeSearch ESCAPE '!' OR o.payment_reference LIKE @likeSearch ESCAPE '!')");params.search=search;params.likeSearch=`%${escapeLike(search)}%`;}
   if(status && ['pending','paid','processing','shipped','completed','cancelled'].includes(status)){conditions.push('o.status=@status');params.status=status;}
   const where=conditions.length?`WHERE ${conditions.join(' AND ')}`:'';
+  return {where,params};
+}
+export async function listOrders({limit=100,offset=0,search='',status=''}={}) {
+  const {where,params}=orderListFilter(search,status);
   params.limit=Math.min(Math.max(Number(limit)||100,1),200); params.offset=Math.max(Number(offset)||0,0);
   return getRows(`SELECT o.*, u.email AS account_email FROM orders o LEFT JOIN users u ON u.id=o.user_id ${where} ORDER BY o.created_at DESC LIMIT @limit OFFSET @offset`,params);
 }
 export async function countOrders({search='',status=''}={}) {
-  const conditions=[]; const params={};
-  if(search){conditions.push("(CAST(o.id AS TEXT)=@search OR o.shipping_name LIKE @likeSearch ESCAPE '!' OR o.email LIKE @likeSearch ESCAPE '!' OR o.payment_reference LIKE @likeSearch ESCAPE '!')");params.search=search;params.likeSearch=`%${escapeLike(search)}%`;}
-  if(status && ['pending','paid','processing','shipped','completed','cancelled'].includes(status)){conditions.push('o.status=@status');params.status=status;}
-  const where=conditions.length?`WHERE ${conditions.join(' AND ')}`:'';
+  const {where,params}=orderListFilter(search,status);
   return Number((await getRow(`SELECT COUNT(*) AS c FROM orders o ${where}`,params)).c||0);
 }
 export async function getOrderByClientToken(token) { return getRow('SELECT * FROM orders WHERE client_token=?',[token]); }
@@ -2785,8 +2792,14 @@ export async function processOrderReturn({returnId,action,managerUserId,note='',
   }catch(error){try{await tx.rollback();}catch{}throw error;}
 }
 
-export async function listUserOrders(userId, limit=20, offset=0) { return getRows('SELECT * FROM orders WHERE user_id=? ORDER BY created_at DESC LIMIT ? OFFSET ?',[userId, Math.min(Math.max(Number(limit)||20,1),50), Math.max(0,Math.floor(Number(offset)||0))]); }
-export async function countUserOrders(userId) { return Number((await getRow('SELECT COUNT(*) AS c FROM orders WHERE user_id=?',[userId])).c||0); }
+const USER_ORDER_FILTER="user_id=? AND (status<>'cancelled' OR substr(COALESCE(customer_note,''),1,?)<>?)";
+export async function listUserOrders(userId, limit=20, offset=0) {
+  return getRows(`SELECT * FROM orders WHERE ${USER_ORDER_FILTER} ORDER BY created_at DESC LIMIT ? OFFSET ?`,
+    [userId,TEST_ORDER_PREFIX.length,TEST_ORDER_PREFIX,Math.min(Math.max(Number(limit)||20,1),50),Math.max(0,Math.floor(Number(offset)||0))]);
+}
+export async function countUserOrders(userId) {
+  return Number((await getRow(`SELECT COUNT(*) AS c FROM orders WHERE ${USER_ORDER_FILTER}`,[userId,TEST_ORDER_PREFIX.length,TEST_ORDER_PREFIX])).c||0);
+}
 
 export function baseEffectivePrice(product, now = new Date()) {
   const nowMs = now.getTime();

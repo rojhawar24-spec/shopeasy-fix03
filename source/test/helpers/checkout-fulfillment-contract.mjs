@@ -44,7 +44,24 @@ export async function verifyCheckoutFulfillmentContract(store,run){
   await run("UPDATE orders SET status='pending',payment_reference=NULL WHERE id=?",[testResult.orderId]);
   assert.equal(Number((await store.getProductById(productId)).reserved_stock),1);
   for(const status of ['processing','shipped','completed'])assert.equal(await store.setOrderStatus(testResult.orderId,status,managerId),false);
+  const containsTestOrder=rows=>rows.some(row=>Number(row.id)===Number(testResult.orderId));
+  assert.ok(containsTestOrder(await store.listOrders({status:'pending'})));
+  const priorCount=await store.countOrders();
+  const priorAccountCount=await store.countUserOrders(managerId);
   assert.equal(await store.setOrderStatus(testResult.orderId,'cancelled',managerId),true);
+  assert.equal(await store.countOrders(),priorCount-1);
+  assert.equal(containsTestOrder(await store.listOrders()),false);
+  assert.equal(containsTestOrder(await store.listOrders({status:'cancelled'})),false);
+  assert.equal(containsTestOrder(await store.listOrders({search:'Fixture buyer'})),false);
+  assert.equal(containsTestOrder(await store.listOrders({search:String(testResult.orderId)})),true);
+  assert.equal(await store.countUserOrders(managerId),priorAccountCount-1);
+  assert.equal(containsTestOrder(await store.listUserOrders(managerId)),false);
+  assert.equal(isTestOrder(await store.getOrder(testResult.orderId)),true);
+  // A cancelled customer purchase remains part of the order history.
+  await run('UPDATE orders SET customer_note=? WHERE id=?',['Normal order',testResult.orderId]);
+  assert.ok(containsTestOrder(await store.listOrders({status:'cancelled'})));
+  assert.ok(containsTestOrder(await store.listUserOrders(managerId)));
+  await run('UPDATE orders SET customer_note=? WHERE id=?',[testOrderNote('Archived'),testResult.orderId]);
   let p=await store.getProductById(productId);assert.equal(Number(p.stock),3);assert.equal(Number(p.reserved_stock),0);
   const ordinary=await store.createOrderAtomic({...base,clientToken:'fulfillment-ci-token-ordinary-001',customerNote:'Normal order'});
   assert.equal(isTestOrder(await store.getOrder(ordinary.orderId)),false);

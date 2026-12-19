@@ -11,7 +11,13 @@ test('order list has status links, customer names and safe management links',()=
  assert.match(view,/o.shipping_name/);
  assert.match(view,/Cancellation requested/);
  assert.match(view,/href="\/admin\/orders\/<%= o.id %>"/);
- assert.equal((db.match(/o.shipping_name LIKE @likeSearch/g)||[]).length,2);
+ const filter=db.slice(db.indexOf('function orderListFilter('),db.indexOf('export async function listOrders('));
+ assert.match(filter,/o\.shipping_name LIKE @likeSearch/);
+ for(const fn of ['listOrders','countOrders']){
+   const start=db.indexOf('export async function '+fn+'(');
+   assert.ok(start>=0);
+   assert.match(db.slice(start,db.indexOf('\n}',start)),/const \{where,params\}=orderListFilter\(search,status\)/);
+ }
 });
 test('shared summary shows recorded data rather than treating a test or incomplete order as paid',()=>{
  const template=read('views/partials/manager-order-summary.ejs');
