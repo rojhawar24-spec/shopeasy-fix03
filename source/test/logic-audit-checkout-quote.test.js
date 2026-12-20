@@ -5,7 +5,7 @@ import vm from 'node:vm';
 const read=file=>fs.readFileSync(new URL('../'+file,import.meta.url),'utf8');
 const code=read('public/js/checkout-auto-price-v1.js');
 const server=read('src/server.js'),view=read('views/checkout.ejs');
-function fixture(){
+function fixture(withCard=false){
  const element=(textContent='')=>({textContent,hidden:false,disabled:false,dataset:{},listeners:{},addEventListener(name,fn){this.listeners[name]=fn;}});
  const row=(name)=>{const span=element(name),strong=element('old');return Object.assign(element(),{dataset:{label:name,included:'Tax included',added:'Tax added'},querySelector:s=>s==='span'?span:strong});};
  const rows={'[data-checkout-subtotal]':row('Subtotal'),'.summary-row.total':row('Total'),'[data-checkout-shipping]':row('Shipping'),'[data-checkout-tax]':row('Tax'),'[data-checkout-automatic-discount]':row('Automatic'),'[data-checkout-coupon-discount]':row('Coupon'),'[data-checkout-bundle-discount]':row('Bundle')};
@@ -14,17 +14,52 @@ function fixture(){
  label.dataset.finalLabel='Order';button.querySelector=s=>s.includes('label')?label:amount;
  const field=(name,value)=>Object.assign(element(),{name,value});
  const elements={shippingCountry:field('shippingCountry','Belgium'),shippingCity:field('shippingCity','Hasselt'),shippingPostalCode:field('shippingPostalCode','3500'),_csrf:field('_csrf','token'),pricingQuoteId:field('pricingQuoteId','')};
- const form=Object.assign(element(),{elements,dataset:{cartFingerprint:'initial'},querySelector:s=>s.includes('retry')?retry:s==='fieldset.payment-method-options'?null:button});
+ const nextStep=element('Review on the next step'),security=element(),radio=Object.assign(element(),{checked:true,dispatchEvent(){}});
+ const option=Object.assign(element(),{querySelector:s=>s==='input'?radio:null});
+ const methods={querySelector:s=>({'[data-card-option]':option,'#payment-security-note':security})[s],setAttribute(){},removeAttribute(){}};
+ const form=Object.assign(element(),{elements,dataset:{cartFingerprint:'initial'},querySelector:s=>({
+  '.checkout-place-order':button,'[data-checkout-price-retry]':retry,
+  '.checkout-review-actions [data-checkout-estimate]':nextStep,'fieldset.payment-method-options':withCard?methods:null
+ })[s]});
  const timers=new Map();let id=0,request,redirect;
  const context={document:{documentElement:{lang:'en'},querySelector:s=>s.startsWith('form')?form:s.includes('summary')?summary:note,getElementById:()=>status},window:{addEventListener(){},location:{assign:url=>redirect=url}},URLSearchParams,AbortController,Date,
  setTimeout(fn,ms){timers.set(++id,{fn,ms});return id;},clearTimeout(n){timers.delete(n);},fetch(url,options){return new Promise((resolve,reject)=>{request={resolve,reject,options};options.signal.addEventListener('abort',()=>reject(Error('aborted')),{once:true});});}};
- vm.runInNewContext(code,context);
+ vm.runInNewContext(code,{...context,Event});
  const flush=async()=>{for(let i=0;i<20;i++)await Promise.resolve();};
  const tick=async ms=>{const entry=[...timers].find(([,t])=>t.ms===ms);assert.ok(entry,'timer '+ms);timers.delete(entry[0]);entry[1].fn();await flush();};
  const data={quoteId:'q1',cartFingerprint:'initial',total:'€ 24',shipping:'€ 4',subtotal:'€ 20',taxRate:'21.00',taxIncluded:true,tax:'€ 3',automaticDiscount:'€ 0',discount:'€ 0',bundleDiscount:'€ 0'};
  const respond=async patch=>{request.resolve({ok:true,json:async()=>({...data,...patch})});await flush();};
- return {button,label,amount,status,retry,note,rows,elements,form,tick,respond,flush,get request(){return request;},get redirect(){return redirect;}};
+ return {button,label,amount,status,retry,note,rows,elements,form,nextStep,option,radio,security,tick,respond,flush,get request(){return request;},get redirect(){return redirect;}};
 }
+test('an inline quote shows the final action without promising another review step',async()=>{
+ const f=fixture();
+ assert.equal(f.nextStep.hidden,true);
+ await f.tick(350);await f.respond({});
+ assert.equal(f.nextStep.hidden,true);assert.equal(f.label.textContent,'Order');
+ assert.equal(f.amount.textContent,'€ 24');assert.equal(f.button.disabled,false);
+});
+test('recalculation hides the card until confirmed and revokes an unavailable selection',async()=>{
+ const f=fixture(true);
+ assert.ok(f.option.hidden&&f.radio.disabled&&f.security.hidden);
+ await f.tick(350);await f.respond({cardAvailable:true});
+ assert.equal(f.option.hidden,false);assert.equal(f.radio.disabled,false);assert.equal(f.radio.checked,true);
+ f.elements.shippingCity.value='Brussels';f.elements.shippingCity.listeners.input();
+ assert.ok(f.option.hidden&&f.radio.disabled&&f.security.hidden);
+ await f.tick(350);await f.respond({cardAvailable:false});
+ assert.ok(f.option.hidden&&f.radio.disabled&&f.security.hidden);assert.equal(f.radio.checked,false);
+ assert.equal(f.button.disabled,false);
+});
+test('blurring an already priced field keeps the first click and unseen autofill requires a new quote',async()=>{
+ const f=fixture();await f.tick(350);await f.respond({});
+ f.elements.shippingPostalCode.listeners.change();
+ assert.equal(f.button.disabled,false);assert.equal(f.elements.pricingQuoteId.value,'q1');
+ let blocked=false;
+ const event={preventDefault(){blocked=true;},stopImmediatePropagation(){}};
+ f.form.listeners.submit(event);assert.equal(blocked,false);
+ f.elements.shippingPostalCode.value='1000';
+ f.form.listeners.submit(event);assert.equal(blocked,true);
+ assert.equal(f.button.disabled,true);assert.equal(f.elements.pricingQuoteId.value,'');
+});
 test('destination change invalidates every old final destination amount before a replacement quote',async()=>{
  const f=fixture();assert.equal(f.rows['.summary-row.total'].querySelector('strong').textContent,'—');
  await f.tick(350);await f.respond({});assert.equal(f.button.disabled,false);assert.equal(f.elements.pricingQuoteId.value,'q1');

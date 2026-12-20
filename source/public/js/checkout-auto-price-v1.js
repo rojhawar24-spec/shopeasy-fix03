@@ -18,6 +18,9 @@ const reviewCopy={
 const summary=document.querySelector('.checkout-summary-v5');
 const fingerprint=form.dataset.cartFingerprint;
 if(!summary||!fingerprint||fields.some(f=>!f))return;
+// This form gets the final quote inline. Only the non-JS flow has a separate review step.
+const nextStep=form.querySelector('.checkout-review-actions [data-checkout-estimate]');
+if(nextStep)nextStep.hidden=true;
 const finalLabel=label.dataset.finalLabel,priceNote=document.querySelector('.checkout-price-note span');
 const subtotalRow=summary.querySelector('[data-checkout-subtotal]');
 const totalRow=summary.querySelector('.summary-row.total');
@@ -29,11 +32,12 @@ const discounts=[
  ['[data-checkout-bundle-discount]','bundleDiscount']
 ].map(([selector,field])=>[summary.querySelector(selector),field]);
 const retryLabel=retry?.textContent||'';
-let timer,version=0,queue=Promise.resolve(),validUntil=0,reviewRequired=false;
+let timer,version=0,queue=Promise.resolve(),validUntil=0,reviewRequired=false,quotedDestination=null;
 const key=()=>fields.map(f=>f.value.trim()).join('\u001f');
+const quoteIsCurrent=()=>Boolean(quote.value)&&Date.now()<validUntil&&key()===quotedDestination;
 const setAmount=(row,value)=>{const el=row?.querySelector('strong');if(el)el.textContent=value;};
 const setLabel=(row,value)=>{const el=row?.querySelector('span');if(el)el.textContent=value;};
-function updateCard(data){
+function updateCard(data,calculating=false){
  const methods=form.querySelector('fieldset.payment-method-options');
  if(!methods)return;
  const template=methods.querySelector('template[data-quoted-method]');
@@ -44,7 +48,7 @@ function updateCard(data){
  const radio=option.querySelector('input');
  const brand=option.querySelector('[data-bancontact]');
  if(brand)brand.hidden=!data.bancontactAvailable;
- if(!available&&radio.checked)radio.checked=false;
+ if(!available&&!calculating&&radio.checked)radio.checked=false;
  radio.disabled=!available;
  option.hidden=!available;
  methods.querySelector('#payment-security-note').hidden=!available;
@@ -54,6 +58,8 @@ function updateCard(data){
 }
 function invalidate(){
  quote.value='';validUntil=0;button.disabled=true;label.textContent=words[0];amount.textContent='';
+ // Keep the user's choice while editing, but never offer it on an unverified amount.
+ updateCard({},true);
  // A previous destination's amounts must never remain labelled "final".
  setAmount(totalRow,'—');setLabel(totalRow,totalRow?.dataset.label||words[3]);
  setAmount(shippingRow,'—');setLabel(shippingRow,shippingRow?.dataset.label||'');
@@ -103,14 +109,16 @@ function schedule(){
    setLabel(totalRow,words[3]);setAmount(totalRow,data.total);
    if(priceNote)priceNote.textContent=(data.taxRate===null?'':(data.taxIncluded?taxRow?.dataset.included:taxRow?.dataset.added)+' '+displayedRate+'% · ')+words[3]+': '+data.total;
    updateCard(data);
-   label.textContent=finalLabel;amount.textContent=data.total;quote.value=data.quoteId;validUntil=Date.now()+14*60*1000;
+   label.textContent=finalLabel;amount.textContent=data.total;quote.value=data.quoteId;quotedDestination=snapshot;validUntil=Date.now()+14*60*1000;
    status.textContent=words[3]+': '+data.total;button.disabled=false;
   }catch(e){if(current===version){status.textContent=words[2];if(priceNote)priceNote.textContent=words[2];button.disabled=true;if(retry)retry.hidden=false;}}
   finally{clearTimeout(timeout);}
  });},350);
 }
-fields.forEach(f=>{f.addEventListener('input',schedule);f.addEventListener('change',schedule);});
-form.addEventListener('submit',e=>{if(reviewRequired||!quote.value||Date.now()>=validUntil){e.preventDefault();e.stopImmediatePropagation();if(!reviewRequired)schedule();}},true);
+// A change on blur after a successful input quote must not swallow the first click.
+const destinationChanged=()=>{if(!quoteIsCurrent())schedule();};
+fields.forEach(f=>{f.addEventListener('input',destinationChanged);f.addEventListener('change',destinationChanged);});
+form.addEventListener('submit',e=>{if(reviewRequired||!quoteIsCurrent()){e.preventDefault();e.stopImmediatePropagation();if(!reviewRequired)schedule();}},true);
 retry?.addEventListener('click',()=>{if(reviewRequired){window.location.assign('/cart');return;}schedule();});
 window.addEventListener('pageshow',schedule);
 schedule();
