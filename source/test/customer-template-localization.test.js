@@ -1,3 +1,4 @@
+import { renderOrderTracking } from '../src/order-ui.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -7,7 +8,7 @@ import { customerText } from '../src/customer-page-copy.js';
 function render(view, data={}, locale='en') {
   const source=fs.readFileSync(new URL(`../views/${view}.ejs`,import.meta.url),'utf8');
   return ejs.render(source, {
-    include:partial=>partial==='partials/order-tracker'?render(partial,data,locale):'', locale, customerText:(value,parameters)=>customerText(locale,value,parameters),
+    renderOrderTracking, include:partial=>partial==='partials/order-tracker'?render(partial,data,locale):'', locale, customerText:(value,parameters)=>customerText(locale,value,parameters),
     csrf:'test-form-token', storeTimeZone:'UTC',
     formatDateTimeDisplay:value=>value, formatRelativeTime:()=>'',
     formatPrice:value=>String(value), safeImageUrl:value=>value, ...data

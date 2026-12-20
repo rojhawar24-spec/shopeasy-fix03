@@ -1,0 +1,6 @@
+/* Only the order components use Tailwind. Preserve the storefront cascade and resets. */
+@theme inline prefix(es) {
+  --color-primary: var(--track-accent);
+  --color-muted-foreground: var(--track-muted);
+}
+@tailwind utilities;

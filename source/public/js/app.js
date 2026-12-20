@@ -1439,7 +1439,10 @@
       locked=false;
       if (!control) return;
       control.disabled=originallyDisabled;
-      control.replaceChildren(...originalNodes);
+      if (control.hasAttribute?.('data-order-taxi')) {
+        control.removeAttribute('aria-busy');
+        control.querySelector('.taxi-busy').textContent='';
+      } else control.replaceChildren(...originalNodes);
       control=null;
     };
     form.addEventListener('submit', event => {
@@ -1452,7 +1455,15 @@
         originalNodes=Array.from(control.childNodes);
         control.disabled=true;
         const lang=String(document.documentElement.lang||'en').split('-')[0];
-        control.textContent={nl:'Bestelling wordt geplaatst…',ckb:'داواکاری دادەنرێت…',ar:'جارٍ إرسال الطلب…',fr:'Commande en cours…'}[lang]||'Placing order…';
+        const placing={nl:'Bestelling wordt geplaatst…',ckb:'داواکاری دادەنرێت…',kmr:'داخازى دهێتە هنارتن…',ar:'جارٍ إرسال الطلب…',fr:'Commande en cours…'}[lang]||'Placing order…';
+        if (control.hasAttribute?.('data-order-taxi')) {
+          const label=control.querySelector('.checkout-place-label');
+          const isOrder=label.textContent.trim()===label.dataset.finalLabel;
+          if (isOrder) {
+            control.setAttribute('aria-busy','true');
+            control.querySelector('.taxi-busy').textContent=placing;
+          }
+        } else if (form.elements?.checkoutIntent?.value!=='estimate') control.textContent=placing;
       }
       queueMicrotask(() => { if (event.defaultPrevented) restoreSubmit(); });
     });

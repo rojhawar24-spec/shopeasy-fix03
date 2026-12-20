@@ -1,19 +1,19 @@
 # Third-party dependency inventory — ShopEasy R28 candidate
 
-**Inventory date:** 2026-11-28 (locked metadata updated; notice evidence review remains open)  
+**Inventory date:** 2026-12-20 (locked metadata updated; notice evidence review remains open)
 **Source:** current exact `package-lock.json` plus version-bound source/notice records in `third-party/provenance.json`.  
-**Scope:** all 121 locked `node_modules` entries, including optional native platforms and the separately classified local first-party alias. Counts and metadata are inventory evidence, not a legal certification or an effective commercial grant.
+**Scope:** all 131 locked `node_modules` entries, including optional native platforms and the separately classified local first-party alias. Counts and metadata are inventory evidence, not a legal certification or an effective commercial grant.
 
 ## Summary
 
-- Locked package entries: **121**.
-- External third-party entries: **120**; 106 previously registered, plus 14 PostgreSQL-related entries with full version-matched notice evidence captured from clean Linux CI installation. Native entries use the documented companion mapping and remain subject to the nine open embedded-component gates.
+- Locked package entries: **131**.
+- External third-party entries: **130**. The 120 existing dependencies are joined by ten order UI packages with notices from their pinned npm distributions. Native entries use the documented companion mapping and remain subject to the nine open embedded-component gates.
 - First-party local entries: **1**, private/UNLICENSED with existing rights **UNKNOWN**.
 - External lock metadata `Apache-2.0`: **4** entries.
 - External lock metadata `BSD-2-Clause`: **1** entries.
 - External lock metadata `BSD-3-Clause`: **3** entries.
-- External lock metadata `ISC`: **6** entries.
-- External lock metadata `MIT`: **104** entries.
+- External lock metadata `ISC`: **7** entries.
+- External lock metadata `MIT`: **113** entries.
 - External lock metadata `NOASSERTION`: **2** entries.
 - Native optional package entries with open embedded-component review: **9**.
 - The source ZIP excludes installed `node_modules`; use `npm ci`. Preserve applicable copyright/license/NOTICE texts when redistributing dependency code.
@@ -61,6 +61,8 @@ The installed alias `promise-limit` links to newly authored `@shopeasy/task-limi
 | `@libsql/win32-x64-msvc` | `node_modules/@libsql/win32-x64-msvc` | `0.5.29` | MIT | yes | [https://registry.npmjs.org/@libsql/win32-x64-msvc/-/win32-x64-msvc-0.5.29.tgz](https://registry.npmjs.org/@libsql/win32-x64-msvc/-/win32-x64-msvc-0.5.29.tgz) |
 | `@neon-rs/load` | `node_modules/@neon-rs/load` | `0.0.4` | MIT | no | [https://registry.npmjs.org/@neon-rs/load/-/load-0.0.4.tgz](https://registry.npmjs.org/@neon-rs/load/-/load-0.0.4.tgz) |
 | `@types/node` | `node_modules/@types/node` | `26.6.3` | MIT | no | [https://registry.npmjs.org/@types/node/-/node-26.6.3.tgz](https://registry.npmjs.org/@types/node/-/node-26.6.3.tgz) |
+| `@types/react` | `node_modules/@types/react` | `19.3.4` | MIT | no | [https://registry.npmjs.org/@types/react/-/react-19.3.4.tgz](https://registry.npmjs.org/@types/react/-/react-19.3.4.tgz) |
+| `@types/react-dom` | `node_modules/@types/react-dom` | `19.3.0` | MIT | no | [https://registry.npmjs.org/@types/react-dom/-/react-dom-19.3.0.tgz](https://registry.npmjs.org/@types/react-dom/-/react-dom-19.3.0.tgz) |
 | `@types/ws` | `node_modules/@types/ws` | `8.18.2` | MIT | no | [https://registry.npmjs.org/@types/ws/-/ws-8.18.2.tgz](https://registry.npmjs.org/@types/ws/-/ws-8.18.2.tgz) |
 | `accepts` | `node_modules/accepts` | `2.0.0` | MIT | no | [https://registry.npmjs.org/accepts/-/accepts-2.0.0.tgz](https://registry.npmjs.org/accepts/-/accepts-2.0.0.tgz) |
 | `append-field` | `node_modules/append-field` | `1.0.0` | MIT | no | [https://registry.npmjs.org/append-field/-/append-field-1.0.0.tgz](https://registry.npmjs.org/append-field/-/append-field-1.0.0.tgz) |
@@ -70,11 +72,13 @@ The installed alias `promise-limit` links to newly authored `@shopeasy/task-limi
 | `call-bind-apply-helpers` | `node_modules/call-bind-apply-helpers` | `1.0.2` | MIT | no | [https://registry.npmjs.org/call-bind-apply-helpers/-/call-bind-apply-helpers-1.0.2.tgz](https://registry.npmjs.org/call-bind-apply-helpers/-/call-bind-apply-helpers-1.0.2.tgz) |
 | `call-bound` | `node_modules/call-bound` | `1.0.4` | MIT | no | [https://registry.npmjs.org/call-bound/-/call-bound-1.0.4.tgz](https://registry.npmjs.org/call-bound/-/call-bound-1.0.4.tgz) |
 | `clean-css` | `node_modules/clean-css` | `5.3.3` | MIT | no | [https://registry.npmjs.org/clean-css/-/clean-css-5.3.3.tgz](https://registry.npmjs.org/clean-css/-/clean-css-5.3.3.tgz) |
+| `clsx` | `node_modules/clsx` | `2.1.1` | MIT | no | [https://registry.npmjs.org/clsx/-/clsx-2.1.1.tgz](https://registry.npmjs.org/clsx/-/clsx-2.1.1.tgz) |
 | `content-disposition` | `node_modules/content-disposition` | `2.0.1` | MIT | no | [https://registry.npmjs.org/content-disposition/-/content-disposition-2.0.1.tgz](https://registry.npmjs.org/content-disposition/-/content-disposition-2.0.1.tgz) |
 | `content-type` | `node_modules/content-type` | `2.1.0` | MIT | no | [https://registry.npmjs.org/content-type/-/content-type-2.1.0.tgz](https://registry.npmjs.org/content-type/-/content-type-2.1.0.tgz) |
 | `cookie` | `node_modules/cookie` | `0.7.2` | MIT | no | [https://registry.npmjs.org/cookie/-/cookie-0.7.2.tgz](https://registry.npmjs.org/cookie/-/cookie-0.7.2.tgz) |
 | `cookie-parser` | `node_modules/cookie-parser` | `1.4.7` | MIT | no | [https://registry.npmjs.org/cookie-parser/-/cookie-parser-1.4.7.tgz](https://registry.npmjs.org/cookie-parser/-/cookie-parser-1.4.7.tgz) |
 | `cookie-signature` | `node_modules/cookie-signature` | `1.0.6` | MIT | no | [https://registry.npmjs.org/cookie-signature/-/cookie-signature-1.0.6.tgz](https://registry.npmjs.org/cookie-signature/-/cookie-signature-1.0.6.tgz) |
+| `csstype` | `node_modules/csstype` | `3.2.4` | MIT | no | [https://registry.npmjs.org/csstype/-/csstype-3.2.4.tgz](https://registry.npmjs.org/csstype/-/csstype-3.2.4.tgz) |
 | `debug` | `node_modules/debug` | `4.4.3` | MIT | no | [https://registry.npmjs.org/debug/-/debug-4.4.3.tgz](https://registry.npmjs.org/debug/-/debug-4.4.3.tgz) |
 | `depd` | `node_modules/depd` | `2.0.0` | MIT | no | [https://registry.npmjs.org/depd/-/depd-2.0.0.tgz](https://registry.npmjs.org/depd/-/depd-2.0.0.tgz) |
 | `detect-libc` | `node_modules/detect-libc` | `2.0.2` | Apache-2.0 | no | [https://registry.npmjs.org/detect-libc/-/detect-libc-2.0.2.tgz](https://registry.npmjs.org/detect-libc/-/detect-libc-2.0.2.tgz) |
@@ -110,6 +114,7 @@ The installed alias `promise-limit` links to newly authored `@shopeasy/task-limi
 | `js-base64` | `node_modules/js-base64` | `3.9.4` | BSD-3-Clause | no | [https://registry.npmjs.org/js-base64/-/js-base64-3.9.4.tgz](https://registry.npmjs.org/js-base64/-/js-base64-3.9.4.tgz) |
 | `jsqr` | `node_modules/jsqr` | `1.4.0` | Apache-2.0 | no | [https://registry.npmjs.org/jsqr/-/jsqr-1.4.0.tgz](https://registry.npmjs.org/jsqr/-/jsqr-1.4.0.tgz) |
 | `libsql` | `node_modules/libsql` | `0.5.29` | MIT | no | [https://registry.npmjs.org/libsql/-/libsql-0.5.29.tgz](https://registry.npmjs.org/libsql/-/libsql-0.5.29.tgz) |
+| `lucide-react` | `node_modules/lucide-react` | `1.94.0` | ISC | no | [https://registry.npmjs.org/lucide-react/-/lucide-react-1.94.0.tgz](https://registry.npmjs.org/lucide-react/-/lucide-react-1.94.0.tgz) |
 | `math-intrinsics` | `node_modules/math-intrinsics` | `1.1.0` | MIT | no | [https://registry.npmjs.org/math-intrinsics/-/math-intrinsics-1.1.0.tgz](https://registry.npmjs.org/math-intrinsics/-/math-intrinsics-1.1.0.tgz) |
 | `media-typer` | `node_modules/media-typer` | `1.1.1` | MIT | no | [https://registry.npmjs.org/media-typer/-/media-typer-1.1.1.tgz](https://registry.npmjs.org/media-typer/-/media-typer-1.1.1.tgz) |
 | `merge-descriptors` | `node_modules/merge-descriptors` | `2.0.0` | MIT | no | [https://registry.npmjs.org/merge-descriptors/-/merge-descriptors-2.0.0.tgz](https://registry.npmjs.org/merge-descriptors/-/merge-descriptors-2.0.0.tgz) |
@@ -120,6 +125,11 @@ The installed alias `promise-limit` links to newly authored `@shopeasy/task-limi
 | `media-typer` | `node_modules/multer/node_modules/media-typer` | `0.3.0` | MIT | no | [https://registry.npmjs.org/media-typer/-/media-typer-0.3.0.tgz](https://registry.npmjs.org/media-typer/-/media-typer-0.3.0.tgz) |
 | `mime-db` | `node_modules/multer/node_modules/mime-db` | `1.52.0` | MIT | no | [https://registry.npmjs.org/mime-db/-/mime-db-1.52.0.tgz](https://registry.npmjs.org/mime-db/-/mime-db-1.52.0.tgz) |
 | `mime-types` | `node_modules/multer/node_modules/mime-types` | `2.1.35` | MIT | no | [https://registry.npmjs.org/mime-types/-/mime-types-2.1.35.tgz](https://registry.npmjs.org/mime-types/-/mime-types-2.1.35.tgz) |
+| `react` | `node_modules/react` | `19.3.1` | MIT | no | [https://registry.npmjs.org/react/-/react-19.3.1.tgz](https://registry.npmjs.org/react/-/react-19.3.1.tgz) |
+| `react-dom` | `node_modules/react-dom` | `19.3.1` | MIT | no | [https://registry.npmjs.org/react-dom/-/react-dom-19.3.1.tgz](https://registry.npmjs.org/react-dom/-/react-dom-19.3.1.tgz) |
+| `scheduler` | `node_modules/scheduler` | `0.28.0` | MIT | no | [https://registry.npmjs.org/scheduler/-/scheduler-0.28.0.tgz](https://registry.npmjs.org/scheduler/-/scheduler-0.28.0.tgz) |
+| `tailwind-merge` | `node_modules/tailwind-merge` | `3.7.3` | MIT | no | [https://registry.npmjs.org/tailwind-merge/-/tailwind-merge-3.7.3.tgz](https://registry.npmjs.org/tailwind-merge/-/tailwind-merge-3.7.3.tgz) |
+| `tailwindcss` | `node_modules/tailwindcss` | `4.3.5` | MIT | no | [https://registry.npmjs.org/tailwindcss/-/tailwindcss-4.3.5.tgz](https://registry.npmjs.org/tailwindcss/-/tailwindcss-4.3.5.tgz) |
 | `type-is` | `node_modules/multer/node_modules/type-is` | `1.6.18` | MIT | no | [https://registry.npmjs.org/type-is/-/type-is-1.6.18.tgz](https://registry.npmjs.org/type-is/-/type-is-1.6.18.tgz) |
 | `negotiator` | `node_modules/negotiator` | `1.1.0` | MIT | no | [https://registry.npmjs.org/negotiator/-/negotiator-1.1.0.tgz](https://registry.npmjs.org/negotiator/-/negotiator-1.1.0.tgz) |
 | `object-inspect` | `node_modules/object-inspect` | `1.13.4` | MIT | no | [https://registry.npmjs.org/object-inspect/-/object-inspect-1.13.4.tgz](https://registry.npmjs.org/object-inspect/-/object-inspect-1.13.4.tgz) |

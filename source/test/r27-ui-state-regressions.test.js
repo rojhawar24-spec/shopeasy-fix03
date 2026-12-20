@@ -107,3 +107,38 @@ for(const [file,locale] of [['i18n.js','ckb'],['i18n-ckb.js','ckb'],['i18n-ar.js
     }
   });
 }
+
+test('taxi animates only for a valid final submit, preserves the price and has no timed success state',async()=>{
+  const {form,show}=setup({},'nl-BE');
+  const label={textContent:'Review',dataset:{finalLabel:'Bestellen'}};
+  const busy={textContent:''},attributes=new Map();
+  const control=form.control;
+  Object.assign(control,{
+    hasAttribute:key=>key==='data-order-taxi',
+    setAttribute:(key,value)=>attributes.set(key,value),
+    removeAttribute:key=>attributes.delete(key),
+    querySelector:key=>key==='.taxi-busy'?busy:label
+  });
+  const submit=()=>form.dispatchEvent(new Event('submit',{cancelable:true}));
+  assert.equal(submit(),true);
+  assert.equal(attributes.has('aria-busy'),false);
+  assert.equal(busy.textContent,'');
+  show(true);
+  label.textContent=label.dataset.finalLabel;
+  assert.equal(submit(),true);
+  assert.equal(submit(),false);
+  assert.equal(control.disabled,true);
+  assert.equal(attributes.get('aria-busy'),'true');
+  assert.equal(busy.textContent,'Bestelling wordt geplaatst…');
+  assert.deepEqual(control.childNodes,form.originalNodes);
+  show(true);
+  assert.equal(busy.textContent,'');
+  assert.equal(attributes.has('aria-busy'),false);
+  assert.equal(control.disabled,false);
+  form.addEventListener('submit',e=>e.preventDefault(),{once:true});
+  assert.equal(submit(),false);
+  await Promise.resolve();
+  assert.equal(control.disabled,false);
+  assert.equal(attributes.has('aria-busy'),false);
+  assert.equal(label.textContent,'Bestellen');
+});

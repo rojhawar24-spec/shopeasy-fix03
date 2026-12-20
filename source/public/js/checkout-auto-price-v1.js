@@ -33,6 +33,25 @@ let timer,version=0,queue=Promise.resolve(),validUntil=0,reviewRequired=false;
 const key=()=>fields.map(f=>f.value.trim()).join('\u001f');
 const setAmount=(row,value)=>{const el=row?.querySelector('strong');if(el)el.textContent=value;};
 const setLabel=(row,value)=>{const el=row?.querySelector('span');if(el)el.textContent=value;};
+function updateCard(data){
+ const methods=form.querySelector('fieldset.payment-method-options');
+ if(!methods)return;
+ const template=methods.querySelector('template[data-quoted-method]');
+ if(template&&data.cardAvailable===true)template.replaceWith(template.content);
+ const option=methods.querySelector('[data-card-option]');
+ if(!option)return;
+ const available=data.cardAvailable===true;
+ const radio=option.querySelector('input');
+ const brand=option.querySelector('[data-bancontact]');
+ if(brand)brand.hidden=!data.bancontactAvailable;
+ if(!available&&radio.checked)radio.checked=false;
+ radio.disabled=!available;
+ option.hidden=!available;
+ methods.querySelector('#payment-security-note').hidden=!available;
+ if(available)methods.setAttribute('aria-describedby','payment-security-note');
+ else methods.removeAttribute('aria-describedby');
+ radio.dispatchEvent(new Event('change',{bubbles:true}));
+}
 function invalidate(){
  quote.value='';validUntil=0;button.disabled=true;label.textContent=words[0];amount.textContent='';
  // A previous destination's amounts must never remain labelled "final".
@@ -83,6 +102,7 @@ function schedule(){
    }
    setLabel(totalRow,words[3]);setAmount(totalRow,data.total);
    if(priceNote)priceNote.textContent=(data.taxRate===null?'':(data.taxIncluded?taxRow?.dataset.included:taxRow?.dataset.added)+' '+displayedRate+'% · ')+words[3]+': '+data.total;
+   updateCard(data);
    label.textContent=finalLabel;amount.textContent=data.total;quote.value=data.quoteId;validUntil=Date.now()+14*60*1000;
    status.textContent=words[3]+': '+data.total;button.disabled=false;
   }catch(e){if(current===version){status.textContent=words[2];if(priceNote)priceNote.textContent=words[2];button.disabled=true;if(retry)retry.hidden=false;}}

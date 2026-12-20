@@ -18,6 +18,8 @@ for(const [file,expected] of [
 console.info('Noto Sans Arabic and OFL checksums verified.');
 const checks=[
   ['--check','src/server.js'],
+  ['--check','public/js/checkout-auto-price-v1.js'],
+  ['--test','test/customer-experience.test.js','test/customer-11d.test.js','test/r27-ui-state-regressions.test.js','test/logic-audit-checkout-quote.test.js'],
   ['--check','src/shared-rate-limiter.js'],
   ['--check','public/js/home-spotlight.js'],
   ['--check','public/js/spotlight-manager.js'],
@@ -54,7 +56,7 @@ const securityIntegration=spawnSync(process.execPath,['scripts/run-tests.mjs',"t
 if(securityIntegration.error||securityIntegration.status!==0)throw new Error('Preview security integration check failed');
 console.info('Isolated security integration checks passed.');
 const checkoutIntegration=spawnSync(process.execPath,['scripts/run-tests.mjs',
-  'test/sqlite-concurrency.test.js','test/checkout-intent.test.js','test/checkout-success-cart-safety.test.js',
+  'test/fix03-routes.integration.test.js','test/mollie-checkout-http.integration.test.js','test/sqlite-concurrency.test.js','test/checkout-intent.test.js','test/checkout-success-cart-safety.test.js',
   'test/checkout-template-recovery.test.js','test/order-hardening.test.js','test/payment-providers.test.js',
   'test/order-return-currency-and-discount.test.js','test/cart-coupon-bundle-minimum.test.js',
   'test/checkout-r7-journey.test.js','test/r22-fix4-checkout-variant-regression.test.js',

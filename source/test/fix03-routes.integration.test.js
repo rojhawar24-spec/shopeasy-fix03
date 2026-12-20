@@ -25,9 +25,16 @@ await product(100); // A separate product keeps launch readiness true for last-u
 const {default:app}=await import('../src/server.js');
 const server=app.listen(0,'127.0.0.1');await once(server,'listening');
 const base=`http://127.0.0.1:${server.address().port}`,originalFetch=globalThis.fetch;
-let paymentMode='open',paymentCalls=[],mailMode='sent',mailCalls=[];
+let methodStatus='activated',methodCalls=0,paymentMode='open',paymentCalls=[],mailMode='sent',mailCalls=[];
 globalThis.fetch=async(url,options={})=>{
   const target=String(url);
+  if(target.startsWith('https://api.mollie.com/v2/methods?')){
+    methodCalls++;
+    assert.equal(options.method,'GET');
+    if(methodStatus==='offline')throw new Error('SYNTHETIC_METHODS_UNAVAILABLE');
+    return Response.json({count:1,_embedded:{methods:[{id:'creditcard',resource:'method',status:methodStatus,
+      minimumAmount:{currency:'EUR',value:'0.01'},maximumAmount:null}]}});
+  }
   if(target.startsWith('https://api.mollie.com/v2/')){
     paymentCalls.push({body:options.body,key:options.headers?.['Idempotency-Key']});
     if(paymentMode==='failure')throw new Error('SYNTHETIC_PROVIDER_TRANSPORT_FAILURE');
@@ -53,6 +60,40 @@ async function fixtureOrder({userId=null,provider='cash_on_delivery',status='pen
   if(status!=='pending')await run('UPDATE orders SET status=? WHERE id=?',[status,created.orderId]);
   return {order:await d.getOrder(created.orderId),productId,token};
 }
+
+test('checkout lists only usable payment methods and rechecks before writing a new order',async()=>{
+  const actor=await session(),id=await product(),fields=await fieldsFor(actor,id);
+  const hidden=html=>{
+    assert.match(html,/value="cash_on_delivery"/);
+    assert.doesNotMatch(html,/value="card"|data-card-unavailable|payment-security-note|Mollie|Bancontact|Mastercard/);
+  };
+  try{
+    await d.setSetting('payment_mode','cash_on_delivery');
+    methodCalls=0;
+    const off=await request('/checkout',actor);
+    assert.equal(off.status,200);hidden(off.html);
+    assert.match(off.html,/data-order-taxi/);
+    assert.equal(methodCalls,0);
+    await d.setSetting('payment_mode','cash_and_card');
+    const on=await request('/checkout',actor);
+    assert.match(on.html,/value="card"/);
+    assert.match(on.html,/aria-describedby="payment-security-note"/);
+    assert.equal(methodCalls,1);
+    methodStatus='rejected';
+    hidden((await request('/checkout',actor)).html);
+    methodStatus='offline';
+    hidden((await request('/checkout',actor)).html);
+    const stale=await request('/checkout',actor,fields);
+    assert.equal(stale.status,503);hidden(stale.html);
+    assert.equal(paymentCalls.length,0);
+    assert.equal(await d.getOrderByClientToken(fields.idempotencyKey),undefined);
+    assert.equal(Number((await getRow('SELECT reserved_stock FROM products WHERE id=?',[id])).reserved_stock),0);
+    await d.setSetting('payment_mode','cash_on_delivery');
+    const closed=await request('/checkout',actor,fields);
+    assert.equal(closed.status,400);hidden(closed.html);
+    assert.equal(await d.getOrderByClientToken(fields.idempotencyKey),undefined);
+  }finally{methodStatus='activated';await d.setSetting('payment_mode','cash_and_card');}
+});
 
 test('COM-002 guest and owner last-unit retries survive refresh and reuse exact payment intent',async()=>{
   for(const userId of [null,customer]){

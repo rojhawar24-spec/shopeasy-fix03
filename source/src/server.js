@@ -7,6 +7,7 @@ import { createPriceFormatter, readPolicySet } from './storefront-read-optimizat
 import { pageText } from './home-login-copy.js';
 import { privacyActionCopy } from './privacy-action-copy.js';
 import express from 'express';
+import { checkoutTaxi, renderOrderTracking } from './order-ui.js';
 import ejs from 'ejs';
 import cloudflareViewSources from '../generated/cloudflare-views.js';
 import helmet from 'helmet';
@@ -66,7 +67,7 @@ import { readShopFilters, normalizeCatalogSort } from './shop-filters.js';
 import { normalizeAppearance, appearanceCss, APPEARANCE_SWITCHES, validPrimary, safeHex, allowedFonts } from './store-appearance.js';
 import { emailAddress, validActionToken, subscribeNewsletter, confirmNewsletter, unsubscribeNewsletter, createStockAlert, confirmStockAlert, claimStockAlerts, finishStockAlert, userCanReview, submitVerifiedReview, visibleReviews, reviewSummary, pendingReviews, reviewModerationRevision, reviewModerationCounts, moderateReview, createNewsletterCampaign, listNewsletterCampaigns, newsletterSubscriberCount, newsletterSubscriberActive, claimNewsletterBatch, finishNewsletterDelivery } from './customer-engagement.js';
 import { parseShippingZoneRules, parseTaxRules, selectCommerceRule, calculateConfiguredTax, normalizeCommerceRuleText, normalizeCommerceDestinationValue, normalizeCommercePostalCode } from './commerce-rules.js';
-import { PAYMENT_MODES, PAYMENT_PROVIDER_IDS, PAYMENT_PROVIDER_DIRECTORY, MERCHANT_COUNTRY_OPTIONS, getPaymentProviderStatus, normalizePaymentMode, normalizePaymentProvider, createMollieCardPayment, getMolliePayment, validateMolliePaymentForOrder, parseProviderAmount, parseMollieFinancialSnapshot, buildMollieCredentialFingerprint, resolveMollieNodeEnvironment, validateMollieRecoveryForOrder, buildMollieCheckoutPlan, parseMollieCheckoutPlan, assertMolliePaymentCredentialMatchesOrder, verifyMollieBancontactAvailability } from './services/payment-providers.js';
+import { PAYMENT_MODES, PAYMENT_PROVIDER_IDS, PAYMENT_PROVIDER_DIRECTORY, MERCHANT_COUNTRY_OPTIONS, getPaymentProviderStatus, normalizePaymentMode, normalizePaymentProvider, createMollieCardPayment, getMolliePayment, validateMolliePaymentForOrder, parseProviderAmount, parseMollieFinancialSnapshot, buildMollieCredentialFingerprint, resolveMollieNodeEnvironment, validateMollieRecoveryForOrder, buildMollieCheckoutPlan, parseMollieCheckoutPlan, assertMolliePaymentCredentialMatchesOrder, verifyMollieCardAvailability } from './services/payment-providers.js';
 import { normalizeBankTransferConfig, parseBankTransferSnapshot, normalizeBankTransactionReference } from './services/bank-transfer.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -84,7 +85,7 @@ app.locals.pageText = (value, parameters) => pageText('en', value, parameters);
 app.locals.registrationPasswordRules = registrationPasswordRules;
 app.locals.registrationPasswordFeedback = registrationPasswordFeedback;
 app.locals.managerWorkspaceText = managerWorkspaceText;
-Object.assign(app.locals, {parseLocalRedirect, canCancelOpenOrder, canRequestOrderCancellation, hasPendingCancellationRequest});
+Object.assign(app.locals, {checkoutTaxi, renderOrderTracking, parseLocalRedirect, canCancelOpenOrder, canRequestOrderCancellation, hasPendingCancellationRequest});
 if (isCloudflareWorker) {
   // Workers use an immutable bundle; EJS includes are read from this generated map, not the ephemeral FS.
   ejs.fileLoader = (filePath) => {
@@ -2540,6 +2541,19 @@ function checkoutAccess(launch){
   if(launch.ordersPaused)return {managerTest:false,quoteOnly:true};
   return resolveCheckoutAccess({postgresDeployment:isPostgresPreview,environment:process.env.VERCEL_ENV,demoIdentity:launch.demoIdentity});
 }
+async function availableCheckoutCard(status,access,summary){
+  if(!cardCheckoutAvailable(status,access))return false;
+  const {currency}=status;
+  const totalMinorUnits=summary.total;
+  const bancontact=process.env.MOLLIE_BANCONTACT_ENABLED==='true'&&currency==='EUR'&&totalMinorUnits>=2;
+  try {
+    await verifyMollieCardAvailability({apiKey:process.env.MOLLIE_API_KEY,nodeEnv:paymentNodeEnvironment(),currency,totalMinorUnits,bancontact});
+    return true;
+  } catch {
+    // An unavailable provider must not prevent a cash order or a price quote.
+    return false;
+  }
+}
 const checkoutPriceLimiter=makeRateLimiter('checkout-price',{windowMs:10*60*1000,max:120,standardHeaders:true,legacyHeaders:false,message:'Too many price requests. Please try again later.'});
 app.post('/checkout-price',checkoutPriceLimiter,async(req,res)=>{
   res.set('Cache-Control','private, no-store');
@@ -2557,7 +2571,9 @@ app.post('/checkout-price',checkoutPriceLimiter,async(req,res)=>{
   if(!await saveSessionCheckoutQuote(req.sessionId,quote))return res.status(409).json({error:'This checkout form is out of date. Refresh checkout and review the current cart before continuing.'});
   const currency=summary.pricingConfiguration.currency.trim().toUpperCase();
   const price=n=>res.locals.formatPrice(n,currency);
-  return res.json({quoteId:quote.id,cartFingerprint:quote.cartFingerprint,total:price(summary.total),shipping:price(summary.shipping),tax:price(summary.taxCents),taxRate:summary.taxRateBps===null?null:(summary.taxRateBps/100).toFixed(2),taxIncluded:summary.taxIncluded,subtotal:price(summary.subtotalBeforeAutomaticDiscount),discount:price(summary.discount),automaticDiscount:price(summary.automaticDiscount),bundleDiscount:price(summary.bundleDiscount)});
+  const cardAvailable=await availableCheckoutCard(launch.paymentStatus,checkoutAccess(launch),summary);
+  return res.json({quoteId:quote.id,cartFingerprint:quote.cartFingerprint,cardAvailable,
+    bancontactAvailable:cardAvailable&&currency==='EUR'&&summary.total>=2&&process.env.MOLLIE_BANCONTACT_ENABLED==='true',total:price(summary.total),shipping:price(summary.shipping),tax:price(summary.taxCents),taxRate:summary.taxRateBps===null?null:(summary.taxRateBps/100).toFixed(2),taxIncluded:summary.taxIncluded,subtotal:price(summary.subtotalBeforeAutomaticDiscount),discount:price(summary.discount),automaticDiscount:price(summary.automaticDiscount),bundleDiscount:price(summary.bundleDiscount)});
 });
 app.get('/checkout',async(req,res)=>{
   let summary=await cartSummary(req);
@@ -2590,7 +2606,11 @@ app.get('/checkout',async(req,res)=>{
   const access=checkoutAccess(launch);
   const checkoutCardEnabled=cardCheckoutAvailable(payments.status,access);
   res.locals.demoCheckoutOnly=access.quoteOnly;
-  const checkoutForm=recoveryOrder&&(!isPostgresPreview||checkoutCardEnabled)?{paymentMethod:'card',customerPhone:recoveryOrder.customer_phone,shippingName:recoveryOrder.shipping_name,shippingAddress:recoveryOrder.shipping_address,shippingCity:recoveryOrder.shipping_city,shippingPostalCode:recoveryOrder.shipping_postal_code,shippingCountry:recoveryOrder.shipping_country,customerNote:recoveryOrder.customer_note}:{paymentMethod:'cash_on_delivery'};
+  res.locals.cardQuoteEligible=launch.ready&&checkoutCardEnabled&&summary.pricingRulesActive&&!recoveryOrder;
+  // render() merges request locals last. Keep both the header and the form in sync.
+  res.locals.checkoutCardEnabled=checkoutCardEnabled&&(recoveryOrder?launch.configurationReady:
+    launch.ready&&await availableCheckoutCard(payments.status,access,summary));
+  const checkoutForm=recoveryOrder&&res.locals.checkoutCardEnabled?{paymentMethod:'card',customerPhone:recoveryOrder.customer_phone,shippingName:recoveryOrder.shipping_name,shippingAddress:recoveryOrder.shipping_address,shippingCity:recoveryOrder.shipping_city,shippingPostalCode:recoveryOrder.shipping_postal_code,shippingCountry:recoveryOrder.shipping_country,customerNote:recoveryOrder.customer_note}:{paymentMethod:'cash_on_delivery'};
   if(recoveryOrder)res.locals.storeReady=launch.configurationReady;
   render(res,'checkout',{summary,storeReady:recoveryOrder?launch.configurationReady:launch.ready,paymentMode:payments.mode,checkoutCardEnabled,bankTransferEnabled:!isPostgresPreview&&payments.bankTransfer.ready,giftCardsEnabled:!isPostgresPreview&&(await getSetting('feature_gift_cards_enabled','0'))==='1',customerEmail:recoveryOrder?.email||req.user?.email||'',guestAccessToken,deliveryCountries:launch.deliveryCountries,marketSetupMode:launch.marketSetupMode,pricesIncludeTax:launch.pricesIncludeTax,pricingRulesActive:summary.pricingRulesActive,checkoutRecoveryMode:Boolean(recoveryOrder),checkoutCartFingerprint:checkoutPricingFingerprint(summary,req.session?.coupon),quoteReady:Boolean(recoveryOrder),quoteId:'',quoteMessage:'',checkoutForm,termsFallback:termsPolicy.fallback,termsActualLocale:termsPolicy.actualLocale,error:(recoveryOrder?launch.configurationReady:launch.ready)?null:launch.gateMessage,idempotencyKey,securityNotice:req.query.notice==='security-refresh'});
 });
@@ -2783,15 +2803,21 @@ app.post('/checkout',checkoutDiagnosticStage('checkout-rate-limit'),checkoutLimi
       paymentLocale=SUPPORTED_UI_LOCALES.includes(String(acceptedTerms.actualLocale||''))?String(acceptedTerms.actualLocale):chosenLocale;
       if(selectedPaymentProvider==='mollie'){
         mollieCheckoutPlan=buildMollieCheckoutPlan({currency,totalMinorUnits:summary.total,baseUrl:process.env.BASE_URL,locale:paymentLocale,bancontactEnabled:process.env.MOLLIE_BANCONTACT_ENABLED==='true'});
-        if(mollieCheckoutPlan.method==='creditcard_bancontact'){
-          try{
-            await verifyMollieBancontactAvailability({apiKey:mollieApiKey,nodeEnv:mollieNodeEnv,currency,totalMinorUnits:summary.total});
-          }catch(error){
-            logOperationalFailure('Checkout Bancontact method availability',error);
-            // No order or payment has been started by this attempt. Do not
-            // silently downgrade the advertised combined method or clear cart.
-            return res.status(503).render('checkout',{...checkoutView,error:'The configured card and Bancontact payment options could not be verified for this amount. No new order or payment was started by this request. Your cart is unchanged. Choose another available payment method or contact the store.',idempotencyKey:idem,guestAccessToken});
-          }
+        try{
+          await verifyMollieCardAvailability({apiKey:mollieApiKey,nodeEnv:mollieNodeEnv,currency,totalMinorUnits:summary.total,
+            bancontact:mollieCheckoutPlan.method==='creditcard_bancontact'});
+        }catch(error){
+          logOperationalFailure('Checkout payment method availability',error);
+          // Never substitute cash, reserve stock or start a payment on failure.
+          return res.status(503).render('checkout',{...checkoutView,checkoutCardEnabled:false,
+            error:({
+              nl:'Deze betaalmethode is nu niet beschikbaar. Er is geen nieuwe bestelling of betaling gestart. Kies een andere betaalmethode.',
+              fr:'Ce moyen de paiement est indisponible. Aucune commande ni aucun paiement n’a été lancé. Choisissez un autre moyen de paiement.',
+              ckb:'ئەم شێوازەی پارەدان ئێستا بەردەست نییە. هیچ داواکاری یان پارەدانێکی نوێ دەست پێ نەکرا. شێوازێکی تر هەڵبژێرە.',
+              ar:'طريقة الدفع هذه غير متاحة الآن. لم يبدأ أي طلب أو دفع جديد. اختر طريقة أخرى.',
+              kmr:'ئەڤ رێکا پارەدانێ نوک بەردەست نینە. هیچ داخازى یان پارەدانەکا نوو نەهاتیە دەستپێکرن. رێکەکا دی هەلبژێرە.'
+            })[chosenLocale]||'This payment method is unavailable. No new order or payment was started. Choose another payment method.',
+            idempotencyKey:idem,guestAccessToken});
         }
       }
       created=await withBusyRetry(() => createOrderAtomic({userId:req.user?.id||null,guestAccessTokenHash,email,customerPhone,items:summary.items,coupon:summary.coupon?.code||null,currency,shipping,shippingCents:summary.shipping,taxCents:summary.taxCents,taxRateBps:summary.taxRateBps,taxIncluded:summary.taxIncluded,taxRuleSnapshot:summary.taxRuleSnapshot,shippingRuleSnapshot:summary.shippingRuleSnapshot,pricingConfiguration:summary.pricingConfiguration,expectedPricing:{items:summary.items.map(item=>({productId:item.productId,variantId:item.variantId||0,quantity:item.quantity,baseUnit:item.basePrice,unit:item.price,total:item.total})),subtotalBeforeAutomaticDiscount:summary.subtotalBeforeAutomaticDiscount,automaticDiscount:summary.automaticDiscount,bundleDiscount:summary.bundleDiscount,discount:summary.discount,shippingCents:summary.shipping,taxCents:summary.taxCents,taxRateBps:summary.taxRateBps,taxIncluded:summary.taxIncluded,total:summary.total},customerNote,paymentProvider:selectedPaymentProvider,paymentCredentialFingerprint,mollieCheckoutPlan,bankTransferDetails:selectedPaymentProvider==='bank_transfer'?payments.bankTransfer:null,clientToken:idem,termsAcceptedAt:new Date().toISOString(),termsLocale:acceptedTerms.actualLocale,termsPolicyHash:acceptedTermsHash,giftCardCode:selectedPaymentProvider==='gift_card'?giftCardCode:'',expectedCheckoutSession:{id:req.sessionId,revision:Number(req.session?.cart_revision)},testOrder:false}),4);

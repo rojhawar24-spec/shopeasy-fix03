@@ -14,7 +14,7 @@ function fixture(){
  label.dataset.finalLabel='Order';button.querySelector=s=>s.includes('label')?label:amount;
  const field=(name,value)=>Object.assign(element(),{name,value});
  const elements={shippingCountry:field('shippingCountry','Belgium'),shippingCity:field('shippingCity','Hasselt'),shippingPostalCode:field('shippingPostalCode','3500'),_csrf:field('_csrf','token'),pricingQuoteId:field('pricingQuoteId','')};
- const form=Object.assign(element(),{elements,dataset:{cartFingerprint:'initial'},querySelector:s=>s.includes('retry')?retry:button});
+ const form=Object.assign(element(),{elements,dataset:{cartFingerprint:'initial'},querySelector:s=>s.includes('retry')?retry:s==='fieldset.payment-method-options'?null:button});
  const timers=new Map();let id=0,request,redirect;
  const context={document:{documentElement:{lang:'en'},querySelector:s=>s.startsWith('form')?form:s.includes('summary')?summary:note,getElementById:()=>status},window:{addEventListener(){},location:{assign:url=>redirect=url}},URLSearchParams,AbortController,Date,
  setTimeout(fn,ms){timers.set(++id,{fn,ms});return id;},clearTimeout(n){timers.delete(n);},fetch(url,options){return new Promise((resolve,reject)=>{request={resolve,reject,options};options.signal.addEventListener('abort',()=>reject(Error('aborted')),{once:true});});}};

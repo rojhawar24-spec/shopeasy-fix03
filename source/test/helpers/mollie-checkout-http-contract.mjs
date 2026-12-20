@@ -219,6 +219,7 @@ export async function verifyMollieCheckoutHttp(store,run){
     }
     process.env.MOLLIE_BANCONTACT_ENABLED='false';
     const second=await actor(null,true),secondFields=fields(second,2);
+    preflightToken=secondFields.idempotencyKey;
     assert.equal((await request('/checkout',second,{fields:secondFields})).status,303);
     const secondId=Number((await store.getOrderByClientToken(secondFields.idempotencyKey)).id);
     const secondOrder=await store.getOrder(secondId),secondPayment=payments.get(secondOrder.payment_reference);
@@ -230,6 +231,7 @@ export async function verifyMollieCheckoutHttp(store,run){
     assert.equal((await store.listOrderStatusHistory(secondId)).filter(event=>event.to_status==='cancelled').length,1);
     assert.deepEqual(await stock(),[4,0]);
     const third=await actor(null,true),thirdFields=fields(third,3);
+    preflightToken=thirdFields.idempotencyKey;
     assert.equal((await request('/checkout',third,{fields:thirdFields})).status,303);
     const thirdId=Number((await store.getOrderByClientToken(thirdFields.idempotencyKey)).id);
     const thirdOrder=await store.getOrder(thirdId),thirdPayment=payments.get(thirdOrder.payment_reference);
@@ -254,10 +256,11 @@ export async function verifyMollieCheckoutHttp(store,run){
     // These are synthetic provider observations, not real issuer authentication.
     for(const [index,finalStatus] of ['canceled','expired','paid'].entries()){
       const buyer=await actor(null,true),buyerFields=fields(buyer,7+index);
+      preflightToken=buyerFields.idempotencyKey;
       const before=calls.length;
       const started=await request('/checkout',buyer,{fields:buyerFields});
       assert.equal(started.status,303);
-      assert.deepEqual(calls.slice(before),[{method:'POST',path:'/v2/payments'}]);
+      assert.deepEqual(calls.slice(before),[{method:'GET',path:'/v2/methods'},{method:'POST',path:'/v2/payments'}]);
       const order=await store.getOrderByClientToken(buyerFields.idempotencyKey);
       assert.equal(order.status,'pending');
       assert.equal(parseMollieCheckoutPlan(order.payment_instructions_snapshot,'EUR',1200).method,'creditcard');
@@ -293,10 +296,11 @@ export async function verifyMollieCheckoutHttp(store,run){
     // separate synthetic payment observations without handling card numbers.
     for(const [index,finalStatus] of ['failed','canceled','expired','paid'].entries()){
       const buyer=await actor(null,true),buyerFields=fields(buyer,10+index);
+      preflightToken=buyerFields.idempotencyKey;
       const before=calls.length;
       const started=await request('/checkout',buyer,{fields:buyerFields});
       assert.equal(started.status,303);
-      assert.deepEqual(calls.slice(before),[{method:'POST',path:'/v2/payments'}]);
+      assert.deepEqual(calls.slice(before),[{method:'GET',path:'/v2/methods'},{method:'POST',path:'/v2/payments'}]);
       const order=await store.getOrderByClientToken(buyerFields.idempotencyKey);
       assert.equal(order.status,'pending');
       assert.equal(parseMollieCheckoutPlan(order.payment_instructions_snapshot,'EUR',1200).method,'creditcard');
@@ -348,7 +352,7 @@ export async function verifyMollieCheckoutHttp(store,run){
       }
     }
     assert.equal(calls.filter(call=>call.method==='POST').length,13);
-    assert.equal(calls.filter(call=>call.path==='/v2/methods').length,7,'only new combined-method checkouts use the availability check');
+    assert.equal(calls.filter(call=>call.path==='/v2/methods').length,17,'display, three refused submissions and all thirteen new card orders check availability');
   }finally{
     if(server){server.closeAllConnections();if(server.listening)await new Promise(resolve=>server.close(resolve));}
     globalThis.fetch=originalFetch;

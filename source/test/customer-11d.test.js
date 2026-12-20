@@ -35,7 +35,7 @@ test('quote-only screens do not show the real payment obligation note',()=>{
 test('checkout preserves provider and server payment gates; no raw card fields',()=>{
   assert.match(checkout,/<% if\(checkoutCardEnabled\)\{ %>/);
   assert.match(checkout,/Mollie’s secure hosted checkout/);
-  assert.match(checkout,/data-card-unavailable/);
+  assert.doesNotMatch(checkout,/data-card-unavailable|unavailableCardCopy|Bancontact · Visa · Mastercard/);
   assert.match(server,/if\(isPostgresPreview&&\['bank_transfer','gift_card'\]\.includes\(requestedPaymentMethod\)\)/);
   assert.match(server,/requestedPaymentMethod==='card'&&!checkoutCardEnabled/);
   assert.match(server,/const checkoutCardEnabled=cardCheckoutAvailable\(payments\.status,access\)/);

@@ -22,15 +22,14 @@
 <section id="tracking" class="parcel-track" aria-labelledby="parcel-title" data-order-state="<%= order.status %>">
   <header><h2 id="parcel-title"><%= t[0] %></h2>
   <% if(next.length){ %><a class="parcel-refresh" href="<%= statusUrl %>" aria-label="<%= t[12] %>" title="<%= t[12] %>"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 5v6h-6M4 19v-6h6M20 10a8.2 8.2 0 0 0-15-3M4 14a8.2 8.2 0 0 0 15 3"/></svg></a><% } %></header>
-  <ol>
-    <% history.forEach(({state,at},i)=>{const current=i===history.length-1; %>
-    <li class="parcel-step is-recorded" data-stage="<%= state %>" <% if(current){ %>aria-current="step"<% } %>>
-      <span class="parcel-dot" aria-hidden="true"><%= state==='cancelled'?'×':'✓' %></span>
-      <div><strong><%= labels[state] %></strong>
-      <% if(at){ %><time datetime="<%= at %>"><%= formatDateTimeDisplay(at,storeTimeZone) %></time><% } %>
-      <% if(current){ %><p><%= notes[state] %></p><% } %></div>
-    </li><% }) %>
-    <% next.forEach((state,i)=>{ %><li class="parcel-step is-next" data-upcoming="<%= state %>"><span class="parcel-dot" aria-hidden="true"></span><span><%= labels[state] %></span><% if(!i){ %><small><%= t[14] %></small><% } %></li><% }) %>
-  </ol>
+  <%- renderOrderTracking([
+    ...history.map(({state,at})=>({
+      state, name:labels[state], isCompleted:true, dateTime:at,
+      timestamp:at?formatDateTimeDisplay(at,storeTimeZone):'', note:notes[state]
+    })),
+    ...next.map((state,index)=>({
+      state, name:labels[state], isCompleted:false, timestamp:'', hint:index===0?t[14]:''
+    }))
+  ]) %>
   <% if(next.length && typeof statusEmailAvailable!=='undefined'&&!statusEmailAvailable){ %><p class="parcel-mail"><%= t[13] %></p><% } %>
 </section>

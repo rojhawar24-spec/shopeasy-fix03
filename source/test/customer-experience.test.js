@@ -1,3 +1,4 @@
+import { renderOrderTracking } from '../src/order-ui.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import ejs from 'ejs';
@@ -7,7 +8,7 @@ import { customerText } from '../src/customer-page-copy.js';
 const template=name=>ejs.compile(readFileSync(new URL('../views/partials/'+name+'.ejs',import.meta.url),'utf8'));
 const timeline=template('order-tracker'), receipt=template('order-receipt');
 const locals=(status='pending',locale='nl')=>({
-  locale, storeName:'A & B', statusEmailAvailable:false, storeTimeZone:'UTC',
+  renderOrderTracking, locale, storeName:'A & B', statusEmailAvailable:false, storeTimeZone:'UTC',
   order:{id:5,created_at:'2026-01-03T08:00:00Z',status,payment_provider:'cash_on_delivery',currency:'EUR',
     items:[{product_name:'<shirt>',quantity:2,total_cents:1800,variant_value:'Red',variant_value_2:'M'}],
     subtotal_cents:2000,automatic_discount_cents:200,bundle_discount_cents:50,discount_cents:100,
