@@ -34,6 +34,7 @@ const ASSETS = new Set([
   "/css/storefront-11c.css",
   "/js/admin-settings-ux.js",
   "/js/app.js",
+  "/js/customer-experience.js",
   "/js/cart-studio.js",
   "/js/category-scroll.js",
   "/js/checkout-auto-price-v1.js",

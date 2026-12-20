@@ -5,6 +5,7 @@ const cancellationRequestAllowed=typeof canRequestOrderCancellation==='function'
 const cancellationRequestPending=typeof hasPendingCancellationRequest==='function'&&hasPendingCancellationRequest(order);
 const cancellationNoticeKey=['requested','already-requested'].includes(cancelResult)&&!cancellationRequestPending||cancelResult==='cancelled'&&order.status!=='cancelled'?'changed':cancelResult;
 const statusLabels={
+  kmr:{pending:'ل هیڤیا پشتڕاستکرنێ',processing:'هاتە پەسەندکرن · دهێتە ئامادەکرن',shipped:'ل رێیا گەهاندنێ',completed:'گەهاندن تەمام بوو',cancelled:'هاتە هەلوەشاندن',paid:'هاتە پارەدان'},
   fr:{pending:'En attente de confirmation',processing:'Acceptée · en préparation',shipped:'Expédiée · en livraison',completed:'Livrée',cancelled:'Annulée',paid:'Payée'},
   en:{pending:'Waiting for confirmation',processing:'Accepted · preparing',shipped:'Shipped · out for delivery',completed:'Delivered',cancelled:'Cancelled',paid:'Paid'},
   ckb:{pending:'چاوەڕوانی پشتڕاستکردنەوە',processing:'پەسەندکرا · ئامادە دەکرێت',shipped:'نێردراوە · لە ڕێگای گەیاندندایە',completed:'گەیێندراوە',cancelled:'هەڵوەشێنراوەتەوە',paid:'پارە دراوە'},
@@ -12,8 +13,6 @@ const statusLabels={
   nl:{pending:'Wacht op bevestiging',processing:'Geaccepteerd · wordt klaargemaakt',shipped:'Verzonden · onderweg',completed:'Geleverd',cancelled:'Geannuleerd',paid:'Betaald'}
 };
 const stateText=statusLabels[locale]||statusLabels.en;
-const statusFlow=order.status==='paid'?['paid','processing','shipped','completed']:['pending','processing','shipped','completed'];
-const statusIndex=Math.max(0,statusFlow.indexOf(order.status));
 const providerPendingCopy={"en":"Card payment is still awaiting confirmation. Check the current payment status or contact the store before trying again.","nl":"Je kaartbetaling wacht nog op bevestiging. Controleer de huidige betaalstatus of neem contact op met de winkel voordat je het opnieuw probeert.","fr":"Le paiement par carte attend encore une confirmation. Vérifiez son statut actuel ou contactez la boutique avant de réessayer.","ar":"لا يزال الدفع بالبطاقة بانتظار التأكيد. تحقق من حالة الدفع الحالية أو اتصل بالمتجر قبل المحاولة مرة أخرى.","ckb":"پارەدانی کارت هێشتا چاوەڕوانی پشتڕاستکردنەوەیە. پێش هەوڵدانەوە دۆخی ئێستای پارەدان بپشکنە یان پەیوەندی بە فرۆشگا بکە."};
 const cancelMessages={
   'provider-pending':providerPendingCopy[locale]||providerPendingCopy.en,
@@ -34,20 +33,15 @@ const cancelMessages={
 
 <% if(cancellationNoticeKey && cancelMessages[cancellationNoticeKey]){ %><section class="container"><div class="<%= cancellationNoticeKey==='cancelled'?'success-alert':'alert' %> order-notice" role="status"><%= customerText(cancelMessages[cancellationNoticeKey]) %></div></section><% } %>
 
-<section class="container order-status-panel">
-  <% if(order.status==='cancelled'){ %><div class="cancelled-state"><span class="state-icon">!</span><div><strong><%= customerText("Order cancelled") %></strong><p><%= customerText("The order will not be delivered.") %></p></div></div><% } else { %>
-    <div class="status-panel-title"><div><span class="eyebrow"><%= customerText("ORDER PROGRESS") %></span><h2><%= customerText("Track your order") %></h2></div><strong><%= stateText[order.status]||order.status %></strong></div>
-    <div class="order-timeline" role="group" aria-label="<%= customerText("Order progress") %>">
-      <% statusFlow.forEach((state,idx)=>{ const done=idx<=statusIndex; %><div class="timeline-step <%= done?'done':'' %> <%= idx===statusIndex?'current':'' %>"><span class="timeline-dot"><%= idx<statusIndex?'✓':idx+1 %></span><div><strong><%= customerText(stateText[state]) %></strong><small><%= customerText(state==='paid'?'Payment received; awaiting store confirmation.':state==='pending'?'Order received':state==='processing'?'Store is preparing it':state==='shipped'?'Delivery is on the way':'Order completed') %></small></div></div><% if(idx<statusFlow.length-1){ %><span class="timeline-line <%= idx<statusIndex?'done':'' %>" aria-hidden="true"></span><% } %><% }) %>
-    </div>
-  <% } %>
-</section>
+<div class="container parcel-panel" role="region" aria-label="<%= customerText('ORDER HISTORY') %>">
+  <%- include('partials/order-tracker') %>
+</div>
 
 <section class="container order-layout order-layout-v5">
   <div class="order-main-stack">
     <div class="panel order-items-card"><div class="panel-heading-v5"><div><span class="eyebrow"><%= customerText("ORDER CONTENTS") %></span><h2><%= customerText("Items") %></h2></div><span><%= order.items.length %><%= customerText(" item") %><%= customerText(order.items.length===1?'':'s') %></span></div>
       <div class="order-items-v5"><% order.items.forEach(i=>{ %><div class="order-product-row"><div class="order-product-thumb"><img src="<%= safeImageUrl(i.image_url||'/assets/product-placeholder.svg') %>" data-fallback-src="/assets/product-placeholder.svg" alt="" width="120" height="140" loading="lazy" decoding="async"></div><div class="order-product-info"><strong data-no-translate><%= i.product_name %></strong><% if(i.variant_value){ %><span><%= i.variant_name %>: <%= i.variant_value %><% if(i.variant_value_2){ %> · <%= i.variant_name_2 %>: <%= i.variant_value_2 %><% } %></span><% } %><small><%= customerText("Quantity × ") %><%= i.quantity %></small></div><strong class="order-product-price"><%= formatPrice(i.total_cents,order.currency) %></strong></div><% }) %></div>
-      <div class="order-total-box"><div><span><%= customerText("Items subtotal") %></span><strong><%= formatPrice(order.subtotal_cents,order.currency) %></strong></div><% if(order.automatic_discount_cents>0){ %><div><span><%= customerText("Automatic product discounts") %></span><strong>-<%= formatPrice(order.automatic_discount_cents,order.currency) %></strong></div><% } %><% if(order.discount_cents>0){ %><div><span><%= customerText("Coupon discount") %></span><strong>-<%= formatPrice(order.discount_cents,order.currency) %></strong></div><% } %><div><span><%= customerText("Delivery fee") %></span><strong><%= order.shipping_cents===0?'Free':formatPrice(order.shipping_cents,order.currency) %></strong></div><% if(order.tax_rate_bps!==null&&order.tax_rate_bps!==undefined){ %><div><span><%= customerText(order.tax_included?(locale==='nl'?'Belasting inbegrepen in de prijzen':locale==='ckb'?'باژ لە نرخەکاندا هەژمار کراوە':locale==='ar'?'الضريبة مشمولة في الأسعار':'Tax included in prices'):(locale==='nl'?'Belasting toegevoegd':locale==='ckb'?'باژ زیاد کراوە':locale==='ar'?'تمت إضافة الضريبة':'Tax added')) %> (<%= (Number(order.tax_rate_bps)/100).toFixed(2) %>%)</span><strong><%= formatPrice(order.tax_cents||0,order.currency) %></strong></div><% } else { %><p class="field-note"><%= customerText("No regional tax rule was recorded for this order; this is not a tax-compliance confirmation.") %></p><% } %><div class="grand-total"><span><%= customerText("Total") %></span><strong><%= formatPrice(order.total_cents,order.currency) %></strong></div></div>
+      <div class="order-total-box"><div><span><%= customerText("Items subtotal") %></span><strong><%= formatPrice(order.subtotal_cents,order.currency) %></strong></div><% if(order.automatic_discount_cents>0){ %><div><span><%= customerText("Automatic product discounts") %></span><strong>-<%= formatPrice(order.automatic_discount_cents,order.currency) %></strong></div><% } %><% if(order.bundle_discount_cents>0){ %><div><span><%= ({nl:'Bundelkorting',en:'Bundle discount',fr:'Remise sur le lot',ar:'خصم المجموعة',ckb:'داشکاندنی کۆمەڵە',kmr:'داشکاندنا کومێ'})[locale] %></span><strong>−<%= formatPrice(order.bundle_discount_cents,order.currency) %></strong></div><% } %><% if(order.discount_cents>0){ %><div><span><%= customerText("Coupon discount") %></span><strong>-<%= formatPrice(order.discount_cents,order.currency) %></strong></div><% } %><div><span><%= customerText("Delivery fee") %></span><strong><%= order.shipping_cents===0?'Free':formatPrice(order.shipping_cents,order.currency) %></strong></div><% if(order.tax_rate_bps!==null&&order.tax_rate_bps!==undefined){ %><div><span><%= customerText(order.tax_included?(locale==='nl'?'Belasting inbegrepen in de prijzen':locale==='ckb'?'باژ لە نرخەکاندا هەژمار کراوە':locale==='ar'?'الضريبة مشمولة في الأسعار':'Tax included in prices'):(locale==='nl'?'Belasting toegevoegd':locale==='ckb'?'باژ زیاد کراوە':locale==='ar'?'تمت إضافة الضريبة':'Tax added')) %> (<%= (Number(order.tax_rate_bps)/100).toFixed(2) %>%)</span><strong><%= formatPrice(order.tax_cents||0,order.currency) %></strong></div><% } else { %><p class="field-note"><%= customerText("No regional tax rule was recorded for this order; this is not a tax-compliance confirmation.") %></p><% } %><div class="grand-total"><span><%= customerText("Total") %></span><strong><%= formatPrice(order.total_cents,order.currency) %></strong></div></div>
     </div>
   </div>
 
@@ -66,7 +60,6 @@ const cancelMessages={
     </div>
   </div>
 </section>
-<% if((orderHistory||[]).length){ %><section class="container section"><div class="panel"><div class="panel-heading-v5"><div><span class="eyebrow"><%= customerText("ORDER HISTORY") %></span><h2><%= customerText(locale==='ckb'?'مێژووی داواکاری':locale==='ar'?'سجل الطلب':'Order status history') %></h2><p class="muted"><%= customerText(locale==='ckb'?'هەر گۆڕانکارییەک لە دۆخی داواکاری لێرە پیشان دەدرێت.':locale==='ar'?'يظهر هنا كل تغيير في حالة الطلب.':'Every recorded status change appears here, including cancellation.') %></p></div></div><ol class="form-stack order-history-list"><% orderHistory.forEach(event=>{ %><li><div><strong><%= stateText[event.to_status]||event.to_status %></strong><small class="muted"><time datetime="<%= event.created_at %>" title="<%= formatDateTimeDisplay(event.created_at,storeTimeZone) %>"><%= formatDateTimeDisplay(event.created_at,storeTimeZone) %></time></small><% if(event.note){ %><p class="muted"><%= event.note %></p><% } %></div></li><% }) %></ol></div></section><% } %>
 
 <%
 const returnCopy={

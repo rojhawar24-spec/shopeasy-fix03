@@ -166,7 +166,14 @@ async function maybeSendOrderNotification(orderId,eventType,eventKeyOverride='')
     if(!isWithdrawal&&eventKey!=='confirmation'&&!/^status:(pending|paid|processing|shipped|completed|cancelled)$/.test(eventKey))return {sent:false,skipped:true};
     const storeName=await getSetting('store_name',storeNameFallback);
     let trackingUrl='';
-    if(order.user_id&&process.env.BASE_URL){try{const base=new URL(process.env.BASE_URL);if(['https:','http:'].includes(base.protocol))trackingUrl=new URL(`/account/order/${order.id}`,base).toString();}catch{}}
+    if(process.env.BASE_URL){
+      try{
+        const base=new URL(process.env.BASE_URL);
+        // No email address or guest credentials in links. Both targets require proof of ownership.
+        const target=order.user_id?`/account/order/${order.id}`:`/order-lookup?order=${order.id}`;
+        if(['https:','http:'].includes(base.protocol))trackingUrl=new URL(target,base).toString();
+      }catch{}
+    }
     // A reconciled historical status event must keep the status named by its
     // ledger key, even if the order advanced while delivery was unresolved.
     const emailOrder=eventType==='status'?{...order,status:eventKey.slice('status:'.length)}:order;
@@ -742,6 +749,7 @@ app.use(async(req,res,next)=>{
   res.locals.storeName=storeName;
   res.locals.currency=currency;
   res.locals.emailEnabled=emailEnabled();
+  res.locals.statusEmailAvailable=res.locals.emailEnabled&&notificationEnabledForStore('status');
   res.locals.serverlessMail=isPostgresPreview;
   res.locals.recoveryConfigured=res.locals.emailEnabled&&Boolean(resetCodePepper());
   res.locals.orderConfirmationConfigured=res.locals.emailEnabled&&orderNotificationEnabled('confirmation',{
@@ -1522,7 +1530,7 @@ app.get('/product/:slug',async(req,res)=>{
   // page can show safe lifecycle controls without adding cost to normal browsing.
   // Use the currency already resolved for this request, including its header.
   const currency=res.locals.currency||DEFAULT_STORE_CURRENCY;
-  const [variants,images,relatedCandidates,shippingFeeSetting,shippingZoneRulesText,deliveryCountriesSetting,managerProduct,arrivalCandidates]=await Promise.all([
+  const [variants,images,relatedCandidates,shippingFeeSetting,shippingZoneRulesText,deliveryCountriesSetting,managerProduct,arrivalCandidates,approvedRating]=await Promise.all([
     listProductVariants(product.id),
     listProductImages(product.id),
     res.locals.featureRelatedProductsEnabled?listProducts({category:product.category_slug||'',onlyActive:true,limit:12,offset:0,sort:'featured'}):Promise.resolve([]),
@@ -1530,7 +1538,8 @@ app.get('/product/:slug',async(req,res)=>{
     getSetting('shipping_zone_rules',''),
     getSetting('delivery_countries',''),
     isManager?getProductById(product.id):Promise.resolve(null),
-    listProducts({onlyActive:true,newOnly:true,inStockOnly:true,sort:'newest',limit:7,offset:0}).catch(()=>[])
+    listProducts({onlyActive:true,newOnly:true,inStockOnly:true,sort:'newest',limit:7,offset:0}).catch(()=>[]),
+    res.locals.appearance?.reviews?reviewSummary(product.id).catch(error=>{logOperationalFailure('Product rating',error);return null;}):null
   ]);
   const deliveryCountries=normalizeDeliveryCountries(deliveryCountriesSetting);
   const shippingRuleValidation=parseShippingZoneRules(shippingZoneRulesText,currency,deliveryCountries);
@@ -1577,7 +1586,7 @@ app.get('/product/:slug',async(req,res)=>{
     crumbs.push({'@type':'ListItem',position:crumbs.length+1,name:product.name,item:productUrl});
     res.locals.breadcrumbJsonLdSafe=serializeJsonLdSafely({'@context':'https://schema.org','@type':'BreadcrumbList',itemListElement:crumbs});
   }
-  render(res,'product',{product,managerProduct,isManager,variants,images,shippingDisplay,selectedVariantId,relatedProducts,newArrivalPreview,description:String(product.short_description||product.description||'').slice(0,290),productJsonLdSafe,cartError:safeCartError(req.query.cartError),added:req.query.added==='1'});
+  render(res,'product',{product,managerProduct,isManager,variants,images,approvedRating,shippingDisplay,selectedVariantId,relatedProducts,newArrivalPreview,description:String(product.short_description||product.description||'').slice(0,290),productJsonLdSafe,cartError:safeCartError(req.query.cartError),added:req.query.added==='1'});
 });
 
 app.get('/wishlist',requireAuth,async(req,res)=>{
@@ -2365,7 +2374,7 @@ app.post('/order-lookup',orderLookupLimiter,verifyCsrf,async(req,res)=>{
     const order=await findOrderForLookup(Number(orderNumber),email);
     if(!order||!canAccessOrder(req,order))return res.status(200).render('order-lookup',{order:null,lookupAttempted:true,error:'We could not find an order matching those details.',lookupEmail:email});
     rememberGuestOrderAccess(req,res,order);
-    return render(res,'order-lookup',{order,bankTransferInfo:parseBankTransferSnapshot(order.payment_instructions_snapshot),lookupAttempted:true,error:null,lookupEmail:email});
+    return render(res,'order-lookup',{order,orderHistory:await listOrderStatusHistory(order.id),isGuestOrder:!order.user_id,bankTransferInfo:parseBankTransferSnapshot(order.payment_instructions_snapshot),lookupAttempted:true,error:null,lookupEmail:email});
   }
   catch(error){logOperationalFailure('Order lookup',error);return res.status(503).render('order-lookup',{order:null,lookupAttempted:true,error:'Order lookup is temporarily unavailable. Please try again later.',lookupEmail:email});}
 });
@@ -3870,7 +3879,11 @@ app.post('/admin/orders/status',requireManager,verifyCsrf,async(req,res)=>{
   }
   let changed=false;
   try {changed=await setOrderStatus(id,status,req.user.id);} catch(error){logOperationalFailure('Manager order status update',error);return res.redirect(303,`/admin/orders/${id}?statusError=order`);}
-  if(changed){await safeAudit(req.user.id,'order_status_changed','order',id,{status});await maybeSendOrderNotification(id,'status');}
+  if(changed){
+    await safeAudit(req.user.id,'order_status_changed','order',id,{status});
+    // A second transition may already have committed by the time the mail is prepared.
+    await maybeSendOrderNotification(id,'status',`status:${status}`);
+  }
   if(!changed) return res.redirect(303,`/admin/orders/${id}?statusError=order`);
   return res.redirect(303,`/admin/orders/${id}`);
 });

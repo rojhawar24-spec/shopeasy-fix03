@@ -151,3 +151,28 @@ body.is-storefront-app .product-news-heading h2{margin-block:3px 0;font-size:cla
   .product-news-actions{gap:4px}
 }
 @media(prefers-reduced-motion:no-preference){body[data-motion="on"] .product-news-media img{transition:transform .28s ease}body[data-motion="on"] .product-news-card:hover .product-news-media img{transform:scale(1.035)}}
+
+/* Product studio. Keep the actual product photograph and its zoom target together. */
+body.is-storefront-app .product-detail-studio .product-showcase .product-visual{
+ isolation:isolate;border-radius:clamp(18px,2vw,30px);overflow:hidden;
+ background:radial-gradient(ellipse at 48% 32%,#fffefa 1%,#f2f1e9 59%,#e0e6dc);
+ border:1px solid var(--line)
+}
+html[data-theme=dark] body.is-storefront-app .product-detail-studio .product-showcase .product-visual{background:radial-gradient(ellipse at 48% 32%,#46584e,#24382e 60%,#1b2b24)}
+body.is-storefront-app .product-detail-studio .product-showcase [data-product-main-image]{object-fit:contain;object-position:center;background:transparent;filter:drop-shadow(0 13px 10px #0f251a20)}
+.product-detail-studio .verified-score{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:.94rem;font-variant-numeric:tabular-nums}
+.verified-score span:first-child{color:#a16413;font-size:1.26rem}
+html[data-theme=dark] .verified-score span:first-child{color:#ffcb78}
+body.is-storefront-app .product-detail-studio .purchase-configurator .product-option-chips{gap:9px}
+body.is-storefront-app .product-detail-studio .purchase-configurator .product-option-chips button{
+ display:inline-flex;align-items:center;justify-content:center;min-height:48px;min-width:54px;gap:9px;
+ border-radius:14px;padding:9px 16px;font-size:.96rem;line-height:1.25;font-weight:650
+}
+body.is-storefront-app .product-detail-studio .purchase-configurator .product-option-chips.is-colour button{border-radius:30px;padding:7px 14px 7px 10px}
+body.is-storefront-app .product-detail-studio .purchase-configurator .product-option-chips button[aria-pressed=true]{border-color:var(--text);color:var(--paper);background:var(--text);box-shadow:0 0 0 2px var(--paper),0 0 0 3px var(--text)}
+body.is-storefront-app .product-detail-studio .purchase-configurator .product-option-chips button:not(:disabled):hover{border-color:var(--text)}
+body.is-storefront-app .product-detail-studio .purchase-configurator .product-option-chips button:focus-visible{outline:3px solid var(--text);outline-offset:5px}
+body.is-storefront-app .product-detail-studio .purchase-configurator .product-option-chips button:disabled{opacity:.68;text-decoration:line-through;border-style:dashed;font-weight:500;cursor:not-allowed}
+body.is-storefront-app .product-detail-studio .product-option-chips .product-colour-dot{width:30px;height:30px;flex:none}
+body.is-storefront-app .product-detail-studio .product-copy .buy-actions-v5 .configurator-buy{min-height:54px;border-radius:16px}
+

@@ -1,0 +1,36 @@
+<%
+  // Dates belong only to observed transitions. A legacy snapshot is not the time of fulfilment.
+  const captions={
+    nl:['Bestelling volgen','Ontvangen','Betaling geregistreerd','Geaccepteerd','Verzonden','Geleverd','Geannuleerd','De winkel moet je bestelling nog bevestigen.','Je bestelling wordt klaargemaakt.','Je pakket is onderweg.','Je bestelling is geleverd.','Je bestelling wordt niet meer verzonden.','Status vernieuwen','E-mailupdates zijn momenteel niet beschikbaar. Volg je bestelling op deze pagina.','Volgende stap'],
+    en:['Track your order','Received','Payment recorded','Accepted','Shipped','Delivered','Cancelled','Waiting for the store to accept your order.','The store is preparing your order.','Your parcel is on its way.','Your order has been delivered.','Your order will not be shipped.','Refresh status','Email updates are currently unavailable. Follow your order on this page.','Next step'],
+    fr:['Suivre ma commande','Reçue','Paiement enregistré','Acceptée','Expédiée','Livrée','Annulée','En attente de confirmation du magasin.','Le magasin prépare votre commande.','Votre colis est en route.','Votre commande a été livrée.','Votre commande ne sera pas expédiée.','Actualiser','Les mises à jour par e-mail sont indisponibles. Suivez votre commande sur cette page.','Prochaine étape'],
+    ar:['تتبّع طلبك','تم الاستلام','تم تسجيل الدفع','تم القبول','تم الشحن','تم التسليم','تم الإلغاء','بانتظار تأكيد المتجر لطلبك.','المتجر يجهّز طلبك.','طلبك في الطريق.','تم تسليم طلبك.','لن يتم شحن طلبك.','تحديث الحالة','التحديثات عبر البريد الإلكتروني غير متاحة حالياً. تابع طلبك هنا.','الخطوة التالية'],
+    ckb:['بەدواداچوونی داواکاری','وەرگیرا','پارەدان تۆمار کرا','پەسەند کرا','نێردرا','گەیەندرا','هەڵوەشایەوە','چاوەڕوانی پشتڕاستکردنەوەی فرۆشگاین.','فرۆشگا داواکارییەکەت ئامادە دەکات.','پاکەتەکەت لە ڕێگادایە.','داواکارییەکەت گەیەندرا.','داواکارییەکەت نانێردرێت.','نوێکردنەوەی دۆخ','ئێستا نوێکاری بە ئیمەیڵ بەردەست نییە. لێرە بەدواداچوون بکە.','هەنگاوی دواتر'],
+    kmr:['دیڤچوونا داخوازیێ','هاتە وەرگرتن','پارەدان هاتە تۆمارکرن','هاتە پەسەندکرن','هاتە هنارتن','هاتە گەهاندن','هاتە هەلوەشاندن','ل هیڤیا پشتڕاستکرنا فرۆشگەهێ.','فرۆشگەهـ داخوازییا تە ئامادە دکەت.','پاکێتا تە ل ڕێ یە.','داخوازییا تە هاتە گەهاندن.','داخوازییا تە ناهێتە هنارتن.','دۆخی نوو بکە','نووکرن ب ئیمەیلی نوک بەردەست نینە. ل ڤێرێ دیڤچوونێ بکە.','گاڤا داهاتی']
+  };
+  const t=captions[locale]||captions.en;
+  const labels={pending:t[1],paid:t[2],processing:t[3],shipped:t[4],completed:t[5],cancelled:t[6]};
+  const notes={pending:t[7],paid:customerText('Payment received; awaiting store confirmation.'),processing:t[8],shipped:t[9],completed:t[10],cancelled:t[11]};
+  const history=(orderHistory||[]).filter(h=>Object.hasOwn(labels,h.to_status)&&h.note!=='History initialized from existing order')
+    .map(h=>({state:h.to_status,at:h.created_at}));
+  if(history[0]?.state!=='pending') history.unshift({state:'pending',at:order.created_at});
+  if(history.at(-1).state!==order.status) history.push({state:order.status});
+  const upcoming={pending:['processing','shipped','completed'],paid:['processing','shipped','completed'],processing:['shipped','completed'],shipped:['completed']};
+  const next=upcoming[order.status]||[];
+  const statusUrl=typeof isGuestOrder!=='undefined'&&isGuestOrder?'/checkout/success?order='+order.id:'/account/order/'+order.id;
+%>
+<section id="tracking" class="parcel-track" aria-labelledby="parcel-title" data-order-state="<%= order.status %>">
+  <header><h2 id="parcel-title"><%= t[0] %></h2>
+  <% if(next.length){ %><a class="parcel-refresh" href="<%= statusUrl %>" aria-label="<%= t[12] %>" title="<%= t[12] %>"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 5v6h-6M4 19v-6h6M20 10a8.2 8.2 0 0 0-15-3M4 14a8.2 8.2 0 0 0 15 3"/></svg></a><% } %></header>
+  <ol>
+    <% history.forEach(({state,at},i)=>{const current=i===history.length-1; %>
+    <li class="parcel-step is-recorded" data-stage="<%= state %>" <% if(current){ %>aria-current="step"<% } %>>
+      <span class="parcel-dot" aria-hidden="true"><%= state==='cancelled'?'×':'✓' %></span>
+      <div><strong><%= labels[state] %></strong>
+      <% if(at){ %><time datetime="<%= at %>"><%= formatDateTimeDisplay(at,storeTimeZone) %></time><% } %>
+      <% if(current){ %><p><%= notes[state] %></p><% } %></div>
+    </li><% }) %>
+    <% next.forEach((state,i)=>{ %><li class="parcel-step is-next" data-upcoming="<%= state %>"><span class="parcel-dot" aria-hidden="true"></span><span><%= labels[state] %></span><% if(!i){ %><small><%= t[14] %></small><% } %></li><% }) %>
+  </ol>
+  <% if(next.length && typeof statusEmailAvailable!=='undefined'&&!statusEmailAvailable){ %><p class="parcel-mail"><%= t[13] %></p><% } %>
+</section>

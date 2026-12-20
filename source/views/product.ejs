@@ -17,7 +17,7 @@ const productStockCopy = ({
   <div class="product-media-column">
     <nav class="breadcrumbs" aria-label="<%= customerText("Breadcrumb") %>"><a href="/"><%= customerText("Home") %></a><span aria-hidden="true">/</span><a href="/shop"><%= customerText("Shop") %></a><% if(product.category_slug){ %><span aria-hidden="true">/</span><a href="/category/<%= encodeURIComponent(product.category_slug) %>" translate="no" data-no-translate><%= product.category_name || product.category_slug %></a><% } %><span aria-hidden="true">/</span><span aria-current="page" data-no-translate><%= product.name %></span></nav>
     
-    <div class="product-media-gallery" data-product-gallery>
+    <div class="product-media-gallery product-showcase" data-product-gallery>
       <div class="product-visual product-visual-v5 product-visual-v6<%= /clothing|apparel|fashion|kleding|vêtements|ملابس|جلوبەرگ/i.test(String(product.category_slug||"")+" "+String(product.category_name||"")) ? " product-visual-clothing" : "" %>">
         <img src="<%= safeImageUrl(primaryProductImage?.image_url||product.image_url) %>" data-fallback-src="/assets/product-placeholder.svg" alt="<%= primaryProductImage?.alt_text||product.name %>" translate="no" data-no-translate width="800" height="1000" fetchpriority="high" decoding="async" data-product-main-image data-base-image-url="<%= safeImageUrl(primaryProductImage?.image_url||product.image_url) %>" data-base-image-alt="<%= primaryProductImage?.alt_text||product.name %>" data-gallery-selection-url="<%= safeImageUrl(primaryProductImage?.image_url||product.image_url) %>">
         <% { const ribbonDiscount=app.locals.discountPercent(product); const ribbonNew=Number(product.is_new_arrival)===1; if(ribbonDiscount>0||ribbonNew){ %><span class="se-ribbon-stack" dir="<%= ['ar','ckb','kmr'].includes(locale)?'rtl':'ltr' %>" role="group" aria-label="<%= pageText('Product highlights') %>"><% if(ribbonDiscount>0){ %><span class="se-product-ribbon se-ribbon-sale" dir="ltr" data-no-translate>-<%= ribbonDiscount %>%</span><% } %><% if(ribbonNew){ %><span class="se-product-ribbon se-ribbon-new" data-no-translate><%= pageText('NEW') %></span><% } %></span><% } } %>
@@ -36,6 +36,9 @@ const productStockCopy = ({
     <div class="product-intro">
       <% if(product.category_name){ %><span class="eyebrow" translate="no" data-no-translate><%= product.category_name %></span><% } else { %><span class="eyebrow"><%= customerText("PRODUCT") %></span><% } %>
       <h1 data-no-translate><%= product.name %></h1>
+      <% if(typeof approvedRating!=='undefined' && approvedRating?.count>0 && approvedRating.average>0){ %>
+        <div class="verified-score"><span aria-hidden="true">★</span> <bdi><%= approvedRating.average.toLocaleString(locale,{maximumFractionDigits:1,minimumFractionDigits:1}) %> / 5</bdi><span> · <%= approvedRating.count %> <%= ({nl:approvedRating.count===1?'beoordeling':'beoordelingen',en:approvedRating.count===1?'rating':'ratings',fr:'avis',ar:'تقييمات',ckb:'هەڵسەنگاندن',kmr:'هەلسەنگاندن'})[locale]||'ratings' %></span></div>
+      <% } %>
       <% if(product.short_description){ %><p class="lead" data-no-translate><%= product.short_description %></p><% } %>
     </div>
 

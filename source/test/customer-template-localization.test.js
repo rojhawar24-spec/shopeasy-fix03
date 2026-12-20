@@ -7,7 +7,7 @@ import { customerText } from '../src/customer-page-copy.js';
 function render(view, data={}, locale='en') {
   const source=fs.readFileSync(new URL(`../views/${view}.ejs`,import.meta.url),'utf8');
   return ejs.render(source, {
-    include:()=>'', locale, customerText:(value,parameters)=>customerText(locale,value,parameters),
+    include:partial=>partial==='partials/order-tracker'?render(partial,data,locale):'', locale, customerText:(value,parameters)=>customerText(locale,value,parameters),
     csrf:'test-form-token', storeTimeZone:'UTC',
     formatDateTimeDisplay:value=>value, formatRelativeTime:()=>'',
     formatPrice:value=>String(value), safeImageUrl:value=>value, ...data
@@ -50,7 +50,7 @@ test('paid gift-card order remains open for fulfilment and has truthful first-st
   assert.match(html,/Payment received; awaiting store confirmation\./);
   assert.match(html,/Gift card/);
   assert.ok(!html.includes('Order closed'));
-  assert.match(html,/class="timeline-step done current"/);
+  assert.match(html,/data-stage="paid" aria-current="step"/);
 });
 
 test('new paid-order guidance is translated on the server and seller content remains literal',()=>{

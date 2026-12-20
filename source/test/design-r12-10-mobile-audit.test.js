@@ -33,7 +33,9 @@ test('dashboard phone and order contact/date values use isolated natural text di
 test('order confirmation amounts cannot wrap into multiple lines', () => {
   assert.match(css, /\.success-items \.order-item > strong[\s\S]*?white-space:\s*nowrap/);
   assert.match(css, /\.success-summary-v5 > strong[\s\S]*?white-space:\s*nowrap/);
-  assert.match(success, /formatPrice\(item\.total_cents,order\.currency\)/);
+  assert.match(success, /include\('partials\/order-receipt'/);
+  assert.match(read('views/partials/order-receipt.ejs'), /money\(item\.total_cents\)/);
+  assert.match(read('public/css/customer-11d.css'), /\.slip-row>bdi:last-child\{white-space:nowrap/);
 });
 
 test('reduced-motion override is placed after component transitions', () => {

@@ -765,10 +765,11 @@
       const wrapper=select.closest('.product-attribute-select');
       const name=wrapper?.querySelector('.configurator-option-label>span')?.textContent?.trim()||'Options';
       const selected=wrapper?.querySelector('[data-option-selected]');
-      const colourField=/^(colou?r|kleur|couleur|farbe|ڕەنگ|لون)$/iu.test(name);
+      const colourField=/^(colou?r|kleur|couleur|farbe|ڕەنگ|رەنگ|لون|اللون)$/iu.test(name);
       const choices=document.createElement('div');choices.className='product-option-chips'+(colourField?' is-colour':'');choices.setAttribute('role','group');choices.setAttribute('aria-label',name);
       select.after(choices);
-      const colors={black:'#171717',white:'#ffffff',grey:'#808080',gray:'#808080',navy:'#192c50',blue:'#2563eb',red:'#c72b35',green:'#277448',beige:'#e1d2b7',brown:'#79513b',pink:'#ef91b2',purple:'#794ba8',yellow:'#e9c742',orange:'#e98032'};
+      const colors={black:'#171717',white:'#ffffff',grey:'#808080',gray:'#808080',navy:'#192c50',blue:'#2563eb',red:'#c72b35',green:'#277448',beige:'#e1d2b7',brown:'#79513b',pink:'#ef91b2',purple:'#794ba8',yellow:'#e9c742',orange:'#e98032',gold:'#c09b50',silver:'#bfc3cc'};
+      const aliases={zwart:'black',noir:'black',أسود:'black',ڕەش:'black',رەش:'black',wit:'white',blanc:'white',أبيض:'white',سپی:'white',grijs:'grey',gris:'grey',رمادي:'grey',blauw:'blue',bleu:'blue',أزرق:'blue',شین:'blue',rood:'red',rouge:'red',أحمر:'red',سوور:'red',groen:'green',vert:'green',أخضر:'green',سەوز:'green',bruin:'brown',marron:'brown',بني:'brown',roze:'pink',rose:'pink',وردي:'pink',paars:'purple',violet:'purple',geel:'yellow',jaune:'yellow',أصفر:'yellow',زەرد:'yellow',oranje:'orange',goud:'gold',zilver:'silver'};
       const render=()=>{
         const options=[...select.options].filter(o=>o.value);
         const use=options.length>0&&options.length<=24;
@@ -779,10 +780,10 @@
         if(choices.dataset.signature!==signature){
           choices.dataset.signature=signature;choices.replaceChildren();
           for(const opt of options){
-            const button=document.createElement('button');button.type='button';button.dataset.value=opt.value;
+            const button=document.createElement('button');button.type='button';button.dataset.value=opt.value;button.setAttribute('data-no-translate','');button.translate=false;
             const label=document.createElement('span');label.textContent=opt.textContent;button.append(label);
-            if(colourField){const color=opt.value.match(/\((#[0-9a-f]{6})\)$/i)?.[1]||colors[opt.value.trim().toLowerCase()];if(color){const dot=document.createElementNS('http://www.w3.org/2000/svg','svg');dot.setAttribute('viewBox','0 0 24 24');dot.setAttribute('aria-hidden','true');dot.setAttribute('class','product-colour-dot');const circle=document.createElementNS('http://www.w3.org/2000/svg','circle');circle.setAttribute('cx','12');circle.setAttribute('cy','12');circle.setAttribute('r','10');circle.setAttribute('fill',color);circle.setAttribute('stroke','currentColor');circle.setAttribute('stroke-opacity','.28');dot.append(circle);button.prepend(dot);}}
-            button.addEventListener('click',()=>{if(button.disabled)return;select.value=button.dataset.value;select.dispatchEvent(new Event('change',{bubbles:true}));if(document.body.dataset.motion!=='off'&&!matchMedia('(prefers-reduced-motion: reduce)').matches&&button.animate)button.animate([{transform:'scale(.94)'},{transform:'scale(1)'}],{duration:180,easing:'ease-out'});});
+            if(colourField){const key=opt.value.trim().toLowerCase();const color=opt.value.match(/\((#[0-9a-f]{6})\)$/i)?.[1]||colors[Object.hasOwn(aliases,key)?aliases[key]:key];if(typeof color==='string'){const dot=document.createElementNS('http://www.w3.org/2000/svg','svg');dot.setAttribute('viewBox','0 0 24 24');dot.setAttribute('aria-hidden','true');dot.setAttribute('class','product-colour-dot');const circle=document.createElementNS('http://www.w3.org/2000/svg','circle');circle.setAttribute('cx','12');circle.setAttribute('cy','12');circle.setAttribute('r','10');circle.setAttribute('fill',color);circle.setAttribute('stroke','currentColor');circle.setAttribute('stroke-opacity','.28');dot.append(circle);button.prepend(dot);}}
+            button.addEventListener('click',()=>{if(button.disabled||select.value===button.dataset.value)return;select.value=button.dataset.value;select.dispatchEvent(new Event('change',{bubbles:true}));if(document.body.dataset.motion!=='off'&&!matchMedia('(prefers-reduced-motion: reduce)').matches&&button.animate)button.animate([{transform:'scale(.94)'},{transform:'scale(1)'}],{duration:180,easing:'ease-out'});});
             choices.append(button);
           }
         }
