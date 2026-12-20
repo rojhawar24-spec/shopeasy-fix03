@@ -10,7 +10,7 @@ import { DEFAULT_STORE_CURRENCY, getStoreName } from './store-config.js';
 import { calculateBundleDiscount, normalizeBundleRules } from './bundle-promotions.js';
 import { allocateCouponDiscountAcrossItems, maxRefundForRequestCents, availableRefundMaximumCents } from './order-return-rules.js';
 import { normalizeProductGallery } from './product-images.js';
-import { productArrivalKey, validStoredArrival, defaultArrivalStart } from './product-arrival-policy.js';
+import { productArrivalKey, validStoredArrival, defaultArrivalStart, normalizeArrivalPhotoStyle, productPhotoStyleKey } from './product-arrival-policy.js';
 import { normalizeCatalogSort } from './shop-filters.js';
 import { isTestOrder, mayCreateTestOrder, TEST_ORDER_PREFIX } from './services/checkout-access.js';
 import { normalizeBankTransferConfig, buildBankTransferSnapshot, normalizeBankTransactionReference, parseBankTransferSnapshot } from './services/bank-transfer.js';
@@ -1855,6 +1855,7 @@ export async function listProducts({search='', searchAlternatives=[], category='
       ELSE MAX(p.stock-p.reserved_stock,0) END AS available_stock,
     (SELECT COUNT(*) FROM product_variants pv WHERE pv.product_id=p.id AND pv.active=1) AS variant_count, ${availablePriceSql} AS available_price,
     ${productArrivalStatusSql} AS is_new_arrival,
+    ${newOnly?"(SELECT value FROM settings WHERE key=('arrival_photo_' || CAST(p.id AS TEXT))) AS arrival_photo_style,":''}
     (SELECT pi.image_url FROM product_images pi WHERE pi.product_id=p.id ORDER BY pi.is_primary DESC,pi.sort_order,pi.id LIMIT 1 OFFSET 1) AS gallery_image_2,
     (SELECT pi.image_url FROM product_images pi WHERE pi.product_id=p.id ORDER BY pi.is_primary DESC,pi.sort_order,pi.id LIMIT 1 OFFSET 2) AS gallery_image_3,
     COALESCE(p.reserved_stock,0)+(SELECT COALESCE(SUM(pv.reserved_stock),0) FROM product_variants pv WHERE pv.product_id=p.id) AS reserved_inventory_total
@@ -3287,6 +3288,7 @@ export function productInventoryFingerprint(product, variants) {
 }
 
 export async function adminCreateOrUpdateProduct(data) {
+  const arrivalPhotoStyle=normalizeArrivalPhotoStyle(data.arrivalPhotoStyle);
   if(!validStoredArrival(data.newArrivalValue))throw new Error('NEW_ARRIVAL');
   const discountPercent = normalizeProductDiscountPercent(data.automaticDiscountPercent);
   const costPriceCents = requirePurchaseCostCents(data.costPriceCents);
@@ -3372,6 +3374,9 @@ export async function adminCreateOrUpdateProduct(data) {
       }
     }
 
+    if(arrivalPhotoStyle!==undefined){
+      await run('INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value',[productPhotoStyleKey(savedId),arrivalPhotoStyle],tx);
+    }
     if(data.newArrivalValue!==undefined){
       await run('INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value',[productArrivalKey(savedId),data.newArrivalValue],tx);
     }
@@ -3469,6 +3474,7 @@ export async function permanentlyDeleteProduct(id) {
       AND NOT EXISTS(SELECT 1 FROM product_variants pv WHERE pv.product_id=products.id AND pv.reserved_stock>0)
       AND NOT EXISTS(SELECT 1 FROM order_items oi WHERE oi.product_id=products.id)`,[id],tx);
     if (result.changes !== 1) throw new Error('PRODUCT_DELETE_BLOCKED');
+    await run('DELETE FROM settings WHERE key=?',[productPhotoStyleKey(id)],tx);
     await tx.commit();
     return product;
   } catch (error) {

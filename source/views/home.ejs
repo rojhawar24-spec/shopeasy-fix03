@@ -54,7 +54,7 @@
 <% for(let copy=0;copy<(animateArrivals?2:1);copy++){ %>
 <div class="<%= staticArrivalGrid?'home-arrival-grid':'arrival-ribbon-group' %>" <% if(copy){ %>aria-hidden="true" data-arrival-copy<% } %>>
 <% newProducts.forEach(p=>{ const clothing=/clothing|apparel|fashion|kleding|vêtements|ملابس|جلوبەرگ/i.test(String(p.category_slug||'')+' '+String(p.category_name||'')); %>
-<a class="home-arrival-tile<%= clothing?' arrival-clothing':'' %>" href="/product/<%= encodeURIComponent(p.slug) %>" <% if(!copy){ %>data-second="<%= p.gallery_image_2 ? safeImageUrl(p.gallery_image_2,'') : '' %>" data-third="<%= p.gallery_image_3 ? safeImageUrl(p.gallery_image_3,'') : '' %>" data-summary="<%= String(p.short_description||p.description||'').trim().slice(0,320) %>"<% } %> <% if(copy){ %>tabindex="-1"<% } %>>
+<a class="home-arrival-tile<%= clothing?' arrival-clothing':'' %>" href="/product/<%= encodeURIComponent(p.slug) %>" <% if(!copy){ %>data-presentation="<%= ['card','cutout'].includes(p.arrival_photo_style) ? p.arrival_photo_style : (/\.jpe?g(?:$|[?#])/i.test(p.image_url||'')?'card':'cutout') %>" data-second="<%= p.gallery_image_2 ? safeImageUrl(p.gallery_image_2,'') : '' %>" data-third="<%= p.gallery_image_3 ? safeImageUrl(p.gallery_image_3,'') : '' %>" data-summary="<%= String(p.short_description||p.description||'').trim().slice(0,320) %>"<% } %> <% if(copy){ %>tabindex="-1"<% } %>>
 <div class="home-arrival-media"><img src="<%= safeImageUrl(p.image_url) %>" data-fallback-src="/assets/product-placeholder.svg" alt="" width="800" height="800" loading="lazy" decoding="async"><% const ribbonDiscount=(typeof discountPercent==='function'?discountPercent(p):typeof app!=='undefined'&&typeof app.locals?.discountPercent==='function'?app.locals.discountPercent(p):0); const ribbonNew=true; if(ribbonDiscount>0||ribbonNew){ %><span class="se-ribbon-stack" dir="<%= ['ar','ckb','kmr'].includes(locale)?'rtl':'ltr' %>" role="group" aria-label="<%= pageText('Product highlights') %>"><% if(ribbonDiscount>0){ %><span class="se-product-ribbon se-ribbon-sale" dir="ltr" data-no-translate>-<%= ribbonDiscount %>%</span><% } %><% if(ribbonNew){ %><span class="se-product-ribbon se-ribbon-new" data-no-translate><%= pageText('NEW') %></span><% } %></span><% } %><div class="arrival-caption" dir="<%= arrivalTextDir %>"><strong class="arrival-name" dir="auto" data-no-translate><%= p.name %></strong><strong class="arrival-price" dir="auto"><%= formatPrice(effectivePrice(p),currency) %></strong></div></div></a>
 <% }) %></div><% } %><% if(!staticArrivalGrid){ %></div><% } %></div>
 <%
@@ -69,17 +69,15 @@
 %>
 <template data-rail-template>
   <div class="rail-window" dir="<%= arrivalTextDir %>" data-no-translate>
+    <div class="rail-mast">
     <div class="rail-heading">
       <span><%= pageText('JUST ADDED') %></span>
       <h2 id="rail-title"><%= pageText('New in the shop') %></h2>
     </div>
-    <% if(animateArrivals){ %>
-    <button class="rail-round rail-play" data-rail-play type="button" aria-label="<%= pageText('Pause animation') %>" data-start="<%= pageText('Resume animation') %>" data-stop="<%= pageText('Pause animation') %>">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6v12m6-12v12"/><path d="M7 5l11 7-11 7z"/></svg>
-    </button>
-    <% } %>
+    <a class="rail-all" href="/shop?sort=newest"><%= pageText('See all products →') %></a>
+    </div>
     <div class="rail-stage" role="group" aria-labelledby="rail-title" aria-describedby="rail-hint">
-      <div class="rail-pole" aria-hidden="true"><i></i><i></i></div>
+      <div class="rail-pole" hidden aria-hidden="true"><i></i><i></i></div>
       <div class="rail-track"></div>
     </div>
     <div class="rail-info">
@@ -94,9 +92,15 @@
       <button type="button" class="rail-round rail-forward" data-rail-forward aria-label="<%= railCopy[1] %>"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 5l7 7-7 7"/></svg></button>
       <% } %>
     </div>
-    <div class="rail-dots"></div>
     <p id="rail-hint"><%= railCopy[5] %></p>
-    <a class="rail-all" href="/shop?sort=newest"><%= pageText('See all products →') %></a>
+    <div class="rail-navigation">
+      <div class="rail-dots"></div>
+    <% if(animateArrivals){ %>
+    <button class="rail-round rail-play" data-rail-play type="button" aria-label="<%= pageText('Pause animation') %>" data-start="<%= pageText('Resume animation') %>" data-stop="<%= pageText('Pause animation') %>">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6v12m6-12v12"/><path d="M7 5l11 7-11 7z"/></svg>
+    </button>
+    <% } %>
+    </div>
     <dialog class="rail-detail" aria-labelledby="rail-product" data-photo="<%= railCopy[4] %>">
       <button type="button" class="rail-round rail-close" data-rail-close autofocus aria-label="<%= railCopy[3] %>"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M6 18L18 6"/></svg></button>
       <div class="rail-studio"><img alt="" width="800" height="800" data-fallback-src="/assets/product-placeholder.svg"></div>
@@ -122,7 +126,9 @@
         </svg>
         <span class="rail-print">
           <img alt="" width="800" height="800" draggable="false" loading="lazy" decoding="async" data-fallback-src="/assets/product-placeholder.svg">
-          <span class="rail-tag" dir="auto"></span>
+          <span class="rail-zoom">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.8"/><path d="m16 16 4.5 4.5M7.5 10.5h6M10.5 7.5v6"/></svg>
+          </span>
         </span>
       </span>
     </span>

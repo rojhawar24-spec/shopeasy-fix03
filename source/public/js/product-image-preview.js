@@ -16,7 +16,13 @@
   let currentObjectUrl = '';
   let selectionToken = 0;
 
+  const stylePhotos = Array.from(form?.querySelectorAll?.('[data-style-photo]') || []);
+  const initialPhoto = stylePhotos[0]?.getAttribute('src');
+  function showStyleOptions(src) {
+    for (const photo of stylePhotos) photo.src = src || initialPhoto;
+  }
   const releasePreviewUrl = () => {
+    if (currentObjectUrl) showStyleOptions(initialPhoto);
     if (currentObjectUrl) URL.revokeObjectURL(currentObjectUrl);
     currentObjectUrl = '';
   };
@@ -40,6 +46,7 @@
         return;
       }
       image.src = selectedUrl;
+      showStyleOptions(selectedUrl);
       const lowResolution = width < 500 || height < 500;
       const nonSquare = Math.abs(width / height - 1) > 0.1;
       preview.dataset.previewQuality = lowResolution || nonSquare ? 'review' : 'good';

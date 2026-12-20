@@ -25,6 +25,35 @@
 <div class="form-section product-image-manager-section" id="product-images"><span class="eyebrow">04 / PRODUCT IMAGES</span><h2>Product photos</h2><%- include('../partials/photo-help',{photoKind:'product'}) %>
 <% if(galleryNoticeSafe){ %><div class="alert <%= galleryNoticeSafe.type==='success'?'alert-success': 'alert-warning' %>" role="status"><%= galleryNoticeSafe.message %></div><% } %>
 <label class="product-upload-card" data-easy-drop><strong>＋ Choose main photo</strong><span class="field-note">Click or drop a photo here. Shown first in the shop.</span><input type="file" name="image" accept="image/jpeg,image/png,image/webp" data-product-cover-input><span class="field-note">JPG, PNG or WebP. Preview before saving.</span></label><div class="product-upload-preview" data-product-cover-preview hidden><img src="/assets/product-placeholder.svg" data-fallback-src="/assets/product-placeholder.svg" alt="Selected product cover preview" width="140" height="140" data-product-cover-preview-image><div><strong data-product-cover-preview-title>Selected product photo</strong><span data-product-cover-preview-status>Preview only — save the product to store this photo.</span></div></div>
+<%
+ const presentationLabels = {
+   nl:['Foto op de homepage','Met fotokaart','Vrijstaand','Gebruik voor vrijstaand een PNG of WebP met transparante achtergrond. Een achtergrond in de foto zelf blijft zichtbaar.','Je keuze geldt voor dit product in ‘Nieuw in de winkel’. Sla het product op om de keuze te bewaren.'],
+   en:['Homepage photo','With photo card','No background','For a cutout, use a transparent PNG or WebP. A background already in the photo stays visible.','Only affects this product in “New in the shop”. Save the product to keep your choice.'],
+   fr:['Photo sur la page d’accueil','Sur une carte','Sans fond','Utilisez une image PNG ou WebP transparente. Un fond intégré à la photo restera visible.','Ce choix concerne uniquement ce produit dans les nouveautés. Enregistrez le produit pour le conserver.'],
+   ar:['صورة الصفحة الرئيسية','مع بطاقة','بلا خلفية','استخدم صورة PNG أو WebP شفافة. ستبقى الخلفية المدمجة في الصورة ظاهرة.','ينطبق اختيارك على هذا المنتج فقط في قسم المنتجات الجديدة. احفظ المنتج لتثبيت الاختيار.'],
+   ckb:['وێنەی پەڕەی سەرەکی','لەسەر کارت','بێ پاشبنەما','وێنەی PNG یان WebP بە پاشبنەمای شەفاف بەکاربهێنە. ئەگەر پاشبنەما بەشێک بێت لە وێنەکە، هەر دیار دەبێت.','ئەم هەڵبژاردنە تەنها بۆ ئەم بەرهەمەیە لە بەشی نوێکاندا. بەرهەمەکە پاشەکەوت بکە.'],
+   kmr:['وێنەیا پەڕێ سەرەکی','ل سەر کارتێ','بێ پاشبنەما','وێنەیا PNG یان WebP ب پاشبنەمایێ شەفاف بکاربینە. پاشبنەمایێ د وێنەیێ دا دێ دیار مینیت.','ئەڤ هەلبژارتنە بتنێ بۆ ڤی بەرهەمی یە ل بەشێ نویان. بەرهەمی پاشەکەوت بکە.']
+ };
+ const styleCopy=presentationLabels[typeof locale==='string'?locale:'en']||presentationLabels.en;
+ const originalCover=product?.image_url||product?.imageUrl||'';
+ const savedStyle=typeof arrivalPhotoStyle==='string' ? arrivalPhotoStyle : product?.arrivalPhotoStyle;
+ const displayStyle=['card','cutout'].includes(savedStyle) ? savedStyle : (/\.jpe?g(?:$|[?#])/i.test(originalCover)?'card':'cutout');
+%>
+<fieldset class="arrival-style-picker" data-no-translate aria-describedby="arrival-style-note">
+  <legend><%= styleCopy[0] %></legend>
+  <div class="arrival-style-options">
+    <% ['card','cutout'].forEach((style,index)=>{ %>
+    <label class="arrival-style-option" data-photo-option="<%= style %>">
+      <input type="radio" name="arrivalPhotoStyle" value="<%= style %>" <%= displayStyle===style?'checked':'' %>>
+      <span class="arrival-style-preview" aria-hidden="true">
+        <span><img data-style-photo src="<%= safeImageUrl(originalCover) %>" alt="" width="140" height="140" data-fallback-src="/assets/product-placeholder.svg"></span>
+      </span>
+      <strong><%= styleCopy[index+1] %></strong>
+    </label>
+    <% }) %>
+  </div>
+  <p class="field-note" id="arrival-style-note"><%= styleCopy[3] %> <%= styleCopy[4] %></p>
+</fieldset>
 <% const photoCopy=({
 en:['Add photos','Choose photos one at a time or all at once. The first is the main photo.','Photos selected','Photo','Remove photo','Preparing photos…','Photos ready to save','Choose JPG, PNG or WebP. The new selection was not added.','Maximum six photos. Remove a photo first.','No photo was added. Try a smaller, readable image.','Clear new photos','Main photo','All six photo positions are filled.','Choose up to five extra photos.','Photos are saved only when you save the product.'],
 nl:['Foto’s toevoegen','Kies foto’s één voor één of allemaal tegelijk. De eerste is de hoofdfoto.','Foto’s geselecteerd','Foto','Foto verwijderen','Foto’s voorbereiden…','Foto’s klaar om op te slaan','Kies JPG, PNG of WebP. De nieuwe selectie is niet toegevoegd.','Maximaal zes foto’s. Verwijder eerst een foto.','Geen foto toegevoegd. Probeer een kleinere, leesbare foto.','Nieuwe foto’s wissen','Hoofdfoto','Alle zes fotoposities zijn gevuld.','Kies maximaal vijf extra foto’s.','De foto’s worden opgeslagen wanneer je het product opslaat.'],

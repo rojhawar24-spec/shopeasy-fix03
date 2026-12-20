@@ -58,3 +58,34 @@ test('all six storefront languages include named controls and localised photo ad
   }
   assert.equal(controls.size,6);
 });
+
+test('photo styles are independent of category and cover, and never injected as markup', () => {
+  const cases=[
+    [item,'cutout'],
+    [{...item,image_url:'/uploads/front.jpg'},'card'],
+    [{...item,arrival_photo_style:'card',category_name:'Kleding'},'card'],
+    [{...item,arrival_photo_style:'cutout',category_name:'Accessories'},'cutout'],
+    [{...item,arrival_photo_style:'"><script>bad()</script>'},'cutout']
+  ];
+  for (const [product,choice] of cases){
+    const html=render('nl',[product]);
+    assert.ok(html.includes('data-presentation="'+choice+'"'));
+    assert.ok(html.includes('src="'+product.image_url+'"'));
+    assert.ok(!html.includes('bad()'));
+  }
+});
+
+test('photo picker has two labelled alternatives and one saved selection in every locale', () => {
+  const form=read('admin/product-form');
+  const picker=form.slice(form.indexOf('<%\n const presentationLabels'),form.indexOf('<% const photoCopy='));
+  for(const locale of ['nl','en','fr','ar','ckb','kmr']){
+    for(const style of ['card','cutout']){
+      const html=ejs.render(picker,{locale,product:item,arrivalPhotoStyle:style,safeImageUrl:url=>url});
+      assert.equal((html.match(/name="arrivalPhotoStyle"/g)||[]).length,2);
+      assert.equal((html.match(/ checked/g)||[]).length,1);
+      assert.ok(html.includes('value="'+style+'" checked'));
+      assert.equal((html.match(/data-style-photo src="\/uploads\/front.webp"/g)||[]).length,2);
+      assert.match(html,/PNG.+WebP/);
+    }
+  }
+});

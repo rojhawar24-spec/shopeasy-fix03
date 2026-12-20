@@ -14,7 +14,7 @@
       discount: link.querySelector('.se-ribbon-sale')?.textContent || '',
       summary: link.dataset.summary,
       garment: link.classList.contains('arrival-clothing'),
-      side: pictures[2],
+      presentation: link.dataset.presentation === 'card' ? 'card' : 'cutout',
       photos: [...new Set(pictures.filter(Boolean))]
     };
   });
@@ -27,21 +27,26 @@
   const next = get('[data-rail-forward]'), back = get('[data-rail-back]'), link = get('.rail-link');
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
   const rtl = rail.dir === 'rtl' ? -1 : 1;
-  let active = Math.floor((count - 1) / 2);
+  let active = 0;
+  let browsing = false;
+  rail.dataset.count = String(count);
+  const clothes = items.every(item => item.garment);
+  rail.classList.toggle('rail-fashion', clothes);
+  get('.rail-pole').hidden = !clothes;
   let onScreen = !window.IntersectionObserver, timer = null, paused = !play || motion.matches;
   let drag = null, lastSwipe = -Infinity;
   const wrap = value => (value + count) % count;
 
   function schedule() {
     clearTimeout(timer);
-    if (!play) return;
+    if (!play) { get('.rail-focus').setAttribute('aria-live','polite'); return; }
     play.hidden = motion.matches;
     play.dataset.paused = String(paused);
     play.setAttribute('aria-label', paused ? play.dataset.start : play.dataset.stop);
     play.title = play.getAttribute('aria-label');
     get('.rail-focus').setAttribute('aria-live', paused ? 'polite' : 'off');
-    if (!paused && !motion.matches && onScreen && !document.hidden && !modal.open) {
-      timer = setTimeout(() => { select(active + 1); schedule(); }, 5200);
+    if (!paused && !browsing && !motion.matches && onScreen && !document.hidden && !modal.open) {
+      timer = setTimeout(() => { select(active + 1); schedule(); }, 7000);
     }
   }
   function stop() {
@@ -50,6 +55,7 @@
 
   function detail(item) {
     stop();
+    modal.dataset.presentation = item.presentation;
     get('#rail-product').textContent = item.name;
     get('.rail-cost').textContent = [item.price, item.discount].filter(Boolean).join('  ·  ');
     get('.rail-description').textContent = item.summary;
@@ -90,24 +96,13 @@
     const label = [item.name, item.price, item.discount, (index + 1) + ' / ' + count].filter(Boolean).join(', ');
     button.setAttribute('aria-label', label);
     button.classList.toggle('rail-garment', item.garment);
-    button.querySelector('.rail-tag').textContent = item.price;
-    // A third product view can show the profile. Never invent a reverse side.
-    img.addEventListener('error', () => {
-      if (item.side && img.getAttribute('src') === item.side) {
-        item.side = '';
-        img.src = item.photos[0];
-      }
-    });
-    button.addEventListener('pointerenter', event => {
-      if (event.pointerType === 'mouse' && !drag && !rail.matches(':focus-within') && !compact() && index !== active) {
-        stop();
-        select(index);
-      }
-    });
+    button.dataset.presentation = item.presentation;
+    if (!clothes) button.querySelector('.rail-hook').remove();
+    img.src = item.photos[0];
     button.addEventListener('click', event => {
       if (event.detail && performance.now() - lastSwipe < 350) return;
       stop();
-      const preview = index === active || !compact();
+      const preview = index === active;
       select(index);
       if (preview) detail(item);
     });
@@ -122,18 +117,23 @@
     }
     return {button, img, dot};
   });
-  function compact() { return stage.clientWidth < 740; }
+  // Move fixed-size slots, never resize the row or change the selection on hover.
+  // An item passing the end of the list fades in at the opposite edge.
   function select(index, focus = false) {
     active = wrap(index);
-    slots.forEach(({button, img, dot}, i) => {
-      const current = i === active, item = items[i];
+    slots.forEach(({button,dot}, i) => {
+      const current = i === active;
       let distance = i - active;
       if (Math.abs(distance) > count / 2) distance -= Math.sign(distance) * count;
-      button.dataset.offset = String(distance * rtl);
+      const offset = distance * rtl;
+      const before = Number(button.dataset.offset);
+      const crossed = Math.abs(before-offset) > 1 && before*offset < 0;
+      button.classList.toggle('rail-wrap', crossed);
+      button.dataset.offset = String(offset);
       button.tabIndex = current ? 0 : -1;
       button.setAttribute('aria-current', String(current));
-      const photo = !current && item.side ? item.side : item.photos[0];
-      if (img.getAttribute('src') !== photo) img.src = photo;
+      if (current) button.setAttribute('aria-haspopup','dialog');
+      else button.removeAttribute('aria-haspopup');
       dot?.setAttribute('aria-current', String(current));
     });
     const item = items[active];
@@ -150,18 +150,27 @@
     stop();
     select(indices[event.key], true);
   });
+  stage.addEventListener('pointerenter', event => {
+    if (event.pointerType === 'mouse') { browsing = true; schedule(); }
+  });
   // Leave vertical scrolling and pinch zoom to the browser.
   stage.addEventListener('pointerdown', event => {
     if (!event.isPrimary || event.button !== 0 || count < 2) return;
-    stop();
-    drag = {x:event.clientX, y:event.clientY, id:event.pointerId};
+    lastSwipe = -Infinity;
+    drag = {x:event.clientX, y:event.clientY, id:event.pointerId, time:event.timeStamp, moving:false,
+      limit:Math.max(80, Math.min(290, stage.clientWidth * (stage.clientWidth < 740 ? .48 : .24)))};
   });
   stage.addEventListener('pointermove', event => {
     if (event.pointerId !== drag?.id) return;
     const dx = event.clientX - drag.x;
-    if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(event.clientY - drag.y)) {
-      if (!stage.hasPointerCapture(event.pointerId)) stage.setPointerCapture(event.pointerId);
-      track.style.setProperty('--swipe', Math.max(-65, Math.min(65, dx * 0.6)) + 'px');
+    if (!drag.moving && Math.abs(dx) > 7 && Math.abs(dx) > Math.abs(event.clientY - drag.y)) {
+      drag.moving = true;
+      stop();
+      stage.setPointerCapture(event.pointerId);
+      track.classList.add('rail-dragging');
+    }
+    if (drag.moving && !motion.matches) {
+      track.style.setProperty('--swipe', Math.max(-drag.limit, Math.min(drag.limit, dx)) + 'px');
     }
   });
   function release(event) {
@@ -170,15 +179,19 @@
     if (event.type === 'lostpointercapture' && event.target !== stage) return;
     if (event.pointerId !== drag?.id) return;
     const dx = event.clientX - drag.x, dy = event.clientY - drag.y;
+    const advance = drag.moving && Math.abs(dx) >= Math.min(50, drag.limit * .22);
+    const flick = Math.abs(dx) >= 18 && event.timeStamp - drag.time < 210;
+    if (drag.moving) lastSwipe = performance.now();
     drag = null;
+    track.classList.remove('rail-dragging');
     track.style.removeProperty('--swipe');
-    if (event.type === 'pointerup' && Math.abs(dx) > 32 && Math.abs(dx) > Math.abs(dy)) {
-      lastSwipe = performance.now();
+    if (event.type === 'pointerup' && (advance || flick) && Math.abs(dx) > Math.abs(dy)) {
       select(active - Math.sign(dx) * rtl);
     }
   }
   for (const name of ['pointerup','pointercancel','lostpointercapture']) stage.addEventListener(name, release);
   stage.addEventListener('pointerleave', event => {
+    if (event.pointerType === 'mouse') { browsing = false; schedule(); }
     if (!stage.hasPointerCapture(event.pointerId)) release(event);
   });
   back?.addEventListener('click', () => { stop(); select(active - 1); });

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { normalizeNewArrivalInput, validStoredArrival, defaultArrivalStart, productArrivalKey } from '../src/product-arrival-policy.js';
+import { normalizeArrivalPhotoStyle, productPhotoStyleKey, normalizeNewArrivalInput, validStoredArrival, defaultArrivalStart, productArrivalKey } from '../src/product-arrival-policy.js';
 import { compileLegacyQuery } from '../postgres/legacy-query.mjs';
 import { createClient } from '@libsql/client';
 const now=new Date('2026-11-28T12:00:00.000Z');
@@ -47,4 +47,27 @@ test('actual catalogue arrival SQL filters before limiting and supports PostgreS
     assert.ok(source.includes('data.newArrivalValue!==undefined'));
     assert.ok(source.includes('[productArrivalKey(savedId),data.newArrivalValue],tx)'));
   }finally{client.close();}
+});
+
+test('arrival photo styles are allowlisted and omitted fields preserve earlier selections', () => {
+  for(const value of [undefined,'card','cutout']) assert.equal(normalizeArrivalPhotoStyle(value),value);
+  for(const value of [null,1,false,'','Cutout','background',['card','cutout'],{style:'card'}]){
+    assert.throws(()=>normalizeArrivalPhotoStyle(value),/ARRIVAL_PHOTO_STYLE/);
+  }
+  assert.equal(productPhotoStyleKey(35),'arrival_photo_35');
+  assert.notEqual(productPhotoStyleKey(35),productArrivalKey(35));
+  for (const bad of [0,-5,1.2,'bad',Infinity]) assert.throws(()=>productPhotoStyleKey(bad),/ARRIVAL_PHOTO_STYLE/);
+});
+
+test('the real homepage style lookup is product specific and compiles for PostgreSQL',async()=>{
+  const source=readFileSync(new URL('../src/db.js',import.meta.url),'utf8');
+  const statement=source.match(/"(\(SELECT value FROM settings WHERE key=\('arrival_photo_'[^"]+ AS arrival_photo_style),"/)[1];
+  const query='SELECT p.id, '+statement+' FROM products p ORDER BY p.id';
+  const client=createClient({url:':memory:'});
+  try {
+    await client.executeMultiple("CREATE TABLE products(id INTEGER PRIMARY KEY); CREATE TABLE settings(key TEXT PRIMARY KEY,value TEXT); INSERT INTO products VALUES(1),(2),(3); INSERT INTO settings VALUES ('arrival_photo_1','cutout'),('arrival_photo_2','card'),('product_new_3','forever');");
+    const rows=await client.execute(query);
+    assert.deepEqual(rows.rows.map(row=>row.arrival_photo_style),['cutout','card',null]);
+    assert.ok(compileLegacyQuery(query,[],{runtime:true}).text.includes('arrival_photo_style'));
+  } finally { client.close(); }
 });

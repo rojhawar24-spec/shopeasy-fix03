@@ -9,6 +9,16 @@ export function productArrivalKey(id) {
   if(!Number.isSafeInteger(productId)||productId<1)throw new Error('NEW_ARRIVAL');
   return 'product_new_'+productId;
 }
+export function productPhotoStyleKey(id) {
+  const productId=Number(id);
+  if(!Number.isSafeInteger(productId)||productId<1)throw new Error('ARRIVAL_PHOTO_STYLE');
+  return 'arrival_photo_'+productId;
+}
+export function normalizeArrivalPhotoStyle(value) {
+  // Older product forms and imports must preserve the existing choice.
+  if(value===undefined||value==='cutout'||value==='card')return value;
+  throw new Error('ARRIVAL_PHOTO_STYLE');
+}
 export function normalizeNewArrivalInput(mode,customDays,now=new Date()) {
   if(mode===undefined||mode==='keep')return undefined;
   if(mode==='automatic')return 'automatic';
