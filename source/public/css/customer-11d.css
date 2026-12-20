@@ -97,56 +97,130 @@ body.is-storefront-app .parcel-track h2{margin:0;font:inherit;font-weight:760;fo
 body.is-storefront-app .parcel-track p{margin:0;color:var(--track-muted);font-size:.92rem;line-height:1.5;flex-basis:100%}
 body.is-storefront-app .parcel-track .parcel-mail{margin-block-start:20px;border-top:1px solid var(--line);padding-block-start:14px;font-size:.84rem}
 .track-owner{margin-block-start:16px}
-body.is-storefront-app .receipt-page{display:block;width:min(1140px,100%);margin:0 auto;padding:clamp(14px,3vw,36px);box-sizing:border-box}
-body.is-storefront-app .receipt-page .receipt-confirmation{display:block;width:100%;max-width:none;padding:clamp(12px,3vw,36px);box-sizing:border-box;min-width:0}
+body.is-storefront-app .receipt-page{display:block;width:min(1140px,100%);margin:0 auto;padding:0 clamp(14px,3vw,36px) 24px;box-sizing:border-box}
+body.is-storefront-app .receipt-page .receipt-confirmation{margin-block-start:0;display:block;width:100%;max-width:none;padding:clamp(12px,2.3vw,28px);box-sizing:border-box;min-width:0}
 .receipt-confirmation>p{max-width:65ch;margin-inline:auto}
 body.is-storefront-app .receipt-confirmation>.success-summary{max-width:30rem;margin-inline:auto}
 .fulfilment-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));align-items:start;gap:clamp(18px,2.6vw,32px);max-width:100%;margin-block:28px}
 .fulfilment-grid>*{min-width:0}
-.paper-desk{isolation:isolate;position:relative;padding:26px clamp(10px,2vw,26px) 20px;overflow:hidden;border-radius:22px;background:radial-gradient(ellipse at 40% -20%,#447967,transparent 68%),linear-gradient(146deg,#143f35,#0f2c26);box-shadow:inset 0 0 0 1px #ffffff18;text-align:center}
-.paper-slot{position:relative;height:31px;border-radius:11px;background:linear-gradient(to bottom,#eef3ed,#c0ccc6 27%,#81948d 51%,#e0e9e4 100%);box-shadow:inset 0 1px 3px #fff,0 6px 11px #03130d6b}
-.paper-slot::before{content:"";position:absolute;inset:11px 5% auto;height:9px;border-radius:5px;background:#10251c;box-shadow:inset 0 3px 4px #000b,0 1px 1px #fff}
-.paper-slot::after{content:"";width:5px;height:5px;position:absolute;inset-inline-end:2%;top:13px;border-radius:50%;background:#c9ffd8;box-shadow:0 0 6px #9affb6}
-.paper-guide{position:relative;overflow:hidden;margin:-16px 6% 0;padding-bottom:15px;filter:drop-shadow(0 10px 6px #04171247)}
-.paper-guide::after{content:"";position:absolute;inset:0 0 auto;height:17px;background:linear-gradient(#1b201d52,transparent);pointer-events:none}
-body.is-storefront-app .shop-slip{position:relative;background:linear-gradient(104deg,#fbf9f1,#fffefb 55%,#f9f7f0);text-align:start;font-size:.91rem;line-height:1.45;color:#1b2923;padding:30px clamp(12px,2vw,24px) 20px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
-.shop-slip::after{content:"";position:absolute;inset:calc(100% - 1px) 0 auto;background:linear-gradient(135deg,#fbfaf4 50%,transparent 51%) top left/14px 10px repeat-x,linear-gradient(225deg,#fbfaf4 50%,transparent 51%) top left/14px 10px repeat-x;height:10px}
-.slip-seller{color:#315f50;font-size:.76rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;text-align:center}
-body.is-storefront-app .shop-slip h2{font-size:clamp(1.3rem,2.3vw,1.85rem);letter-spacing:normal;text-align:center;line-height:1.2;color:inherit;margin:7px 0 14px;font-weight:780}
-.slip-row{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 10px;padding-block:4px}
-.slip-row>:first-child{flex:1 1 50%;min-width:0}
-.slip-row>:last-child{margin-inline-start:auto;text-align:end;font-weight:660}
-.shop-slip small{display:block;font-size:.8rem;color:#53625b;font-weight:500}
+/* A stationary housing lets the paper feed without moving the tracker or buttons. */
+body.is-storefront-app .paper-desk{
+ --slip-ink:#192b24;--slip-muted:#506258;--slip-line:#c6d1c9;
+ --slip-stock:#fffefa;--slip-tray:color-mix(in srgb,var(--surface-soft) 64%,var(--accent-soft));
+ position:relative;isolation:isolate;text-align:center;scroll-margin-block-start:96px;
+ padding:clamp(16px,2vw,24px) clamp(10px,2vw,24px) 9px;
+ background:var(--slip-tray);border:1px solid var(--line);border-radius:var(--radius-xl);
+}
+.paper-slot{
+ position:relative;height:34px;background:var(--brand-primary);border-radius:12px;
+ box-shadow:inset 0 1px 1px #ffffff42,inset 0 -3px 4px #071a1424,0 5px 9px -5px #102e2459
+}
+.paper-slot::before{
+ content:"";position:absolute;inset:12px 5% auto;height:10px;border-radius:6px;
+ background:#10231e;box-shadow:inset 0 3px 3px #0007,0 1px 1px #ffffff4d
+}
+.paper-slot::after{
+ content:"";position:absolute;inset-inline-end:2.5%;top:15px;width:5px;height:5px;
+ border-radius:50%;background:#c9e6d9
+}
+.paper-guide{position:relative;overflow:hidden;margin:-17px 6.5% 0;padding-bottom:13px;filter:drop-shadow(0 6px 5px #122e231c)}
+.paper-guide::after{
+ content:"";position:absolute;inset:0 0 auto;height:14px;
+ background:linear-gradient(#0b1c1540,transparent);pointer-events:none
+}
+body.is-storefront-app .shop-slip{
+ position:relative;background:var(--slip-stock);text-align:start;font-size:.925rem;line-height:1.45;
+ color:var(--slip-ink);padding:26px clamp(14px,1.8vw,23px) 18px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums
+}
+.shop-slip::after{
+ content:"";position:absolute;inset:calc(100% - 1px) 0 auto;
+ background:linear-gradient(135deg,var(--slip-stock) 50%,transparent 51%) top left/12px 9px repeat-x,
+ linear-gradient(225deg,var(--slip-stock) 50%,transparent 51%) top left/12px 9px repeat-x;height:9px
+}
+.slip-seller{display:flex;align-items:center;justify-content:center;gap:8px;font-size:.84rem;font-weight:700;color:var(--brand-primary);text-align:start}
+.slip-seller img{display:block;width:23px;height:23px;object-fit:contain;flex:none;border-radius:6px}
+.slip-seller bdi{min-width:0}
+body.is-storefront-app .shop-slip h2{font-size:clamp(1.28rem,2.1vw,1.56rem);letter-spacing:normal;text-align:center;line-height:1.25;color:inherit;margin:10px 0 13px;font-weight:750}
+.slip-row{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:3px 10px;padding-block:4px}
+.slip-row>:first-child{flex:1 1 46%;min-width:0}
+.slip-row>:last-child{margin-inline-start:auto;text-align:end;font-weight:650;max-width:100%}
+.shop-slip small{display:block;font-size:.81rem;color:var(--slip-muted);font-weight:500}
 .shop-slip small.slip-row{display:flex}
-.slip-meta{font-size:.78rem;color:#46584f}
-.slip-meta>:first-child{flex:0 1 auto}
-.shop-slip ul{list-style:none;padding:11px 0;margin:5px 0 12px;border-block:1px dashed #7e8d85}
-.shop-slip li{font-weight:620;padding-block:6px}
-.shop-slip li div>bdi:first-child{color:#526b60;font-size:.84rem}
-.slip-total{border-top:1px solid #64756d;padding-top:12px;margin-top:12px;font-size:1.25rem}
-.shop-slip .slip-total bdi{font-weight:800}
-.paper-replay{display:none}
-@keyframes print-slip{0%{transform:translateY(calc(-100% - 12px))}45%{transform:translateY(-46%)}53%{transform:translateY(-46%)}100%{transform:translateY(0)}}
+.slip-meta{font-size:.8rem;color:var(--slip-muted)}
+.slip-meta>:first-child{flex:0 1 auto;color:var(--slip-ink);font-weight:700}
+.slip-meta time{font-weight:500}
+.shop-slip ul{list-style:none;padding:11px 0;margin:6px 0 11px;border-block:1px dashed var(--slip-line)}
+.shop-slip li{font-weight:650;padding-block:5px}
+.shop-slip li>div{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:baseline;gap:3px 8px}
+.shop-slip li>div>bdi:not(.slip-quantity){text-wrap:balance}
+.shop-slip .slip-quantity{font-size:.82rem;color:var(--slip-muted)}
+.shop-slip li small{grid-column:2}
+.slip-tax{font-size:.86rem;color:var(--slip-muted)}
+.slip-total{border-top:1px dashed #9bada3;padding-top:13px;margin-top:12px;font-size:1.18rem;line-height:1.35;color:var(--brand-primary)}
+.shop-slip .slip-total bdi{font-size:1.24rem;font-weight:780}
+.slip-actions:not([hidden]){display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:0 5px;padding-top:6px}
+body.is-storefront-app .slip-actions button{
+ display:inline-flex;justify-content:center;align-items:center;gap:7px;padding:7px 10px;min-height:44px;
+ font:inherit;font-weight:650;font-size:.85rem;line-height:1.35;color:var(--ink-accent);background:transparent;
+ border:0;border-radius:var(--radius-sm);cursor:pointer
+}
+body.is-storefront-app .slip-actions button:hover{background:var(--surface)}
+body.is-storefront-app .slip-actions button:focus-visible{outline:2px solid currentColor;outline-offset:1px}
+body.is-storefront-app .slip-actions .paper-replay{display:none}
+.paper-replay::before{
+ content:"";width:16px;height:16px;background:currentColor;
+ clip-path:polygon(5% 10%,15% 10%,15% 29%,26% 17%,40% 11%,56% 10%,71% 15%,84% 25%,92% 39%,94% 55%,89% 72%,77% 86%,62% 93%,43% 94%,25% 88%,13% 76%,8% 64%,19% 61%,26% 73%,39% 81%,55% 83%,69% 78%,80% 66%,83% 51%,79% 37%,69% 26%,55% 21%,39% 23%,27% 31%,21% 38%,41% 38%,41% 49%,5% 49%)
+}
+@keyframes print-slip{
+ 0%,8%{transform:translateY(calc(-100% + 13px))}
+ 27%,32%{transform:translateY(-76%)}
+ 51%,56%{transform:translateY(-47%)}
+ 74%,78%{transform:translateY(-21%)}
+ 100%{transform:translateY(0)}
+}
+@keyframes paper-signal{to{background:#eaffef;box-shadow:0 0 7px 1px #a0ffcf}}
 @media screen and (prefers-reduced-motion:no-preference){
- body[data-motion=on] [data-print-effect] .shop-slip{animation:print-slip 1.15s cubic-bezier(.27,.62,.34,1) both}
- body[data-motion=on] .paper-replay{display:inline-flex;align-items:center;gap:7px;margin:6px auto 0;border:none;color:white;background:transparent;font:inherit;font-size:.87rem;font-weight:600;cursor:pointer;min-height:44px}
- .paper-replay::before{content:"↻";font-size:1.3em}
- .paper-replay:hover{text-decoration:underline}
+ body[data-motion=on] [data-paper=waiting] .shop-slip{transform:translateY(calc(-100% + 13px))}
+ body[data-motion=on] [data-paper=feeding] .shop-slip{animation:print-slip 1.95s cubic-bezier(.27,.1,.38,1) both}
+ body[data-motion=on] [data-paper=feeding] .paper-slot::after{animation:paper-signal .24s ease-in-out 8 alternate}
+ body.is-storefront-app[data-motion=on] .slip-actions .paper-replay{display:inline-flex}
+}
+/* An unenhanced response stays readable even when the script is unavailable. */
+@media screen and (scripting:enabled) and (prefers-reduced-motion:no-preference){
+ body[data-motion=on] [data-print-effect]:not([data-paper]) .shop-slip{animation:print-slip 1.95s .3s backwards}
 }
 @media(max-width:600px){
  body.is-storefront-app .receipt-page .receipt-confirmation{padding:10px 0;border:0;box-shadow:none;background:transparent}
  .parcel-step time{margin-inline-start:0}
  .parcel-step.is-next small{max-width:42%}
- .paper-guide{margin-inline:4%}
- .paper-slot::before{inset-inline:3%}
- .paper-slot::after{inset-inline-end:1%}
+ .paper-guide{margin-inline:5%}
+ .paper-slot::before{inset-inline:3.5%}
+ .paper-slot::after{inset-inline-end:1.5%;width:4px;height:4px}
  .fulfilment-grid{margin-block:18px}
+ body.is-storefront-app .slip-actions button{padding-inline:7px;font-size:.82rem}
+}
+@media(max-width:370px){
+ body.is-storefront-app .shop-slip{font-size:.86rem;padding-inline:12px}
+ body.is-storefront-app .slip-actions button{font-size:.78rem;padding-inline:5px;gap:5px}
+ .slip-meta{font-size:.74rem}
 }
 @media print{
- .paper-replay,.paper-slot,.parcel-refresh,.track-owner{display:none!important}
+ .slip-actions,.paper-slot,.parcel-refresh,.track-owner{display:none!important}
  .paper-desk,.paper-guide{background:none;overflow:visible;margin:0;padding:0;filter:none}
  .shop-slip{animation:none;transform:none}
  .parcel-step,.slip-row{break-inside:avoid}
+ body:has(.receipt-page [data-print-effect])>:not(main),
+ main:has(.receipt-page [data-print-effect])>:not(.receipt-page),
+ .receipt-page:has([data-print-effect]) .receipt-confirmation>:not(.fulfilment-grid),
+ .receipt-page .fulfilment-grid:has([data-print-effect])>:not(.paper-desk),
+ .receipt-page .paper-guide::after,.receipt-page .shop-slip::after{display:none!important}
+ body.is-storefront-app .receipt-page:has([data-print-effect]),
+ body.is-storefront-app .receipt-page:has([data-print-effect]) :is(.receipt-confirmation,.fulfilment-grid,.paper-desk,.paper-guide,.shop-slip){
+  display:block;position:static;width:100%;max-width:100%;height:auto;min-height:0;
+  padding:0;margin:0;background:white;box-shadow:none;filter:none;overflow:visible;border:none;color:black
+ }
+ body.is-storefront-app .receipt-page .shop-slip{max-inline-size:150mm;margin-inline:auto}
+ .shop-slip .slip-total{break-before:avoid}
 }
 
 /* Native code input, with six decorative slots. */
@@ -186,7 +260,7 @@ body.is-storefront-app .code-entry.is-segmented input[autocomplete="one-time-cod
 
 .slip-row>bdi:last-child{white-space:nowrap}
 
-body.is-storefront-app .receipt-page .receipt-confirmation>.success-mark{margin:0 auto 15px}
+body.is-storefront-app .receipt-page .receipt-confirmation>.success-mark{margin:0 auto 12px;width:46px;height:46px;font-size:1.28rem}
 body.is-storefront-app .receipt-page .receipt-confirmation>:is(.eyebrow,h1,p){display:block;text-align:center}
 body.is-storefront-app .receipt-page .receipt-confirmation>h1{font-size:clamp(1.64rem,6.6vw,2.4rem);line-height:1.13;text-wrap:balance;margin:8px 0 12px}
 body.is-storefront-app .receipt-page .receipt-confirmation>p{line-height:1.55}
@@ -211,13 +285,14 @@ body.is-storefront-app #orders .parcel-row time{font-size:.8rem}
 /* The order button stays a native submit control. Its animation reflects
    the actual request. A successful response opens the shop's receipt. */
 body.is-storefront-app .checkout-studio .checkout-place-order[data-order-taxi] {
-  --customer-target:66px;
-  --night:linear-gradient(180deg,#373637,#1c1c20 70%,#1c1b1f);
+  --customer-target:62px;
+  --cab-paint:color-mix(in srgb,var(--brand-highlight) 62%,white);
+  --cab-glass:color-mix(in srgb,var(--brand-primary) 72%,black);
   position:relative; isolation:isolate; overflow:hidden; width:100%;
   display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center;
-  gap:clamp(10px,2vw,18px); min-height:66px; padding:11px clamp(16px,3vw,26px);
-  background:var(--night); color:#fffaf0; border:1px solid #474549; border-radius:999px;
-  box-shadow:inset 0 1px 0 #ffffff20,0 6px 12px -7px #16120d60;
+  gap:clamp(10px,1.3vw,14px); min-height:62px; padding:12px clamp(16px,2vw,21px);
+  background:var(--brand-primary); color:var(--on-brand); border:1px solid transparent;
+  border-radius:var(--radius); box-shadow:none; filter:none;
   line-height:1.35; letter-spacing:normal; text-transform:none;
 }
 body.is-storefront-app .checkout-studio [data-order-taxi] .checkout-place-label {
@@ -225,20 +300,22 @@ body.is-storefront-app .checkout-studio [data-order-taxi] .checkout-place-label 
   font-size:.96rem; font-weight:700; color:inherit; line-height:1.35;
 }
 body.is-storefront-app .checkout-studio [data-order-taxi] .checkout-place-total {
-  color:#ffce61; font-size:1.08rem; line-height:1.3; white-space:normal;
+  color:inherit; font-size:var(--font-18); line-height:1.3; white-space:normal;
   padding-inline-start:clamp(10px,2vw,18px); border-inline-start:1px solid #ffffff3b;
   max-width:9em; margin:0; overflow-wrap:anywhere; font-variant-numeric:tabular-nums;
 }
 .checkout-studio [data-order-taxi] .checkout-place-total:empty {display:none}
 body.is-storefront-app .checkout-studio .checkout-place-order[data-order-taxi]:enabled:hover {
-  background:linear-gradient(180deg,#413f3e,#222227); box-shadow:0 6px 16px -6px #19142073;
+  background:color-mix(in srgb,var(--brand-primary) 88%,black); border-color:transparent;
+  transform:none; filter:none; box-shadow:var(--shadow-soft);
 }
-body.is-storefront-app .checkout-studio [data-order-taxi]:focus-visible {outline:3px solid #cd851b;outline-offset:3px}
+body.is-storefront-app .checkout-studio [data-order-taxi]:focus-visible {outline:3px solid var(--ink-accent);outline-offset:3px}
+html[data-theme=dark] body.is-storefront-app .checkout-studio .checkout-place-order[data-order-taxi]:is(:enabled,[aria-busy]) {border-color:var(--line-strong)}
 body.is-storefront-app .checkout-studio .checkout-place-order[data-order-taxi]:disabled:not([aria-busy]) {
   background:var(--surface-soft); color:var(--muted); box-shadow:none; border-color:var(--line);
 }
 [data-order-taxi]:disabled:not([aria-busy]) .taxi-scene {filter:grayscale(1)}
-[data-order-taxi] .taxi-scene {display:grid;place-items:center;pointer-events:none;width:56px;aspect-ratio:124/56}
+[data-order-taxi] .taxi-scene {display:grid;place-items:center;pointer-events:none;width:48px;aspect-ratio:124/56}
 [data-order-taxi] .taxi-lane {width:100%;display:grid;place-items:center}
 [data-order-taxi] .taxi-car {display:block;width:100%;height:auto;overflow:visible}
 [dir=rtl] [data-order-taxi] .taxi-car {transform:scaleX(-1)}
@@ -251,9 +328,9 @@ body.is-storefront-app .checkout-studio .checkout-place-order[data-order-taxi]:d
 [data-order-taxi][aria-busy] .taxi-car {visibility:hidden}
 @media (max-width:560px) {
   body.is-storefront-app .checkout-studio .checkout-place-order[data-order-taxi] {
-    grid-template-columns:auto minmax(0,1fr); gap:3px 12px; padding:12px 21px; border-radius:32px;
+    grid-template-columns:auto minmax(0,1fr); gap:3px 12px; padding:11px 15px;
   }
-  [data-order-taxi] .taxi-scene {grid-row:1/3;width:46px}
+  [data-order-taxi] .taxi-scene {grid-row:1/3;width:41px}
   body.is-storefront-app .checkout-studio [data-order-taxi] .checkout-place-label {font-size:.875rem;grid-column:2}
   body.is-storefront-app .checkout-studio [data-order-taxi] .checkout-place-total {
     grid-column:2; padding:0; border:0; text-align:start; max-width:100%; font-size:1rem;

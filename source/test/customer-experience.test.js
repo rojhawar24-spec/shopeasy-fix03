@@ -2,6 +2,7 @@ import { renderOrderTracking } from '../src/order-ui.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import ejs from 'ejs';
+import vm from 'node:vm';
 import { readFileSync } from 'node:fs';
 import { customerText } from '../src/customer-page-copy.js';
 
@@ -52,8 +53,44 @@ test('cash receipt reflects stored discounts, variants, shipping and taxes witho
 test('pending provider verification and test orders have no celebratory printing',()=>{
   const data=locals();
   data.order.payment_provider='mollie';
-  assert.doesNotMatch(receipt(data),/data-print-effect/);
-  assert.doesNotMatch(receipt({...locals(),isTestOrder:()=>true}),/data-print-effect/);
+  assert.doesNotMatch(receipt(data),/data-print-effect|data-print-order/);
+  assert.doesNotMatch(receipt({...locals(),isTestOrder:()=>true}),/data-print-effect|data-print-order/);
+});
+test('a ticket uses the store logo and the saved total without adding included tax again',()=>{
+  const data=locals();
+  Object.assign(data.order,{items:[{quantity:1,product_name:'Essential Oversized T-Shirt',variant_value:'S',variant_value_2:'BLACK',total_cents:6999}],
+    subtotal_cents:6999,automatic_discount_cents:0,bundle_discount_cents:0,discount_cents:0,
+    shipping_cents:599,tax_cents:1319,tax_included:1,total_cents:7598});
+  const html=receipt({...data,shopLogo:'/assets/logo.svg',safeImageUrl:path=>path});
+  assert.ok(html.includes('src="/assets/logo.svg"'));
+  for(const label of ['S · BLACK','Btw inbegrepen','6999 EUR','599 EUR','1319 EUR','7598 EUR','data-print-order','Afdrukken / pdf'])assert.ok(html.includes(label),label);
+  assert.equal((html.match(/7598 EUR/g)||[]).length,1);
+});
+test('ticket waits for visibility, feeds once, replays on request and respects reduced motion',()=>{
+  const source=readFileSync(new URL('../public/js/customer-experience.js',import.meta.url),'utf8');
+  const run=(motionOn,allowMotion)=>{
+    let observe,finish,replay;
+    const actions={hidden:true,prepend(){}};
+    const slip={addEventListener:(name,fn)=>{if(name==='animationend')finish=fn;}};
+    const desk={dataset:{printEffect:'Replay'},getBoundingClientRect:()=>({top:150}),querySelector:name=>name==='.shop-slip'?slip:actions};
+    const document={documentElement:{lang:'en'},body:{dataset:{motion:motionOn?'on':'off'}},
+      querySelectorAll:selector=>selector==='[data-print-effect]'?[desk]:[],querySelector:()=>null,
+      createElement:()=>({addEventListener:(name,fn)=>{if(name==='click')replay=fn;}})};
+    class IntersectionObserver{constructor(fn){observe=fn;}observe(){}disconnect(){}}
+    const window={matchMedia:()=>({matches:allowMotion}),innerHeight:650,IntersectionObserver};
+    vm.runInNewContext(source,{document,window,IntersectionObserver});
+    assert.equal(actions.hidden,false);
+    return {state:()=>desk.dataset.paper,visible:value=>observe([{isIntersecting:value}]),replay,
+      finish:()=>finish({animationName:'print-slip',target:slip})};
+  };
+  const active=run(true,true);
+  active.visible(false);assert.equal(active.state(),'waiting');
+  active.visible(true);assert.equal(active.state(),'feeding');
+  active.finish();active.visible(true);assert.equal(active.state(),'ready');
+  active.replay();assert.equal(active.state(),'feeding');
+  active.finish();assert.equal(active.state(),'ready');
+  assert.equal(run(true,false).state(),'ready');
+  assert.equal(run(false,true).replay,undefined);
 });
 test('account and guest refresh links use distinct already protected routes',()=>{
   assert.match(timeline(locals()),/href="\/account\/order\/5"/);

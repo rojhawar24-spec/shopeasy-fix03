@@ -116,13 +116,42 @@
   }
 
   for(const desk of document.querySelectorAll('[data-print-effect]')){
+    const slip=desk.querySelector('.shop-slip');
+    const actions=desk.querySelector('.slip-actions');
+    if(!slip||!actions)continue;
+    actions.hidden=false;
+    if(document.body.dataset.motion!=='on'||!window.matchMedia)continue;
+    const motion=window.matchMedia('(prefers-reduced-motion: no-preference)');
     const replay=button('paper-replay',desk.dataset.printEffect);
-    replay.addEventListener('click',()=>{
-      const slip=desk.querySelector('.shop-slip');
-      for(const animation of slip.getAnimations()){
-        if(animation.animationName==='print-slip'){animation.currentTime=0;animation.play();}
-      }
+    actions.prepend(replay);
+    let observer;
+    const settle=()=>{
+      observer?.disconnect();
+      desk.dataset.paper='ready';
+    };
+    const feed=()=>{
+      settle();
+      if(!motion.matches||document.body.dataset.motion!=='on')return;
+      // Restart even after the first CSS animation was removed by the browser.
+      void slip.offsetWidth;
+      desk.dataset.paper='feeding';
+    };
+    slip.addEventListener('animationend',event=>{
+      if(event.animationName==='print-slip'&&event.target===slip)settle();
     });
-    desk.append(replay);
+    motion.addEventListener?.('change',settle);
+    replay.addEventListener('click',()=>{
+      if(desk.getBoundingClientRect().top<80)desk.scrollIntoView({block:'start',behavior:'instant'});
+      feed();
+    });
+    if(!motion.matches||!('IntersectionObserver' in window)){settle();continue;}
+    // Observe the fixed housing, never the translated paper. Long orders can
+    // be taller than a phone screen, so a percentage of the slip is unreliable.
+    const inset=Math.min(210,Math.round(window.innerHeight*.26));
+    observer=new IntersectionObserver(entries=>{
+      if(desk.dataset.paper==='waiting'&&entries.some(entry=>entry.isIntersecting))feed();
+    },{rootMargin:'0px 0px -'+inset+'px 0px'});
+    desk.dataset.paper='waiting';
+    observer.observe(desk);
   }
 })();

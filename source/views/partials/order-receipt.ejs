@@ -9,18 +9,25 @@
  };
  const w=words[locale]||words.en;
  const money=amount=>formatPrice(amount,order.currency);
- const animate=!(order.payment_provider==='mollie' && order.status==='pending') && !(typeof isTestOrder==='function'&&isTestOrder(order));
+ const demo=typeof isTestOrder==='function'&&isTestOrder(order);
+ const pendingCard=order.payment_provider==='mollie'&&order.status==='pending';
+ const animate=!pendingCard&&!demo;
+ const printLabel=({nl:'Afdrukken / pdf',en:'Print / PDF',fr:'Imprimer / PDF',ar:'طباعة / PDF',ckb:'چاپکردن / PDF',kmr:'چاپکرن / PDF'})[locale]||'Print / PDF';
+ const logo=typeof shopLogo==='string'&&typeof safeImageUrl==='function'?safeImageUrl(shopLogo):'';
 %>
 <div class="paper-desk" <% if(animate){ %>data-print-effect="<%= w[1] %>"<% } %>>
  <div class="paper-slot" aria-hidden="true"></div>
  <div class="paper-guide">
  <section class="shop-slip" aria-labelledby="slip-title">
-   <div class="slip-seller" translate="no" data-no-translate><%= typeof storeName==='string'?storeName:'' %></div>
+   <div class="slip-seller" translate="no" data-no-translate>
+     <% if(logo){ %><img width="23" height="23" alt="" src="<%= logo %>" data-fallback-src="/assets/logo.svg"><% } %>
+     <bdi><%= typeof storeName==='string'?storeName:'' %></bdi>
+   </div>
    <h2 id="slip-title"><%= w[0] %></h2>
    <div class="slip-row slip-meta"><bdi dir="ltr">#<%= order.id %></bdi><% if(order.created_at){ %><time datetime="<%= order.created_at %>"><%= formatDateTimeDisplay(order.created_at,storeTimeZone) %></time><% } %></div>
    <ul aria-label="<%= itemsTitle %>">
    <% order.items.forEach(item=>{ %>
-     <li class="slip-row"><div><bdi dir="ltr"><%= item.quantity %> ×</bdi> <bdi translate="no" data-no-translate><%= item.product_name %></bdi>
+     <li class="slip-row"><div><bdi class="slip-quantity" dir="ltr"><%= item.quantity %> ×</bdi> <bdi translate="no" data-no-translate><%= item.product_name %></bdi>
        <% if(item.variant_value){ %><small translate="no" data-no-translate><%= [item.variant_value,item.variant_value_2].filter(Boolean).join(' · ') %></small><% } %></div>
        <bdi><%= money(item.total_cents) %></bdi>
      </li>
@@ -31,9 +38,17 @@
    <% if(order.automatic_discount_cents>0){ %><small class="slip-row"><span><%= w[3] %></span><bdi><%= money(order.automatic_discount_cents) %></bdi></small><% } %>
    <% if(order.bundle_discount_cents>0){ %><div class="slip-row"><span><%= w[2] %></span><bdi>−<%= money(order.bundle_discount_cents) %></bdi></div><% } %>
    <% if(order.discount_cents>0){ %><div class="slip-row"><span><%= customerText('Coupon discount') %></span><bdi>−<%= money(order.discount_cents) %></bdi></div><% } %>
-   <div class="slip-row"><span><%= customerText('Delivery fee') %></span><bdi><%= money(order.shipping_cents||0) %></bdi></div>
-   <% if(order.tax_rate_bps!=null || order.tax_cents>0){ %><div class="slip-row"><span><%= order.tax_included?w[4]:w[5] %></span><bdi><%= money(order.tax_cents||0) %></bdi></div><% } %>
+   <div class="slip-row"><span><%= locale==='nl'?'Verzending':customerText('Delivery fee') %></span><bdi><%= money(order.shipping_cents||0) %></bdi></div>
+   <% if(order.tax_rate_bps!=null || order.tax_cents>0){ %><div class="slip-row slip-tax"><span><%= order.tax_included?w[4]:w[5] %></span><bdi><%= money(order.tax_cents||0) %></bdi></div><% } %>
    <div class="slip-row slip-total"><strong><%= customerText('Total') %></strong><bdi><%= money(order.total_cents) %></bdi></div>
  </section>
  </div>
+ <% if(animate){ %>
+ <div class="slip-actions" hidden data-no-translate>
+   <button type="button" class="slip-print" data-print-order>
+     <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V3h12v6M6 17H4a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2M6 14h12v7H6zM18 12h.2"/></svg>
+     <span><%= printLabel %></span>
+   </button>
+ </div>
+ <% } %>
 </div>
