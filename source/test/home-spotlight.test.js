@@ -47,6 +47,9 @@ test('server-rendered first slide, native controls, focus/visibility/reduced-mot
   assert.match(js,/visibilitychange/);assert.match(js,/focusin/);assert.match(js,/mouseenter/);
   assert.doesNotMatch(js,/localStorage|sessionStorage|document\.cookie|innerHTML|eval\(/);
   assert.match(css,/\.spotlight-slide\[hidden\]/);assert.match(css,/prefers-reduced-motion:no-preference/);
+  // An automatic inline size lets the height cap shrink the photo to half the card on tablets.
+  assert.match(css,/\.spotlight-photo\s*\{[^}]*inline-size:\s*100%/);
+  assert.match(css,/\.spotlight-photo img\s*\{[^}]*object-fit:\s*contain/);
   const footer=read('views/partials/footer.ejs');
   assert.match(footer,/data-cookie-banner/);assert.doesNotMatch(footer,/data-language-suggestion/);
 });
