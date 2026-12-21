@@ -13,7 +13,6 @@
       price: link.querySelector('.arrival-price').textContent,
       discount: link.querySelector('.se-ribbon-sale')?.textContent || '',
       summary: link.dataset.summary,
-      department: link.dataset.department,
       garment: link.classList.contains('arrival-clothing'),
       presentation: link.dataset.presentation === 'card' ? 'card' : 'cutout',
       photos: [...new Set(pictures.filter(Boolean))]
@@ -34,20 +33,6 @@
   const clothes = items.every(item => item.garment);
   rail.classList.toggle('rail-fashion', clothes);
   get('.rail-pole').hidden = !clothes;
-  // Keep the hanger display for clothing collections. Mixed collections show
-  // the actual category, product and price together, including on narrow screens.
-  if (!clothes) {
-    rail.classList.add('rail-catalogue');
-    const tools = document.createElement('div');
-    tools.className = 'arrival-tools';
-    for (const control of [back,play,next]) if(control) tools.append(control);
-    // The title is announced by the live region. Keep its link reachable
-    // through the detail dialog, without an invisible tab stop.
-    link.removeAttribute('href');
-    link.tabIndex=-1;
-    const all=get('.rail-all');
-    get('.rail-mast').insertBefore(tools,all);
-  }
   let onScreen = !window.IntersectionObserver, timer = null, paused = !play || motion.matches;
   let drag = null, lastSwipe = -Infinity;
   const wrap = value => (value + count) % count;
@@ -61,7 +46,7 @@
     play.title = play.getAttribute('aria-label');
     get('.rail-focus').setAttribute('aria-live', paused ? 'polite' : 'off');
     if (!paused && !browsing && !motion.matches && onScreen && !document.hidden && !modal.open) {
-      timer = setTimeout(() => { select(active + (clothes ? 1 : -rtl)); schedule(); }, 6200);
+      timer = setTimeout(() => { select(active + 1); schedule(); }, 7000);
     }
   }
   function stop() {
@@ -108,44 +93,17 @@
   const slots = items.map((item, index) => {
     const button = hanger.content.querySelector('[data-rail-item]').cloneNode(true);
     const img = button.querySelector('img');
-    const caption = [item.discount, item.department, item.name, item.price].filter(Boolean).join(' ');
-    const label = caption + ', ' + (index + 1) + ' / ' + count;
-    if(clothes) button.setAttribute('aria-label', label);
+    const label = [item.name, item.price, item.discount, (index + 1) + ' / ' + count].filter(Boolean).join(', ');
+    button.setAttribute('aria-label', label);
     button.classList.toggle('rail-garment', item.garment);
     button.dataset.presentation = item.presentation;
-    if (!clothes) {
-      const copy=document.createElement('span');
-      copy.className='arrival-info';
-      for(const [cls,text] of [['department',item.department],['title',item.name],['amount',item.price]]){
-        if(!text) continue;
-        const line=document.createElement('span');
-        line.dir='auto';
-        line.className='arrival-'+cls;
-        line.textContent=text;
-        copy.append(line);
-      }
-      const thumb=document.createElement('span');
-      thumb.className='arrival-thumb';
-      thumb.append(img);
-      if(item.discount){
-        const badge=document.createElement('span');
-        badge.className='arrival-saving';
-        badge.textContent=item.discount;
-        thumb.append(badge);
-      }
-      const zoom=button.querySelector('.rail-zoom');
-      // Let the browser compute the name directly from the visible caption.
-      const position=document.createElement('span');
-      position.className='sr-only';
-      position.textContent=(index+1)+' / '+count;
-      button.replaceChildren(thumb,copy,zoom,position);
-    }
+    if (!clothes) button.querySelector('.rail-hook').remove();
     img.src = item.photos[0];
     button.addEventListener('click', event => {
       if (event.detail && performance.now() - lastSwipe < 350) return;
       stop();
-      const preview = !clothes || index === active;
-      if (clothes) select(index);
+      const preview = index === active;
+      select(index);
       if (preview) detail(item);
     });
     track.append(button);
@@ -174,13 +132,13 @@
       button.dataset.offset = String(offset);
       button.tabIndex = current ? 0 : -1;
       button.setAttribute('aria-current', String(current));
-      if (current || !clothes) button.setAttribute('aria-haspopup','dialog');
+      if (current) button.setAttribute('aria-haspopup','dialog');
       else button.removeAttribute('aria-haspopup');
       dot?.setAttribute('aria-current', String(current));
     });
     const item = items[active];
     link.textContent = item.name;
-    if(clothes) link.href = item.href;
+    link.href = item.href;
     get('.rail-amount bdi').textContent = item.price;
     get('.rail-amount small').textContent = item.discount;
     if (focus) slots[active].button.focus({preventScroll:true});

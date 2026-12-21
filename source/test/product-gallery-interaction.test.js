@@ -146,3 +146,36 @@ test('gallery warmup never starts on data saver or slow networks',()=>{
     assert.equal(h.warmImages.length,0);
   }
 });
+
+test('clicking the image opens the same selection, modal thumbnails stay synced and are reused',()=>{
+  const h=harness(source);
+  h.main.click();
+  const inner=h.large.parentElement;
+  const strip=inner.children.find(el=>el.className?.includes('dialog-previews'));
+  assert.ok(h.dialog.open);
+  assert.equal(strip.children.length,3);
+  assert.equal(strip.children[0].getAttribute('aria-pressed'),'true');
+  strip.children[2].click();
+  assert.equal(h.main.src,'/photo-3.jpg');
+  assert.equal(h.large.src,'https://shop.example/photo-3.jpg');
+  assert.equal(strip.children[2].getAttribute('aria-pressed'),'true');
+  assert.equal(h.nav.children[1].textContent,'3 / 3');
+  h.dialog.close();
+  h.link.click();
+  assert.equal(inner.children.filter(el=>el.className?.includes('dialog-previews')).length,1);
+  h.dialogNav.children[2].click();
+  assert.equal(strip.children[0].getAttribute('aria-pressed'),'true');
+});
+
+test('a swipe followed by a touch click changes photos without opening a dialog',()=>{
+  const h=harness(source);
+  h.stage.emit('pointerdown',{pointerId:1,isPrimary:true,pointerType:'touch',clientX:140,clientY:20});
+  h.stage.emit('pointerup',{pointerId:1,clientX:40,clientY:20});
+  h.main.click();
+  assert.equal(h.main.src,'/photo-2.jpg');
+  assert.ok(!h.dialog.open);
+  h.stage.emit('pointerdown',{pointerId:2,isPrimary:true,pointerType:'touch',clientX:90,clientY:20});
+  h.stage.emit('pointerup',{pointerId:2,clientX:90,clientY:20});
+  h.main.click();
+  assert.ok(h.dialog.open);
+});

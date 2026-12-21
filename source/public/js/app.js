@@ -1541,6 +1541,22 @@
 
 })();
 
+// Brief tactile feedback, independent of navigation or the result of a request.
+// Do not intercept events or replace the control's own state/transform.
+(() => {
+  const effects = new WeakMap();
+  document.addEventListener('click', event => {
+    const target = event.target?.closest?.('button, a[href], summary, [role="button"], input[type="submit"]');
+    if (!target?.animate || target.matches(':disabled,[aria-disabled="true"]') || event.button > 0) return;
+    if (document.body.dataset.motion !== 'on' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    effects.get(target)?.cancel();
+    const keys = target.matches('button,input,[role="button"]')
+      ? [{scale:'.96'}, {scale:'1'}]
+      : [{textDecorationColor:'currentColor', textDecorationLine:'underline'}, {textDecorationColor:'transparent', textDecorationLine:'underline'}];
+    effects.set(target, target.animate(keys, {duration:220, easing:'cubic-bezier(.15,.7,.25,1)'}));
+  }, true);
+})();
+
 /* R18: Progressive catalogue filters and accessible cart quantity controls.
    The existing server-rendered form remains usable without JavaScript. */
 (() => {
