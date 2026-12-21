@@ -88,7 +88,7 @@ test('settings form permits saving incomplete drafts while launch checklist keep
   assert.match(settings,/Draft saved successfully/);
   assert.match(settings,/save these settings before adding products or buying stock/i);
   const guide=read('MANAGER-GUIDE.md');
-  assert.match(guide,/After the first order exists, the store currency is locked/i);
+  assert.match(guide,/Existing orders, refunds and issued gift cards keep their original currency/i);
   assert.match(server,/Policy completeness belongs to the launch gate, not draft persistence/);
   assert.match(server,/return res\.redirect\(303,`\/admin\/settings\?saved=1/);
   const routeStart=server.indexOf("app.post('/admin/settings',requireManager,async(req,res)=>{");
@@ -125,7 +125,7 @@ test('currency saves with products and coupons while historical order snapshots 
   assert.match(route,/currencyChangeNeedsReview=currencyProductsCount>0\|\|currencyCouponsCount>0/);
   assert.doesNotMatch(route,/&&body\.confirmCurrencyChangeWithProducts!==['"]on['"]/,'currency change must not be blocked by an extra acknowledgement when products exist');
   assert.match(route,/const shippingFeeCents=moneyCents\(effectiveShippingFeeInput,currency\)/,'fee is parsed after target currency is determined');
-  assert.match(route,/const effectiveShippingFeeInput=currency!==oldCurrency\?'0':\(submittedShippingFee.value\|\|'0'\)/,'old-currency delivery fees reset server-side');
+  assert.match(route,/const effectiveShippingFeeInput=retargetFeeInput\(submittedShippingFee.value/);
   assert.match(route,/saveStoreSettingsWithCurrency/);
   assert.match(route,/allowAmountRescale:true/,'currency changes with existing product data must save in one transaction');
   assert.doesNotMatch(settings,/name="confirmCurrencyChangeWithProducts"/,'currency-impact warning must not create a hidden Save blocker');
@@ -135,10 +135,10 @@ test('currency saves with products and coupons while historical order snapshots 
   assert.doesNotMatch(settings, /currencyChangeBlockedByOrders\?'disabled aria-disabled="true"'/, 'currency selector stays enabled to correct a legacy currency mismatch');
   assert.match(settings,/data-has-currency-data/);
   assert.match(settings,/fixed coupon values and coupon minimum-order amounts/);
-  assert.match(settings,/You can save the new currency even when products or money-based coupons already exist/);
+  assert.match(settings,/EUR 25 becomes IQD 25/);
   assert.match(settings,/Existing order currencies:/);
-  assert.match(settings,/Store currency must match every historical order currency/);
-  assert.match(db,/CURRENCY_CHANGE_HAS_ORDERS/);
+  assert.match(settings,/Past orders and refunds keep their original currency/);
+  assert.doesNotMatch(db,/CURRENCY_CHANGE_HAS_ORDERS/);
   assert.match(settings,/Existing order currencies:/);
   assert.match(db,/rescaleMinorUnitAmount/);
   assert.match(db,/UPDATE coupons SET value=\?,min_subtotal_cents=\? WHERE id=\?/);

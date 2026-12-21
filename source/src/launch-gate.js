@@ -93,9 +93,9 @@ export function evaluateLaunchReadiness({
 // with the production checkout gate.
 // Use the same expressions in the manager's live hints and the server gate.
 // Only the server can decide whether to accept orders.
-const exampleText=/\b(?:demo|demonstration|simulated|testing purposes|teststraat|fake|onlytest)\b|(?:test){3,}|example\.(?:com|org|net)/i;
-const exampleEmail=/^test@test\.com$/i;
-const examplePhone=/^\+32000/;
+const exampleText=/\b(?:demo|demonstration|simulated|testing purposes|teststraat|fake|onlytest)\b|(?:test){3,}|example\.(?:com|org|net)|(?:python\s+bot\.py\s*){2,}|^r{6,}$|^R-(?:TES8T|V8T)-999R$/i;
+const exampleEmail=/^test@test\.com(?:sr)?$/i;
+const examplePhone=/^\+32(?:000|111111111$)/;
 const exampleChecks=Object.freeze({text:exampleText.source,email:exampleEmail.source,phone:examplePhone.source});
 export function findDemoIdentityFields(values={}){
   const fields=['legalName','businessAddress','enterpriseNumber','supportEmail','businessPhone','vatNumber','privacyPolicy','termsPolicy','shippingPolicy','returnsPolicy'];

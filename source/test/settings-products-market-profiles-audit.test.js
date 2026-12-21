@@ -17,16 +17,16 @@ test('draft settings do not require products, delivery countries or complete pol
   assert.match(route, /saveStoreSettingsWithCurrency\(settingsEntries/);
 });
 
-test('currency can change with catalogue/coupons and must match every historical order currency', () => {
+test('currency can change with catalogue/coupons without relabeling historical orders', () => {
   const route = read('src/server.js');
   const db = read('src/db.js');
   assert.match(route, /currencyChangeNeedsReview=currencyProductsCount>0\|\|currencyCouponsCount>0/);
   assert.match(route, /allowAmountRescale:true/);
-  assert.match(db, /SELECT UPPER\(currency\) AS currency,COUNT\(\*\) AS c FROM orders GROUP BY UPPER\(currency\)/);
-  assert.match(db, /orderCurrencies\.some\(row=>String\(row\.currency\|\|''\)\.toUpperCase\(\)!==newCode\)/);
+  assert.match(db, /AND o.currency=\(SELECT value FROM settings WHERE key='currency'\)/);
+  assert.match(db, /AND currency=\(SELECT value FROM settings WHERE key='currency'\)/);
   assert.match(db, /rescaleMinorUnitAmount\(product\.price_cents,oldCode,newCode\)/);
   assert.match(db, /const changeNeedsPriceReview=newCode!==oldCode&&\(scaledProductCount>0\|\|scaledCouponCount>0\)/);
-  assert.match(route, /currencyChangeBlockedByOrders/);
+  assert.doesNotMatch(route, /currencyChangeBlockedByOrders/);
 });
 
 test('Standard and simplified COD setup have materially different launch gates', () => {

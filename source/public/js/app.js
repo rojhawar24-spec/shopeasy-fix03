@@ -1280,7 +1280,6 @@
       }
     };
     storeCurrencySelect.addEventListener('change', () => {
-      if (storeShippingFee) storeShippingFee.value = '0';
       updateStoreCurrencyUi();
     });
     updateStoreCurrencyUi();

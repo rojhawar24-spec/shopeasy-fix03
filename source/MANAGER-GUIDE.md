@@ -37,7 +37,7 @@ The launch gate is a configuration check, not a decision that your business may 
 
 **Settings → Currency & delivery** selects one store currency and an IANA time zone such as `Europe/Brussels`; language, currency and delivery country are separate. ShopEasy does not apply exchange rates or customer currency conversion.
 
-Before the first order, changing currency adjusts product prices/costs/sales, fixed coupons and monetary coupon minimums to the new minor-unit precision in one transaction. For example, a numerical value of 89 is precision-rescaled, not converted to the target currency's market value. Delivery fee resets to zero. Set correct target-market amounts and confirm the separate price-review control before checkout reopens. After the first order exists, the store currency is locked to its historical order currency; a mismatched change is blocked. Existing orders are never converted and aggregate reports assume one currency.
+Changing currency keeps the numerical amounts of products, costs, sales, fixed coupons, monetary minimums and delivery fees, rounded to the selected precision. EUR 25 becomes IQD 25 without an exchange rate. Review and confirm the amounts after saving to resume checkout. Existing orders, refunds and issued gift cards keep their original currency. Dashboard revenue and gross profit include only the selected currency. For Kurdistan, check Sorani, Iraq, delivery zones, cash collection and tax settings separately.
 
 ## Configure delivery and tax rules
 

@@ -42,7 +42,7 @@ test('all manager price inputs use the selected currency precision', () => {
   assert.match(read('public/js/app.js'), /maximumFractionDigits/);
 });
 
-test('currency changes with products and coupons, matching historical order currency keeps one-currency reports valid', () => {
+test('currency changes with products and coupons, reports remain currency-specific', () => {
   const server = read('src/server.js');
   const settings = read('views/admin/settings.ejs');
   const db = read('src/db.js');
@@ -54,17 +54,17 @@ test('currency changes with products and coupons, matching historical order curr
   assert.match(server, /currency_price_review_required=currencyChangedWithAmounts\?'1'/);
   assert.match(server, /allowAmountRescale:true/);
   assert.doesNotMatch(server, /body\.confirmCurrencyChangeWithProducts/,'existing products/coupons must not block saving a selected currency');
-  assert.match(server, /currencyChangeBlockedByOrders/,'historical orders are checked separately to avoid mixed-currency aggregates');
+  assert.doesNotMatch(server, /currencyChangeBlockedByOrders/);
   assert.match(settings, /Existing order currencies:/);
-  assert.match(settings, /Store currency must match every historical order currency/);
+  assert.match(settings,/Past orders and refunds keep their original currency/);
   assert.doesNotMatch(settings, /currencyChangeBlockedByOrders\?'disabled aria-disabled="true"'/, 'currency selector stays enabled to correct a legacy currency mismatch');
   assert.match(settings, /fixed coupon values and coupon minimum-order amounts/);
-  assert.match(settings, /EUR 89\.00 is scaled to IQD 89\.000/);
+  assert.match(settings,/EUR 25 becomes IQD 25/);
   assert.doesNotMatch(settings, /name="confirmCurrencyChangeWithProducts"/);
   assert.match(db, /rescaleMinorUnitAmount/);
   assert.match(db, /UPDATE coupons SET value=\?,min_subtotal_cents=\? WHERE id=\?/);
   assert.doesNotMatch(db, /CURRENCY_LOCKED/);
-  assert.match(db, /CURRENCY_CHANGE_HAS_ORDERS/);
+  assert.doesNotMatch(db, /CURRENCY_CHANGE_HAS_ORDERS/);
   assert.match(db, /await tx\.commit\(\)/);
   assert.match(db, /await tx\.rollback\(\)/);
   assert.match(scale, /CURRENCY_SCALE_OVERFLOW/);
@@ -140,7 +140,7 @@ test('delivery fee is added once per order and zero is explicitly supported', ()
   assert.match(db, /const itemsAfterDiscount = subtotal - automaticDiscount - bundleDiscount - couponDiscount/);
   assert.match(db, /const couponBase = subtotalBeforeAutomaticDiscount - automaticDiscount - bundleDiscount/);
   assert.match(server, /const shippingFeeCents=moneyCents\(effectiveShippingFeeInput,currency\)/);
-  assert.match(server, /const effectiveShippingFeeInput=currency!==oldCurrency\?'0':\(submittedShippingFee\.value\|\|'0'\)/);
+  assert.match(server,/const effectiveShippingFeeInput=retargetFeeInput\(submittedShippingFee.value/);
   assert.match(settings, /Delivery fee per order/);
   assert.match(settings, /Enter 0 for free delivery/);
 });

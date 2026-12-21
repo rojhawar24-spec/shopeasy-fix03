@@ -1611,7 +1611,7 @@ async function getCompletedProductAccounting(productIds=null) {
   const rows=await getRows(`SELECT o.id AS accounting_order_id,o.discount_cents,o.bundle_discount_cents,o.tax_cents,o.product_tax_cents,o.tax_included,o.tax_rate_bps,o.tax_rule_snapshot,o.shipping_cents,
     oi.id,oi.product_id,oi.quantity,oi.unit_cost_cents,oi.total_cents
     FROM orders o JOIN order_items oi ON oi.order_id=o.id
-    WHERE o.status='completed' AND (o.payment_provider<>'cash_on_delivery' OR o.payment_reference LIKE 'cash_received:%') AND substr(COALESCE(o.customer_note,''),1,?)<>?${filter}
+    WHERE o.status='completed' AND o.currency=(SELECT value FROM settings WHERE key='currency') AND (o.payment_provider<>'cash_on_delivery' OR o.payment_reference LIKE 'cash_received:%') AND substr(COALESCE(o.customer_note,''),1,?)<>?${filter}
     ORDER BY o.id,oi.id`,[TEST_ORDER_PREFIX.length,TEST_ORDER_PREFIX,...(productIds||[])]);
   const orders=new Map();
   for(const row of rows){
@@ -1642,7 +1642,7 @@ async function getCompletedProductAccounting(productIds=null) {
 export async function getDashboardStats() {
   const [products,orders,testOrders,customers,stories,accounting,lowStock] = await Promise.all([
     getRow(`SELECT COUNT(*) AS total, SUM(CASE WHEN p.active=1 THEN 1 ELSE 0 END) AS active, SUM(CASE WHEN p.active=1 AND (CASE WHEN EXISTS(SELECT 1 FROM product_variants pv WHERE pv.product_id=p.id AND pv.active=1) THEN (SELECT COALESCE(SUM(MAX(pv.stock-pv.reserved_stock,0)),0) FROM product_variants pv WHERE pv.product_id=p.id AND pv.active=1) ELSE MAX(p.stock-p.reserved_stock,0) END)<=0 THEN 1 ELSE 0 END) AS sold_out FROM products p`),
-    getRow(`SELECT COUNT(*) AS total, SUM(CASE WHEN status='pending' THEN 1 ELSE 0 END) AS pending, COALESCE(SUM(CASE WHEN status IN ('paid','processing','shipped','completed') AND (payment_provider<>'cash_on_delivery' OR payment_reference LIKE 'cash_received:%') THEN total_cents ELSE 0 END),0) AS revenue FROM orders WHERE substr(COALESCE(customer_note,''),1,?)<>?`,[TEST_ORDER_PREFIX.length,TEST_ORDER_PREFIX]),
+    getRow(`SELECT COUNT(*) AS total, SUM(CASE WHEN status='pending' THEN 1 ELSE 0 END) AS pending, COALESCE(SUM(CASE WHEN status IN ('paid','processing','shipped','completed') AND currency=(SELECT value FROM settings WHERE key='currency') AND (payment_provider<>'cash_on_delivery' OR payment_reference LIKE 'cash_received:%') THEN total_cents ELSE 0 END),0) AS revenue FROM orders WHERE substr(COALESCE(customer_note,''),1,?)<>?`,[TEST_ORDER_PREFIX.length,TEST_ORDER_PREFIX]),
     getRow("SELECT COUNT(*) AS total, COALESCE(SUM(CASE WHEN status='pending' THEN 1 ELSE 0 END),0) AS pending FROM orders WHERE substr(COALESCE(customer_note,''),1,?)=?",[TEST_ORDER_PREFIX.length,TEST_ORDER_PREFIX]),
     getRow("SELECT COUNT(*) AS total FROM users WHERE role='customer'"),
     getRow("SELECT COUNT(*) AS total, SUM(CASE WHEN active=1 AND datetime(published_at)<=datetime('now') AND datetime(expires_at)>=datetime('now') THEN 1 ELSE 0 END) AS live FROM stories"),
@@ -2064,17 +2064,21 @@ export async function saveStoreSettingsWithCurrency(entries,{oldCurrency,newCurr
   if(!isValidCurrency(oldCode)||!isValidCurrency(newCode)) throw new Error('INVALID_CURRENCY');
   const tx=await db.transaction('write');
   try {
-    const savedCurrency=String((await getRow('SELECT value FROM settings WHERE key=?',['currency'],tx))?.value||oldCode).toUpperCase();
+    const lock=isPostgresStaging?' FOR UPDATE':'';
+    const savedCurrency=String((await getRow('SELECT value FROM settings WHERE key=?'+lock,['currency'],tx))?.value||oldCode).toUpperCase();
+    const selections=entries.filter(([key])=>key==='currency');
+    if(selections.length>1||(newCode!==oldCode&&!selections.length)||(selections.length&&selections[0][1]!==newCode)) throw new Error('INVALID_CURRENCY');
     if(savedCurrency!==oldCode) throw new Error('CURRENCY_CHANGED_CONCURRENTLY');
     let scaledProductCount=0;
     let scaledCouponCount=0;
     if(newCode!==oldCode){
-      // Historic order amounts are stored with each order's currency snapshot.
-      // Existing aggregates still assume one currency, so allow correction/change only
-      // when every historical order already matches the target currency. Enforce this
-      // inside the write transaction to close the checkout/order creation race.
-      const orderCurrencies=await getRows('SELECT UPPER(currency) AS currency,COUNT(*) AS c FROM orders GROUP BY UPPER(currency) ORDER BY UPPER(currency)',[],tx);
-      if(orderCurrencies.some(row=>String(row.currency||'').toUpperCase()!==newCode)) throw new Error('CURRENCY_CHANGE_HAS_ORDERS');
+      // Orders, their refunds and issued gift cards keep their original currency.
+      const threshold=await getRow('SELECT value FROM settings WHERE key=?'+lock,['appearance_free_shipping_minimum'],tx);
+      if(Number(threshold?.value)>0){
+        const scaled=rescaleMinorUnitAmount(threshold.value,oldCode,newCode,{minPositive:true});
+        if(scaled>100000000) throw new Error('CURRENCY_SCALE_OVERFLOW');
+        await run('UPDATE settings SET value=? WHERE key=?',[String(scaled),'appearance_free_shipping_minimum'],tx);
+      }
       // Product and coupon money values can be rescaled atomically for the new
       // currency's storage precision and then manually repriced before checkout.
       const products=await getRow('SELECT COUNT(*) AS c FROM products',[],tx);
@@ -2083,7 +2087,7 @@ export async function saveStoreSettingsWithCurrency(entries,{oldCurrency,newCurr
       scaledCouponCount=Number(coupons?.c||0);
       if((scaledProductCount>0||scaledCouponCount>0)&&!allowAmountRescale) throw new Error('CURRENCY_CONFIRM_REQUIRED');
       const productRows=scaledProductCount>0
-        ? await getRows('SELECT id,price_cents,cost_price_cents,sale_price_cents FROM products ORDER BY id',[],tx)
+        ? await getRows('SELECT id,price_cents,cost_price_cents,sale_price_cents FROM products ORDER BY id'+lock,[],tx)
         : [];
       for(const product of productRows){
         const updated=await run("UPDATE products SET price_cents=?,cost_price_cents=?,sale_price_cents=?,updated_at=datetime('now') WHERE id=?",[
@@ -2095,7 +2099,7 @@ export async function saveStoreSettingsWithCurrency(entries,{oldCurrency,newCurr
         if(updated.changes!==1) throw new Error('CURRENCY_SCALE_CONFLICT');
       }
       const couponRows=scaledCouponCount>0
-        ? await getRows(`SELECT id,type,value,min_subtotal_cents FROM coupons WHERE ${CURRENCY_SENSITIVE_COUPON_WHERE} ORDER BY id`,[],tx)
+        ? await getRows(`SELECT id,type,value,min_subtotal_cents FROM coupons WHERE ${CURRENCY_SENSITIVE_COUPON_WHERE} ORDER BY id`+lock,[],tx)
         : [];
       for(const coupon of couponRows){
         const nextValue=coupon.type==='fixed'
@@ -2107,6 +2111,9 @@ export async function saveStoreSettingsWithCurrency(entries,{oldCurrency,newCurr
       }
     }
     const changeNeedsPriceReview=newCode!==oldCode&&(scaledProductCount>0||scaledCouponCount>0);
+    if(changeNeedsPriceReview&&!entries.some(([key])=>key==='currency_price_review_required')){
+      entries=[...entries,['currency_price_review_required','1']];
+    }
     for(const [key,value] of entries){
       const safeValue=key==='currency_price_review_required'&&changeNeedsPriceReview?'1':value;
       await run('INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value',[key,String(safeValue??'')],tx);
@@ -2879,7 +2886,9 @@ export async function createOrderAtomic({userId, email, guestAccessTokenHash=nul
         ['delivery_countries', String(pricingConfiguration.deliveryCountriesText ?? '')]
       ];
       for (const [key, expectedValue] of expectedSettings) {
-        const current = await getRow('SELECT value FROM settings WHERE key=?', [key], tx);
+        // Keep the currency stable from checkout validation to stock reservation.
+        const lock=key==='currency'&&isPostgresStaging?' FOR SHARE':'';
+        const current = await getRow('SELECT value FROM settings WHERE key=?'+lock, [key], tx);
         const fallback = key === 'currency' ? DEFAULT_STORE_CURRENCY : (key === 'shipping_fee_cents' || key === 'prices_include_tax' || key === 'feature_bundle_enabled' ? '0' : key === 'bundle_rules_json' ? '[]' : '');
         if (String(current?.value ?? fallback) !== expectedValue) throw new Error('PRICING_RULES_CHANGED');
       }
