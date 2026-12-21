@@ -27,11 +27,13 @@ test('actual catalogue arrival SQL filters before limiting and supports PostgreS
   const source=readFileSync(new URL('../src/db.js',import.meta.url),'utf8');
   const definitionsStart=source.indexOf('const productArrivalJoin = ');
   const definitionsEnd=source.indexOf('export async function listProducts(',definitionsStart);
-  const begin=source.indexOf('  const arrivalJoin = productArrivalJoin;',definitionsEnd);
+  const begin=source.indexOf('  const arrivalJoin = isPostgresStaging',definitionsEnd);
   const end=source.indexOf("  if (status === 'active')",begin);
   assert.ok(definitionsStart>=0&&definitionsEnd>definitionsStart&&begin>=0&&end>begin);
   const conditions=[],params={catalogNow:now.toISOString()};
-  const join=new Function('newOnly','now','conditions','params','defaultArrivalStart',source.slice(definitionsStart,definitionsEnd)+source.slice(begin,end)+'\nreturn arrivalJoin;')(true,now,conditions,params,defaultArrivalStart);
+  const makeJoin=new Function('isPostgresStaging','sort','newOnly','now','conditions','params','defaultArrivalStart',source.slice(definitionsStart,definitionsEnd)+source.slice(begin,end)+'\nreturn arrivalJoin;');
+  const join=makeJoin(false,'newest',true,now,conditions,params,defaultArrivalStart);
+  const postgresJoin=makeJoin(true,'newest',true,now,[],params,defaultArrivalStart);
   const query='SELECT p.id FROM products p '+join+' WHERE '+conditions.join(' AND ')+' ORDER BY p.created_at DESC,p.id DESC LIMIT 5';
   const client=createClient({url:':memory:'});
   try{
@@ -41,7 +43,8 @@ test('actual catalogue arrival SQL filters before limiting and supports PostgreS
     for(const [id,value] of [[2,'forever'],[3,'off'],[4,'2026-12-01T00:00:00.000Z'],[5,'forever'],[6,'2026-11-28T12:00:00.000Z'],[7,'automatic'],[10,'off']])await client.execute({sql:'INSERT INTO settings VALUES(?,?)',args:[productArrivalKey(id),value]});
     const rows=await client.execute({sql:query,args:params});
     assert.deepEqual(rows.rows.map(row=>Number(row.id)),[1,7,9,4,2]);
-    const pg=compileLegacyQuery(query,params,{runtime:true});
+    const pg=compileLegacyQuery(query.replace(join,postgresJoin),params,{runtime:true});
+    assert.match(pg.text,/LEFT JOIN LATERAL/);
     assert.ok(pg.text.includes('shopeasy.sqlite_julianday('));
     assert.deepEqual(pg.values,[params.catalogNow,params.arrivalStart]);
     assert.ok(source.includes('data.newArrivalValue!==undefined'));

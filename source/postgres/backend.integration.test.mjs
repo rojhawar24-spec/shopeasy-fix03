@@ -297,3 +297,18 @@ test('real PostgreSQL: saved code is isolated, single-use under contention and r
   const {savedRecoveryContract}=await import('../test/helpers/saved-recovery-contract.mjs');
   await savedRecoveryContract(core);
 });
+
+test('real PostgreSQL: newest pages retain old manual overrides and filter before pagination',async()=>{
+  const now=new Date('2026-10-10T09:00:00Z');
+  const ids=[];
+  for(const [index,date] of ['2001-01-01 00:00:00','2001-01-02 00:00:00','2026-10-08 12:00:00','2026-10-09 00:00:00'].entries()){
+    const item=await run('INSERT INTO products(name,slug,sku,price_cents,stock,active,created_at) VALUES(?,?,?,?,?,?,?)',
+      ['WindowTest '+index,'window-test-'+index,'WINDOW-TEST-'+index,100,3,1,date]);
+    ids.push(item.lastInsertRowid);
+  }
+  await core.setSettings([['product_new_'+ids[0],'forever'],['product_new_'+ids[1],'2026-10-11T00:00:00.000Z'],['product_new_'+ids[3],'off']]);
+  const query={search:'WindowTest',sort:'newest',newOnly:true,limit:2,now};
+  assert.deepEqual((await core.listProducts(query)).map(row=>row.id),[ids[2],ids[1]]);
+  assert.deepEqual((await core.listProducts({...query,offset:2})).map(row=>row.id),[ids[0]]);
+  assert.deepEqual((await core.listProducts({...query,now:new Date('2028-01-01T00:00:00Z')})).map(row=>row.id),[ids[0]]);
+});

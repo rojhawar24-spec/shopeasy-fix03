@@ -402,7 +402,25 @@ const BRANDING_DEFAULTS = Object.freeze({
   })
 });
 
-async function loadSpotlightSettings(includeChoices=false){
+// Keep large catalogues out of repeated select lists. Saved selections
+// remain available even when they are outside the current search page.
+async function managerProductPage(query={}, selected=[]) {
+  const term=typeof query.pick==='string'?cleanText(query.pick,80):'';
+  const page=Math.min(100000,Math.max(1,parseInt(query.pickPage,10)||1));
+  const size=60;
+  const fields='id,name,sku,slug,image_url,active,price_cents,sale_price_cents,sale_start,sale_end,automatic_discount_percent';
+  const args=[size+1,(page-1)*size];
+  const like='%'+term.replace(/[!%_]/g,'!$&')+'%';
+  const rows=term
+    ? await getRows(`SELECT ${fields} FROM products WHERE active=1 AND (name LIKE ? ESCAPE '!' OR sku LIKE ? ESCAPE '!') ORDER BY name,id LIMIT ? OFFSET ?`,[like,like,...args])
+    : await getRows(`SELECT ${fields} FROM products WHERE active=1 ORDER BY name,id LIMIT ? OFFSET ?`,args);
+  const items=rows.slice(0,size);
+  const count=items.length;
+  const ids=[...new Set(selected.map(Number))].filter(id=>Number.isSafeInteger(id)&&id>0&&!items.some(item=>Number(item.id)===id));
+  if(ids.length)items.push(...await getRows(`SELECT ${fields} FROM products WHERE id IN (${ids.map(()=>'?').join(',')})`,ids));
+  return {items,term,page,count,more:rows.length>size,show:Boolean(term||page>1||rows.length>size)};
+}
+async function loadSpotlightSettings(includeChoices=false,query={}){
   const [interval,...slots]=await Promise.all([
     getSetting('hero_spotlight_interval',DEFAULT_SPOTLIGHT_INTERVAL),
     ...SPOTLIGHT_SLOTS.map(async slot=>{
@@ -411,14 +429,14 @@ async function loadSpotlightSettings(includeChoices=false){
       return {slot,image:isSpotlightUpload(image)?image:'',alt:typeof alt==='string'?alt.slice(0,180):'',productId:readSpotlightProductId(rawId),revision:spotlightSlotRevision(values)};
     })
   ]);
-  const [linked,choices]=await Promise.all([
+  const [linked,picker]=await Promise.all([
     getSpotlightProducts(slots.map(item=>item.productId).filter(Boolean)),
-    includeChoices?getRows('SELECT id,name,slug,image_url,price_cents,sale_price_cents,sale_start,sale_end,automatic_discount_percent FROM products WHERE active=1 ORDER BY name,id'):Promise.resolve([])
+    includeChoices?managerProductPage(query,slots.map(item=>item.productId)):null
   ]);
   const byId=new Map(linked.map(product=>[String(product.id),product]));
-  return {interval:readSpotlightInterval(interval),intervals:SPOTLIGHT_INTERVALS,slots:slots.map(item=>({...item,product:byId.get(item.productId)||null})),choices};
+  return {interval:readSpotlightInterval(interval),intervals:SPOTLIGHT_INTERVALS,slots:slots.map(item=>({...item,product:byId.get(item.productId)||null})),picker,choices:picker?.items.filter(item=>item.active)||[]};
 }
-async function loadBrandingFormData(overrides = null) {
+async function loadBrandingFormData(overrides = null,query={}) {
   const storeName = overrides && Object.hasOwn(overrides, 'storeName')
     ? overrides.storeName
     : await getSetting('store_name','');
@@ -439,7 +457,7 @@ async function loadBrandingFormData(overrides = null) {
   // Old releases stored a fallback/hero path without recording an explicit choice.
   // Treat those records as catalogue-led until the manager intentionally re-uploads a hero.
   const heroImage = safeCustomHero ? storedHeroImage.trim() : '';
-  return { storeName, locales, heroImage, heroImageMode: safeCustomHero ? 'custom' : 'catalogue', spotlight:await loadSpotlightSettings(true) };
+  return { storeName, locales, heroImage, heroImageMode: safeCustomHero ? 'custom' : 'catalogue', spotlight:await loadSpotlightSettings(true,query) };
 }
 
 // Cloudflare serves /public files directly from its global static-assets CDN.
@@ -3297,7 +3315,11 @@ function renderCategoryManager(res,categories,editCategory,error=null,categoryNo
 app.get('/admin/categories',requireManager,async(req,res)=>{
   const categories=await listCategories();
   const notices={created:'Category created successfully.',updated:'Category saved successfully.',deleted:'Category deleted. Its products were kept.'};
-  const categoryNotice=notices[cleanText(req.query.notice,20)]||'';
+  const feedback={
+    nl:{created:'Categorie aangemaakt.',updated:'Categorie opgeslagen.',deleted:'Categorie verwijderd. De producten zijn bewaard.'},
+    ckb:{created:'پۆل دروست کرا.',updated:'پۆل پاشەکەوت کرا.',deleted:'پۆل سڕایەوە. کاڵاکان هەر ماون.'}
+  };
+  const categoryNotice=(feedback[res.locals.locale]||notices)[cleanText(req.query.notice,20)]||'';
   if(req.query.edit!==undefined){
     const category=validId(req.query.edit)?categories.find(c=>Number(c.id)===Number(req.query.edit)):null;
     if(!category)return renderCategoryManager(res.status(404),categories,null,'Category not found. Choose an existing category.');
@@ -3367,6 +3389,14 @@ app.get('/admin/products',requireManager,async(req,res)=>{
   const notices={archived:{type:'success',message:'Product archived. Restore it from this list to put it back in the shop.'},restored:{type:'success',message:'Product restored and visible in the shop again.'},deleted:{type:'success',message:'Product permanently deleted.'},history:{type:'warning',message:'This product has order history and cannot be permanently deleted. Keep it archived to preserve the records.'},reserved:{type:'warning',message:'This product has reserved stock and cannot be changed yet. Finish or cancel its active order first.'},restoreFailed:{type:'warning',message:'This product could not be restored. Refresh the list and check its current state.'},deleteFailed:{type:'warning',message:'This product could not be permanently deleted. Refresh the list and try again.'}};
   const notice=notices[cleanText(req.query.notice,30)]||null;
   render(res,'admin/products',{products,categories,search,category,status,page,total,hasNext:offset+products.length<total,hasPrev:page>1,notice});
+});
+app.get('/admin/products/picker',requireManager,async(req,res)=>{
+  const {items,page,more}=await managerProductPage(req.query);
+  res.set('Cache-Control','private, no-store');
+  res.json({page,more,items:items.map(p=>({
+    id:String(p.id),name:p.name,sku:p.sku,image:p.image_url?app.locals.safeImageUrl(p.image_url,''):'',
+    price:app.locals.formatPrice(app.locals.effectivePrice(p),res.locals.currency)
+  }))});
 });
 app.get('/admin/products/new',requireManager,async(req,res)=>render(res,'admin/product-form',{product:null,variants:[],productImages:[],categories:await listCategories(),currency:await getSetting('currency',DEFAULT_STORE_CURRENCY),currencyPriceReviewRequired:await getSetting('currency_price_review_required','0')==='1',error:null,saved:false}));
 app.post('/admin/products/save',requireManager,upload.fields([{name:'image',maxCount:1},{name:'galleryImages',maxCount:MAX_ADDITIONAL_GALLERY_UPLOADS}]),verifyCsrf,async(req,res)=>{
@@ -3618,16 +3648,12 @@ async function renderStoriesManager(req,res,error=null){
   const notice=req.query.notice==='saved'?'Story saved.':req.query.notice==='deleted'?'Story deleted.':'';
   return render(res,'admin/stories',{stories,error,storyStatus:status,counts,total,page,hasNext:page*pageSize<total,hasPrev:page>1,notice});
 }
-async function storyEditorProducts(currentId=null){
-  const products=await getRows('SELECT id,name,slug,image_url,active,price_cents,sale_price_cents,sale_start,sale_end,automatic_discount_percent FROM products WHERE active=1 ORDER BY name,id');
-  if(currentId&&!products.some(p=>Number(p.id)===Number(currentId))){
-    const current=await getProductById(Number(currentId));
-    if(current)products.unshift({...current,__inactive:true});
-  }
-  return products;
+async function storyEditorProducts(currentId=null,query={}){
+  const picker=await managerProductPage(query,[currentId]);
+  return {picker,products:picker.items.map(p=>p.active?p:{...p,__inactive:true})};
 }
 app.get('/admin/stories',requireManager,async(req,res)=>renderStoriesManager(req,res));
-app.get('/admin/stories/new',requireManager,async(req,res)=>render(res,'admin/story-form',{story:null,products:await storyEditorProducts(),error:null}));
+app.get('/admin/stories/new',requireManager,async(req,res)=>render(res,'admin/story-form',{story:null,...await storyEditorProducts(null,req.query),error:null}));
 app.post('/admin/stories/save',requireManager,upload.single('image'),verifyCsrf,async(req,res)=>{
   let savedImage=null;
   let previousImage=null;
@@ -3668,7 +3694,7 @@ app.post('/admin/stories/save',requireManager,upload.single('image'),verifyCsrf,
     };
     const field=(key,max)=>typeof req.body[key]==='string'?req.body[key].slice(0,max):'';
     const draft={id:validId(req.body.id)?Number(req.body.id):null,title:field('title',120),body:field('body',1000),product_id:validId(req.body.productId)?Number(req.body.productId):null,link_url:field('linkUrl',500),image_url:field('imageUrl',500),draftPublishedAt:field('publishedAt',32),draftExpiresAt:field('expiresAt',32),active:req.body.active==='on'?1:0};
-    return render(res.status(400),'admin/story-form',{story:draft,products:await storyEditorProducts(draft.product_id),retryPhoto:Boolean(req.file),error:errors[err.message]||'Could not save story. Check dates, URL, product and image.'});
+    return render(res.status(400),'admin/story-form',{story:draft,...await storyEditorProducts(draft.product_id),retryPhoto:Boolean(req.file),error:errors[err.message]||'Could not save story. Check dates, URL, product and image.'});
   }
 });
 app.get('/admin/stories/:id/edit',requireManager,async(req,res)=>{
@@ -3676,7 +3702,7 @@ app.get('/admin/stories/:id/edit',requireManager,async(req,res)=>{
   const story=storyId?await getStory(storyId):null;
   if(!story)return res.status(404).render('error',{title:'Story not found',message:'Story does not exist.'});
 
-  return render(res,'admin/story-form',{story,products:await storyEditorProducts(story.product_id),error:null});
+  return render(res,'admin/story-form',{story,...await storyEditorProducts(story.product_id,req.query),error:null});
 });
 app.post('/admin/stories/delete',requireManager,verifyCsrf,async(req,res)=>{
   const id=validId(req.body.id)?Number(req.body.id):null;
@@ -4067,8 +4093,8 @@ app.post('/admin/e-invoicing/toggle',requireManager,verifyCsrf,async(req,res)=>{
 async function renderBundleManager(res,{rules=null,enabled=null,draft=null,error=null,saved=false}={}){
   const persisted=rules??normalizeBundleRules(await getSetting('bundle_rules_json','[]'));
   const currentEnabled=enabled??((await getSetting('feature_bundle_enabled','0'))==='1');
-  const products=await getRows('SELECT id,name,slug,image_url,active,price_cents,sale_price_cents,sale_start,sale_end,automatic_discount_percent FROM products ORDER BY name,id');
-  return render(res,'admin/bundles',{rules:persisted,enabled:currentEnabled,bundleProducts:products,bundleDraft:draft,error,saved});
+  const picker=await managerProductPage(res.req.query,[draft?.a,draft?.b,...persisted.flatMap(rule=>rule.productIds)]);
+  return render(res,'admin/bundles',{rules:persisted,enabled:currentEnabled,picker,bundleProducts:picker.items,bundleDraft:draft,error,saved});
 }
 app.get('/admin/bundles',requireManager,async(req,res)=>renderBundleManager(res,{saved:req.query.saved==='1'}));
 app.post('/admin/bundles',requireManager,verifyCsrf,async(req,res)=>{
@@ -4294,7 +4320,7 @@ app.post('/admin/appearance',requireManager,upload.single('shopLogo'),verifyCsrf
   await safeAudit(req.user.id,'appearance_updated','store',null,{font,primary,featureNames:Object.keys(APPEARANCE_SWITCHES)});
   return res.redirect(303,'/admin/appearance?saved=1');
 });
-app.get('/admin/branding',requireManager,async(req,res)=>render(res,'admin/branding',{branding:await loadBrandingFormData(),saved:req.query.saved==='1',spotlightSaved:req.query.spotlight==='saved'}));
+app.get('/admin/branding',requireManager,async(req,res)=>render(res,'admin/branding',{branding:await loadBrandingFormData(null,req.query),saved:req.query.saved==='1',spotlightSaved:req.query.spotlight==='saved'}));
 // Each slot is saved separately so a 2 MiB image remains within serverless request limits.
 app.post('/admin/branding/spotlight',requireManager,upload.single('spotlightImage'),verifyCsrf,async(req,res)=>{
   let uploaded='',oldImage='',nextImage='',committed=false,slot;

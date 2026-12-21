@@ -16,10 +16,11 @@ const savedProduct=id=>choices.find(p=>String(p.id)===String(id));
     <div class="alert" role="note">Multiple existing offers are preserved. This editor supports one offer; it cannot safely overwrite these rules.</div>
     <% for(const rule of rules){ %><p><strong><%= rule.productIds.map(id=>savedProduct(id)?.name||('Unavailable product #'+id)).join(' + ') %></strong> · <%= rule.discountPercent %>%</p><% } %>
   <% }else{ %>
-    <form method="post" action="/admin/bundles" class="form-stack" data-refresh-csrf data-bundle-editor>
+    <% if(typeof picker!=='undefined'&&picker.show){ %><%- include('product-picker',{picker,pickerPath:'/admin/bundles'}) %><% } %>
+    <form method="post" action="/admin/bundles" class="form-stack"  data-refresh-csrf data-bundle-editor>
       <input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="bundleAction" value="save">
       <label class="checkbox-inline manager-payment-confirmation"><input type="checkbox" name="enabled" <%= enabled?'checked':'' %>> Enable automatic bundle discounts</label>
-      <label data-bundle-search-wrap hidden>Find products<input type="search" data-bundle-search dir="auto" maxlength="120" placeholder="Search by product name" autocomplete="off"></label>
+      <% if(typeof picker==='undefined'||!picker.show){ %><label data-bundle-search-wrap hidden>Find products<input type="search" data-bundle-search dir="auto" maxlength="120" placeholder="Search by product name" autocomplete="off"></label><% } %>
       <div class="manager-bundle-grid">
         <% for(const [side,value,title] of [['A',a,'First product'],['B',b,'Second product']]){const p=savedProduct(value); %>
         <div class="manager-bundle-product">

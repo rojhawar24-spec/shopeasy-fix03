@@ -255,3 +255,33 @@ test('COM-007 reconciled historical status retry uses its event status after the
 test('repair route scenarios preserve database integrity and all declared foreign keys',async()=>{
   assert.deepEqual(await getRows('PRAGMA foreign_key_check'),[]);assert.equal((await getRow('PRAGMA integrity_check')).integrity_check,'ok');
 });
+
+test('large catalogue picker is manager-only, paginated, private and preserves literal SKU searches',async()=>{
+  for(const id of [customer,restrictedAdmin]){
+    assert.equal((await request('/admin/products/picker',await session(id))).status,403);
+  }
+  const actor=await session(manager);
+  for(let i=0;i<65;i++)await run('INSERT INTO products(name,slug,sku,price_cents,stock,active) VALUES(?,?,?,?,?,?)',
+    ['Picker sample '+i,'picker-'+i,'PICK_'+i,1200,5,i===0?0:1]);
+  const lookup=async query=>{
+    const response=await fetch(base+'/admin/products/picker?'+query,{headers:{cookie:actor.cookie}});
+    assert.equal(response.status,200);
+    assert.match(response.headers.get('cache-control'),/no-store/);
+    return response.json();
+  };
+  const page=await lookup('pick=Picker'),next=await lookup('pick=Picker&pickPage=2');
+  assert.equal(page.items.length,60);
+  assert.equal(page.more,true);
+  assert.equal(next.more,false);
+  assert.equal(new Set([...page.items,...next.items].map(p=>p.id)).size,64);
+  assert.equal((await lookup('pick=PICK_0')).items.length,0);
+  assert.equal((await lookup('pick=PICK%25')).items.length,0);
+  assert.equal((await lookup('pick=PICK_64')).items[0].name,'Picker sample 64');
+  for(const path of ['/admin/stories/new','/admin/branding','/admin/bundles']){
+    const response=await request(path+'?pick=PICK_64',actor);
+    assert.equal(response.status,200);
+    assert.match(response.html,/data-catalogue-picker/);
+    assert.match(response.html,/Picker sample 64/);
+    assert.doesNotMatch(response.html,/Picker sample 31/);
+  }
+});

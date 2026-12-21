@@ -1566,11 +1566,12 @@ export async function listCustomers({limit=50,offset=0,search='',accountStatus='
   const {params,where}=customerListFilter(search,accountStatus);
   params.limit=Math.min(Math.max(Number(limit)||50,1),200);
   params.offset=Math.max(Number(offset)||0,0);
-  const rows=await getRows(`SELECT u.id,u.full_name,u.email,u.created_at,u.email_verification_required,u.email_verified_at,COUNT(o.id) AS order_count,
+  const rows=await getRows(`SELECT u.id,u.full_name,u.email,u.created_at,u.email_verification_required,u.email_verified_at,
+    (SELECT COUNT(*) FROM orders o WHERE o.user_id=u.id) AS order_count,
     (SELECT o2.customer_phone FROM orders o2 WHERE o2.user_id=u.id AND o2.customer_phone<>'' ORDER BY o2.created_at DESC,o2.id DESC LIMIT 1) AS phone,
     (SELECT o3.shipping_city FROM orders o3 WHERE o3.user_id=u.id ORDER BY o3.created_at DESC,o3.id DESC LIMIT 1) AS last_city,
     (SELECT o4.shipping_country FROM orders o4 WHERE o4.user_id=u.id ORDER BY o4.created_at DESC,o4.id DESC LIMIT 1) AS last_country
-    FROM users u LEFT JOIN orders o ON o.user_id=u.id WHERE ${where} GROUP BY u.id ORDER BY u.created_at DESC,u.id DESC LIMIT @limit OFFSET @offset`,params);
+    FROM users u WHERE ${where} ORDER BY u.created_at DESC,u.id DESC LIMIT @limit OFFSET @offset`,params);
   if(!rows.length)return rows;
   const ids=rows.map(row=>Number(row.id));
   const totals=await getRows(`SELECT user_id,currency,SUM(total_cents) AS amount FROM orders
@@ -1814,12 +1815,25 @@ const productArrivalStatusSql = `CASE
 export async function listProducts({search='', searchAlternatives=[], category='', sort='featured', onlyActive=true, featured=false, status='all', minPriceCents=null, maxPriceCents=null, inStockOnly=false, limit=48, offset=0, now=new Date(), includeAnalytics=!onlyActive, newOnly=false, includeHiddenCategories=false} = {}) {
   const conditions = [];
   const params = {catalogNow:now.toISOString()};
-  const arrivalJoin = productArrivalJoin;
+  // For a small newest-first page, PostgreSQL can walk the date index and
+  // check the unique override key per candidate, stopping at the page limit.
+  // Keep the filter before LIMIT, including older manually promoted products.
+  const arrivalJoin = isPostgresStaging && newOnly && sort==='newest'
+    ? "LEFT JOIN LATERAL (SELECT value FROM settings WHERE key=('product_new_' || CAST(p.id AS TEXT)) LIMIT 1) arrival_setting ON TRUE"
+    : productArrivalJoin;
   params.arrivalStart=defaultArrivalStart(now);
   if(newOnly) conditions.push(`p.active=1 AND (${productArrivalStatusSql})=1`);
   if (status === 'active') conditions.push('p.active=1');
   else if (status === 'archived') conditions.push('p.active=0');
   else if (onlyActive) conditions.push('p.active=1');
+  // Skip expensive date parsing for old automatic arrivals in quiet shops.
+  // Leave two calendar days for timezone offsets and keep every explicit
+  // override eligible for the full instant/expiry check above.
+  if (newOnly && isPostgresStaging && now.getUTCFullYear()>=1000 && now.getUTCFullYear()<=9999) {
+    params.arrivalFloor=new Date(Date.parse(params.arrivalStart)-2*86400000).toISOString().slice(0,10);
+    conditions.push(`(p.created_at>=@arrivalFloor OR ('product_new_' || CAST(p.id AS TEXT)) IN
+      (SELECT key FROM settings WHERE key LIKE 'product!_new!_%' ESCAPE '!' AND value NOT IN ('automatic','off')))`);
+  }
   const searchPredicate=buildProductSearchPredicate(search,searchAlternatives,'term',params);
   if (searchPredicate) conditions.push(searchPredicate);
   if (category) {

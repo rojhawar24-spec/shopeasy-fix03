@@ -49,3 +49,63 @@
   else if(typeof mobile.addListener==='function')mobile.addListener(resize);
   resize();filter();
 })();
+
+// Only large catalogues need server-side paging. Keep unsaved form edits,
+// image uploads and the currently selected options across searches.
+(() => {
+  const form=document.querySelector('[data-catalogue-picker]');
+  if(!form?.hasAttribute?.('data-catalogue-picker'))return;
+  const input=form.elements.pick;
+  const prev=form.querySelector('[data-picker-prev]'),next=form.querySelector('[data-picker-next]');
+  const selects=[...document.querySelectorAll('[data-slot-product], [data-bundle-product], #storyProductSelect')];
+  const occupied=new Set(selects.map(s=>s.closest('[data-spotlight-slot]')?.dataset.originalProduct).filter(Boolean));
+  const alert=form.querySelector('[data-picker-error]');
+  let term=input.value;
+  form.addEventListener('submit',async event=>{
+    event.preventDefault();
+    if(form.getAttribute('aria-busy')==='true')return;
+    const search=input.value.trim();
+    const page=search===term&&event.submitter?.name==='pickPage'?event.submitter.value:'1';
+    const params=new URLSearchParams({pick:search,pickPage:page});
+    form.setAttribute('aria-busy','true');
+    alert.hidden=true;
+    const controller=new AbortController();
+    const timer=setTimeout(()=>controller.abort(),12000);
+    try{
+      const response=await fetch('/admin/products/picker?'+params,{signal:controller.signal,cache:'no-store'});
+      if(!response.ok)throw Error();
+      const data=await response.json();
+      if(!Array.isArray(data.items)||search!==input.value.trim())return;
+      for(const select of selects){
+        const keep=select.value;
+        const story=select.id==='storyProductSelect';
+        const slot=select.closest('[data-spotlight-slot]');
+        for(const option of [...select.options]){
+          if(option.value&&option.value!==keep)option.remove();
+        }
+        for(const item of data.items){
+          if(item.id===keep)continue;
+          const option=new Option(item.name+' · '+item.sku+' · '+item.price,item.id);
+          if(story)Object.assign(option.dataset,{productName:item.name,productImage:item.image,productPrice:item.price});
+          else Object.assign(option.dataset,{name:item.name,image:item.image,price:item.price});
+          if(slot)option.disabled=occupied.has(item.id)&&item.id!==slot.dataset.originalProduct;
+          if(select.hasAttribute('data-bundle-product'))option.disabled=selects.some(other=>other!==select&&other.value===item.id);
+          select.add(option);
+        }
+      }
+      term=search;
+      form.querySelector('[data-picker-number]').textContent=data.page;
+      form.querySelector('[data-picker-count]').textContent=data.items.length;
+      prev.value=String(data.page-1);
+      next.value=String(data.page+1);
+      prev.disabled=data.page===1;
+      next.disabled=!data.more;
+    } catch {
+      alert.textContent=form.dataset.error;
+      alert.hidden=false;
+    } finally {
+      clearTimeout(timer);
+      form.removeAttribute('aria-busy');
+    }
+  });
+})();

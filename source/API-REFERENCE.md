@@ -172,6 +172,7 @@ All `/admin` routes below require the `Manager` role except the overview, explic
 | `POST` | `/admin/categories/save` | Manager + CSRF | Create or update a category, including parent category. |
 | `POST` | `/admin/categories/delete` | Manager + CSRF | Delete a category when its child/category constraints permit it. |
 | `GET` | `/admin/products` | Manager | Product list; query parameters include `search`, `category`, `status` (`all`, `active`, `archived`) and `page`. |
+| `GET` | `/admin/products/picker` | Manager | Search published products by literal name or SKU with `pick` and a 1-based `pickPage`. Returns up to 60 choices, the page number and a `more` flag. |
 | `GET` | `/admin/products/new` | Manager | New product form. |
 | `POST` | `/admin/products/save` | Manager + CSRF + bounded upload | Create/update a product, with a cover plus gallery images, and up to 50 unique one- or two-option combinations. Each combination has its own SKU, stock and optional image URL. |
 | `GET` | `/admin/products/:id/edit` | Manager | Edit product, gallery images, and one- or two-option variant inventory. |
