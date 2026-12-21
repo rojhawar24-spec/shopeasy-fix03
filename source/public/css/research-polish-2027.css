@@ -1522,7 +1522,7 @@ body.is-storefront-app .store-header-refined [data-category-empty]{font-size:.8r
 body.is-storefront-app .announcement{background:var(--surface-soft,var(--paper));color:var(--text);border-block-end:1px solid var(--line);min-block-size:0}
 body.is-storefront-app .announcement .announcement-inner{min-block-size:36px;min-height:36px;padding-block:2px;display:flex;align-items:center;justify-content:space-between;gap:12px}
 body.is-storefront-app .announcement .announcement-message{color:var(--muted);font-size:.75rem;font-weight:550;line-height:1.35;gap:7px;min-width:0}
-body.is-storefront-app .announcement .announcement-divider{color:var(--muted);opacity:.65}
+body.is-storefront-app .announcement .announcement-divider{color:var(--muted);opacity:1}
 body.is-storefront-app .announcement .announcement-tools{display:flex;align-items:center;gap:5px;margin-inline-start:auto;flex:0 0 auto}
 body.is-storefront-app .announcement .language-switch{display:flex;align-items:center;gap:4px;padding-inline:5px;color:var(--text)}
 body.is-storefront-app .announcement .header-language-icon{color:var(--muted);display:inline-flex;align-items:center}

@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { createSession, createAuthenticatedSession, destroySession, getSession, getUserAuthByEmail, activatePendingCustomerForPasswordLogin, getUserById, saveSessionCart, saveSessionWishlist, saveSessionCoupon, setSessionCsrf } from './db.js';
+import { createGuestSession, createAuthenticatedSession, destroySession, getSession, getUserAuthByEmail, activatePendingCustomerForPasswordLogin, getUserById, saveSessionCart, saveSessionWishlist, saveSessionCoupon, setSessionCsrf } from './db.js';
 
 import { hashPassword, verifyPassword, DUMMY_PASSWORD_HASH } from './password-hashing.js';
 
@@ -37,7 +37,7 @@ export async function attachAuth(req, res, next) {
     let sid = typeof suppliedSid === 'string' && /^[A-Za-z0-9_-]{32,64}$/.test(suppliedSid) ? suppliedSid : null;
     if (suppliedSid !== undefined && !sid) clearSessionCookie(res);
     let session = sid ? await getSession(sid) : null;
-    if (!session) { sid = await createSession(); session = await getSession(sid); }
+    if (!session) { session = await createGuestSession(); sid = session.id; }
     if (!session.csrf) { session.csrf = crypto.randomBytes(24).toString('base64url'); await setSessionCsrf(sid, session.csrf); }
     const options=cookieOptions();
     const remaining=Number(session.absolute_expires_at)-Date.now();

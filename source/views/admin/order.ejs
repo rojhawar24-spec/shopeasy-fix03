@@ -149,6 +149,13 @@
       <div class="alert" role="status"><strong>Mollie financial status refreshed.</strong><p>The server fetched the current payment directly from Mollie and verified it against this order. Order fulfilment status was not changed.</p></div>
     <% } %>
     <% if (order.payment_provider === 'mollie' && order.payment_reference) { %>
+      <% if(['paid','processing','shipped','completed'].includes(order.status) && (typeof refundTestUi==='undefined'||!refundTestUi)){ %>
+        <div class="form-stack" data-no-translate>
+          <strong><%= locale==='nl'?'Terugbetalen via Mollie':locale==='ckb'?'گەڕاندنەوەی پارە لە Mollie':'Refund through Mollie' %></strong>
+          <p class="field-note"><%= locale==='nl'?'Controleer de betaling en eerdere terugbetalingen in Mollie. Betaal daar terug en vernieuw daarna hier de status.':locale==='ckb'?'لە Mollie پارەدان و گەڕاندنەوەکانی پێشوو بپشکنە. لەوێ پارەکە بگەڕێنەوە و دواتر لێرە دۆخەکە نوێ بکەرەوە.':'Check the payment and previous refunds in Mollie. Issue the refund there, then refresh the status here.' %></p>
+          <a class="btn btn-outline" href="https://my.mollie.com/" target="_blank" rel="noopener noreferrer"><%= locale==='nl'?'Open Mollie':locale==='ckb'?'کردنەوەی Mollie':'Open Mollie' %> ↗</a>
+        </div>
+      <% } %>
       <form method="post" action="/admin/orders/refresh-mollie-financials" class="form-stack">
         <input type="hidden" name="_csrf" value="<%= csrf %>">
         <input type="hidden" name="id" value="<%= order.id %>">

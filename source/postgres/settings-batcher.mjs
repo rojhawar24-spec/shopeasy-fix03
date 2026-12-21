@@ -1,5 +1,5 @@
 // Coalesce concurrent settings reads only; do not cache values across batches.
-export function createSettingsBatcher(readMany) {
+export function createSettingsBatcher(readMany,schedule=queueMicrotask) {
   let pending=new Map();
   let scheduled=false;
   async function flush(){
@@ -23,6 +23,6 @@ export function createSettingsBatcher(readMany) {
   return (key,fallback='')=>new Promise((resolve,reject)=>{
     if(!pending.has(key))pending.set(key,[]);
     pending.get(key).push({resolve,reject,fallback});
-    if(!scheduled){scheduled=true;queueMicrotask(flush);}
+    if(!scheduled){scheduled=true;schedule(flush);}
   });
 }

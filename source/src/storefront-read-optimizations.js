@@ -34,3 +34,34 @@ export async function readPolicySet(fields,readSetting){
   ]));
   return Object.fromEntries(entries);
 }
+
+// Only for read-only public catalogue records. Join requests waiting to start,
+// never an already dispatched query. A later request (e.g. after a manager save)
+// always reads again. Keep transaction, shopper and rendered state out of here.
+export function createCatalogueBatch(enabled) {
+  const waiting = new Map();
+  const running = new Map();
+  return async function catalogueRead(keyParts, read) {
+    if (!enabled) return read();
+    const key = JSON.stringify(keyParts);
+    const existing = waiting.get(key);
+    if (existing) return structuredClone(await existing);
+    if (waiting.size + running.size >= 128) return read();
+    // Under load, collect the *next* batch while the database is busy.
+    // Wait for settlement, never use that earlier result (even on error).
+    const previous = running.get(key);
+    const start = previous ? new Promise(resolve => {
+      const timer = setTimeout(resolve, 40);
+      const ready = () => { clearTimeout(timer); resolve(); };
+      previous.then(ready, ready);
+    }) : new Promise(resolve => setImmediate(resolve));
+    const pending = start.then(async () => {
+      waiting.delete(key);
+      running.set(key, pending);
+      try { return await read(); }
+      finally { if (running.get(key) === pending) running.delete(key); }
+    });
+    waiting.set(key, pending);
+    return structuredClone(await pending);
+  };
+}

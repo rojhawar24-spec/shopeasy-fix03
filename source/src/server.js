@@ -3,7 +3,7 @@ import { recoveryCopyFor } from './saved-recovery-copy.js';
 import { withdrawalCopy, withdrawalReceipt, recordWithdrawal, getWithdrawal, listWithdrawals } from './services/withdrawal.js';
 import { prepareWithdrawalEmail } from './services/email.js';
 import { customerText } from './customer-page-copy.js';
-import { createPriceFormatter, readPolicySet } from './storefront-read-optimizations.js';
+import { createPriceFormatter, readPolicySet, createCatalogueBatch } from './storefront-read-optimizations.js';
 import { pageText } from './home-login-copy.js';
 import { privacyActionCopy } from './privacy-action-copy.js';
 import express from 'express';
@@ -30,7 +30,7 @@ import { buildStoreOrganizationStructuredData, serializeJsonLdSafely } from './o
 import { buildProductDeleteRedirect } from './product-list-navigation.js';
 import { managerWorkspaceText } from './manager-workspace-copy.js';
 import db, { cleanupSessions, getSetting, setSetting, setSettings, saveStoreSettingsWithCurrency, baseEffectivePrice, effectivePrice as dbEffectivePrice, listCategories, listNavigationCategories, listHomepageCategories, listStorefrontCategories, countSellableProducts, createCategory, updateCategory, deleteCategory, listProducts, countProducts, getProductBySlug, getProductById, getSpotlightProducts, getCartProductData, getCategoryBySlug, listProductVariants, listProductImages, getProductVariantById, getActiveStories, listStories, getStory, listCoupons, getCoupon, getCouponById, createAudit, listAuditLogs, listOrders, countOrders, getOrder, findOrderByPaymentReference, updatePendingOrderPaymentDetails, attachReconciledMolliePaymentReference, recordMolliePaymentFinancialSnapshot, markProviderOrderPaid, cancelProviderPendingOrder, listOrderStatusHistory, listOrderReturns, getOrderReturn, listOrderReturnRequests, claimOrderEmailDelivery, finishOrderEmailDelivery, createOrderReturnRequest, processOrderReturn, listLowStockInventory, listUserOrders, countUserOrders, getOrderByClientToken, createOrderAtomic, confirmBankTransferOrderPaid, cancelPendingOrder, requestOrderCancellation, decideOrderCancellationRequest, confirmLegacyPendingOrderAsCod, saveSessionCart, mutateSessionCart, saveSessionCoupon, saveSessionCheckoutQuote, clearSessionCartAfterOrder, getSessionCheckoutCredentials, rotateSessionCheckoutCredentials, createUser, deleteAdminUser, updateUserEmail, promoteBootstrapAdminToManager, setOrderStatus, saveSessionWishlist, adminCreateOrUpdateProduct, archiveProduct, restoreProduct, permanentlyDeleteProduct, restockProduct, restockProductVariant, adminCreateOrUpdateStory, deleteStory, adminCreateOrUpdateCoupon, deleteCoupon, listCustomers, countCustomers, getDashboardStats, getUserAuthByEmail, getUserMfaById, setManagerMfaSecret, createMfaLoginChallenge, getMfaLoginChallenge, activateManagerMfa, updateManagerTotpStep, replaceManagerRecoveryHashes, disableManagerMfa, consumeMfaAttempt, clearMfaAttempts, createSession, setSessionCsrf, setSessionExpiresAt, destroySession, updateUserPassword, createPasswordResetToken, resetPasswordWithCode, createEmailVerificationToken, verifyEmailToken, getCustomerForVerification, isAccountLoginBlocked, recordAccountLoginFailure, clearAccountLoginFailures, findOrderForLookup, exportGdprCustomerData, deleteGdprCustomerData, listGdprAuditLogs, deleteProductImage } from './db.js';
-import { getRow, getRows, run, isPostgresPreview, isLocalSqliteDatabase } from './database.js';
+import { getRow, getRows, run, isPostgresPreview, isPostgresStaging, isLocalSqliteDatabase } from './database.js';
 import { prepareMollieRefundIntent, getMollieRefundIntent, listMollieRefundIntentsForOrder } from './services/mollie-refund-ledger.js';
 import { submitPreparedMollieTestRefund, reconcileMollieTestRefund } from './services/mollie-refund-workflow.js';
 import { validatePeppolInvoiceForm, peppolPayloadHash, requestRecommand } from './services/peppol-recommand.js';
@@ -302,6 +302,7 @@ const upload=multer({
     return cb(null,true);
   }
 });
+const catalogueRead=createCatalogueBatch(isPostgresStaging);
 let categoryNavCache={expiresAt:0,items:[]};
 let categoryNavGeneration=0,categoryNavLoad=null;
 function onlyCategoriesWithActiveAncestors(rows){
@@ -1042,7 +1043,7 @@ async function applyMolliePaymentState(order,payment) {
 
 async function storeLaunchConfig({exactSellableCount=true}={}) {
   const [storeName,supportEmail,businessPhone,enterpriseNumber,legalName,businessAddress,vatNumber,privacyPolicy,termsPolicy,shippingPolicy,returnsPolicy,pricesSetting,sellableProducts,shippingFee,currency,deliveryCountriesSetting,marketSetupSetting,currencyReviewSetting,shippingZoneRulesText,taxRulesText,paymentConfig,orderStatus]=await Promise.all([
-    getSetting('store_name',storeNameFallback),getSetting('support_email',''),getSetting('business_phone',''),getSetting('enterprise_number',''),getSetting('legal_name',''),getSetting('business_address',''),getSetting('vat_number',''),getSetting('privacy_policy',''),getSetting('terms_policy',''),getSetting('shipping_policy',''),getSetting('returns_policy',''),getSetting('prices_include_tax','0'),countSellableProducts({exact:exactSellableCount}),getSetting('shipping_fee_cents','0'),getSetting('currency',DEFAULT_STORE_CURRENCY),getSetting('delivery_countries',''),getSetting('market_setup_mode',MARKET_SETUP_MODES.STANDARD),getSetting('currency_price_review_required','0'),getSetting('shipping_zone_rules',''),getSetting('tax_rules',''),readPaymentConfiguration(),
+    getSetting('store_name',storeNameFallback),getSetting('support_email',''),getSetting('business_phone',''),getSetting('enterprise_number',''),getSetting('legal_name',''),getSetting('business_address',''),getSetting('vat_number',''),getSetting('privacy_policy',''),getSetting('terms_policy',''),getSetting('shipping_policy',''),getSetting('returns_policy',''),getSetting('prices_include_tax','0'),(exactSellableCount?countSellableProducts({exact:true}):catalogueRead(['sellable'],()=>countSellableProducts({exact:false}))),getSetting('shipping_fee_cents','0'),getSetting('currency',DEFAULT_STORE_CURRENCY),getSetting('delivery_countries',''),getSetting('market_setup_mode',MARKET_SETUP_MODES.STANDARD),getSetting('currency_price_review_required','0'),getSetting('shipping_zone_rules',''),getSetting('tax_rules',''),readPaymentConfiguration(),
     getSetting('store_order_status',isPostgresPreview?'closed':'open')
   ]);
   const policyChecks={privacy:String(privacyPolicy||'').trim().length>=40,terms:String(termsPolicy||'').trim().length>=40,shipping:String(shippingPolicy||'').trim().length>=40,returns:String(returnsPolicy||'').trim().length>=40};
@@ -1434,10 +1435,10 @@ app.get('/',async(req,res)=>{
   // before filling remaining slots. Thirteen featured candidates suffice for
   // identical ordering on a stable catalogue; retain the 32 newest for spotlight photos.
   const [featuredProducts,latestProducts,newProducts,categories,heroSettings,spotlight]=await Promise.all([
-    listProducts({onlyActive:true,sort:'featured',limit:13,offset:0}),
-    listProducts({onlyActive:true,sort:'newest',limit:32,offset:0}),
-    listProducts({onlyActive:true,newOnly:true,sort:'newest',limit:5,offset:0}),
-    listHomepageCategories(),
+    catalogueRead(['featured'],()=>listProducts({onlyActive:true,sort:'featured',limit:13,offset:0})),
+    catalogueRead(['latest'],()=>listProducts({onlyActive:true,sort:'newest',limit:32,offset:0})),
+    catalogueRead(['arrivals'],()=>listProducts({onlyActive:true,newOnly:true,sort:'newest',limit:5,offset:0})),
+    catalogueRead(['homeCategories'],()=>listHomepageCategories()),
     Promise.all([
       ...BRANDING_FIELDS.map(field=>getSetting(`hero_${field}_${BRANDING_LOCALES.includes(res.locals.locale)?res.locals.locale:'en'}`,BRANDING_DEFAULTS[BRANDING_LOCALES.includes(res.locals.locale)?res.locals.locale:'en'][field])),
       getSetting('hero_image',''),getSetting('hero_image_mode','catalogue')
@@ -1476,18 +1477,22 @@ app.get('/',async(req,res)=>{
 });
 app.get('/category/:slug',async(req,res)=>{
   const categorySlug=cleanText(req.params.slug,80);
-  const categoryInfo=await getCategoryBySlug(categorySlug,{activeOnly:true});
+  const categoryInfo=await catalogueRead(['category',categorySlug],()=>getCategoryBySlug(categorySlug,{activeOnly:true}));
   if(!categoryInfo) return res.status(404).render('error',{title:'Category not found',message:'This category is not available.'});
   const search=cleanText(req.query.search,80),sort=normalizeCatalogSort(req.query.sort),pageSize=24;
   const filters=readShopFilters(req.query,res.locals.currency||DEFAULT_STORE_CURRENCY);
-  const productQuery={search,category:categorySlug,sort,onlyActive:true,minPriceCents:filters.minPriceCents,maxPriceCents:filters.maxPriceCents,inStockOnly:filters.inStockOnly,now:new Date()};
-  const [resultCount,categoryRows]=await Promise.all([countProducts(productQuery),listStorefrontCategories({parentId:Number(categoryInfo.id)})]);
-  const categories=onlyCategoriesWithActiveAncestors(categoryRows);
-  const page=boundedPage(req.query.page,resultCount,pageSize),offset=(page-1)*pageSize;
+  const requestedPage=Number(req.query.page);
+  const {resultCount,categories,page,pageRows}=await catalogueRead(['/category/:slug',search,categorySlug,categoryInfo.id,sort,filters,requestedPage],async()=>{
+    const productQuery={search,category:categorySlug,sort,onlyActive:true,minPriceCents:filters.minPriceCents,maxPriceCents:filters.maxPriceCents,inStockOnly:filters.inStockOnly,now:new Date()};
+    const [resultCount,categoryRows]=await Promise.all([countProducts(productQuery),listStorefrontCategories({parentId:Number(categoryInfo.id)})]);
+    const categories=onlyCategoriesWithActiveAncestors(categoryRows);
+    const page=boundedPage(req.query.page,resultCount,pageSize),offset=(page-1)*pageSize;
+    const pageRows=await listProducts({...productQuery,limit:pageSize+1,offset});
+    return {resultCount,categories,page,pageRows};
+  });
   const resolvedSeo=resolveCatalogueSeoPagination({canonical:res.locals.seoCanonicalUrl,alternates:res.locals.seoAlternateLinks,pageNumber:page});
   res.locals.seoCanonicalUrl=resolvedSeo.canonical;
   res.locals.seoAlternateLinks=resolvedSeo.alternates;
-  const pageRows=await listProducts({...productQuery,limit:pageSize+1,offset});
   const products=pageRows.slice(0,pageSize), allCategories=categories;
   const hasNext=pageRows.length>pageSize;
   const childCategories=allCategories.filter(c=>Number(c.parent_id)===Number(categoryInfo.id));
@@ -1497,14 +1502,18 @@ app.get('/category/:slug',async(req,res)=>{
 app.get('/shop',async(req,res)=>{
   const search=cleanText(req.query.search,80),category=cleanText(req.query.category,80),sort=normalizeCatalogSort(req.query.sort),pageSize=24;
   const filters=readShopFilters(req.query,res.locals.currency||DEFAULT_STORE_CURRENCY);
-  const productQuery={search,category,sort,onlyActive:true,minPriceCents:filters.minPriceCents,maxPriceCents:filters.maxPriceCents,inStockOnly:filters.inStockOnly,now:new Date()};
-  const [resultCount,categoryRows]=await Promise.all([countProducts(productQuery),listStorefrontCategories()]);
-  const categories=onlyCategoriesWithActiveAncestors(categoryRows);
-  const page=boundedPage(req.query.page,resultCount,pageSize),offset=(page-1)*pageSize;
+  const requestedPage=Number(req.query.page);
+  const {resultCount,categories,page,pageRows}=await catalogueRead(['/shop',search,category,sort,filters,requestedPage],async()=>{
+    const productQuery={search,category,sort,onlyActive:true,minPriceCents:filters.minPriceCents,maxPriceCents:filters.maxPriceCents,inStockOnly:filters.inStockOnly,now:new Date()};
+    const [resultCount,categoryRows]=await Promise.all([countProducts(productQuery),listStorefrontCategories()]);
+    const categories=onlyCategoriesWithActiveAncestors(categoryRows);
+    const page=boundedPage(req.query.page,resultCount,pageSize),offset=(page-1)*pageSize;
+    const pageRows=await listProducts({...productQuery,limit:pageSize+1,offset});
+    return {resultCount,categories,page,pageRows};
+  });
   const resolvedSeo=resolveCatalogueSeoPagination({canonical:res.locals.seoCanonicalUrl,alternates:res.locals.seoAlternateLinks,pageNumber:page});
   res.locals.seoCanonicalUrl=resolvedSeo.canonical;
   res.locals.seoAlternateLinks=resolvedSeo.alternates;
-  const pageRows=await listProducts({...productQuery,limit:pageSize+1,offset});
   const products=pageRows.slice(0,pageSize),hasNext=pageRows.length>pageSize;
   render(res,'shop',{products,categories,search,category,sort,...filters,page,pageSize,hasNext,hasPrev:page>1,resultCount,categoryInfo:null,childCategories:[],categoryPath:[],cartError:safeCartError(req.query.cartError),added:req.query.added==='1',securityNotice:req.query.notice==='security-refresh'});
 });
@@ -1539,7 +1548,8 @@ app.get('/api/compare',searchLimiter,async(req,res)=>{
 });
 
 app.get('/product/:slug',async(req,res)=>{
-  const product=await getProductBySlug(cleanText(req.params.slug,100));
+  const slug=cleanText(req.params.slug,100);
+  const product=await catalogueRead(['product',slug],()=>getProductBySlug(slug));
   if(!product||!product.active) return res.status(404).render('error',{title:'Product not found',message:'This product is not available.'});
   const isManager=String(req.user?.role||'').trim().toLowerCase()==='manager';
   // Fetch persisted history/reservation facts only for managers so the customer
@@ -1547,14 +1557,14 @@ app.get('/product/:slug',async(req,res)=>{
   // Use the currency already resolved for this request, including its header.
   const currency=res.locals.currency||DEFAULT_STORE_CURRENCY;
   const [variants,images,relatedCandidates,shippingFeeSetting,shippingZoneRulesText,deliveryCountriesSetting,managerProduct,arrivalCandidates,approvedRating]=await Promise.all([
-    listProductVariants(product.id),
-    listProductImages(product.id),
+    catalogueRead(['listProductVariants',product.id],()=>listProductVariants(product.id)),
+    catalogueRead(['listProductImages',product.id],()=>listProductImages(product.id)),
     res.locals.featureRelatedProductsEnabled?listProducts({category:product.category_slug||'',onlyActive:true,limit:12,offset:0,sort:'featured'}):Promise.resolve([]),
     getSetting('shipping_fee_cents','0'),
     getSetting('shipping_zone_rules',''),
     getSetting('delivery_countries',''),
     isManager?getProductById(product.id):Promise.resolve(null),
-    listProducts({onlyActive:true,newOnly:true,inStockOnly:true,sort:'newest',limit:7,offset:0}).catch(()=>[]),
+    catalogueRead(['discovery'],()=>listProducts({onlyActive:true,newOnly:true,inStockOnly:true,sort:'newest',limit:7,offset:0}).catch(()=>[])),
     res.locals.appearance?.reviews?reviewSummary(product.id).catch(error=>{logOperationalFailure('Product rating',error);return null;}):null
   ]);
   const deliveryCountries=normalizeDeliveryCountries(deliveryCountriesSetting);

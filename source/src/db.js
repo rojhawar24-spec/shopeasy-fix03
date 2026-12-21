@@ -25,7 +25,7 @@ import { ORDER_EMAIL_LEASE_MS, ORDER_EMAIL_RETRY_WINDOW_MS, ORDER_EMAIL_MAX_ATTE
 const batchedSetting = createSettingsBatcher(async keys => {
   const rows = await getRows('SELECT key,value FROM settings WHERE key IN ('+keys.map(()=>'?').join(',')+')',keys);
   return new Map(rows.map(row=>[row.key,row.value]));
-});
+},isPostgresStaging ? setImmediate : queueMicrotask);
 const upsertSetting = (key,value) => run('INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value',[key,value]);
 
 // All standalone schema operations below are single atomic statements or
@@ -933,6 +933,42 @@ export async function cleanupSessions({sharedIntervalMs=0}={}) {
   await run('DELETE FROM email_verification_tokens WHERE expires_at_ms<=?',[now]);
   await run('DELETE FROM password_reset_tokens WHERE expires_at_ms<=?',[now]);
 }
+// First-time visitors have no existing auth, cart or MFA state. Issue every
+// random value independently and wait for the INSERT to commit before returning.
+// Only new, server-generated anonymous rows can enter this batch.
+let pendingGuests=[];
+async function insertGuests(batch) {
+  try {
+    const values=batch.map(()=>'(?,NULL,?,?,?,?,?,?,?)').join(',');
+    const result=await run('INSERT INTO sessions(id,user_id,created_at,expires_at,last_activity_at,absolute_expires_at,csrf_token,checkout_idempotency_key,checkout_guest_token) VALUES '+values,
+      batch.flatMap(({row:r})=>[r.id,r.created_at,r.expires_at,r.last_activity_at,r.absolute_expires_at,r.csrf_token,r.checkout_idempotency_key,r.checkout_guest_token]));
+    if(result.changes!==batch.length) throw new Error('Guest session insert count mismatch');
+    for(const entry of batch) entry.resolve(entry.row);
+  } catch(error) {
+    for(const entry of batch) entry.reject(error);
+  }
+}
+export async function createGuestSession() {
+  const now=Date.now();
+  const token=bytes=>crypto.randomBytes(bytes).toString('base64url');
+  const row={id:token(32),user_id:null,created_at:now,last_activity_at:now,expires_at:now+2*60*60*1000,
+    absolute_expires_at:now+30*24*60*60*1000,csrf_token:token(24),checkout_guest_token:token(32),checkout_idempotency_key:token(32),
+    cart_json:'[]',wishlist_json:'[]',coupon_code:null,cart_revision:0,checkout_quote_json:'',
+    cart:[],wishlist:[],coupon:null,checkoutQuote:null};
+  row.csrf=row.csrf_token;
+  return new Promise((resolve,reject)=>{
+    const entry={row,resolve,reject};
+    if(!isPostgresStaging) return void insertGuests([entry]);
+    const batch=pendingGuests;
+    batch.push(entry);
+    if(batch.length===1) setTimeout(()=>{
+      if(pendingGuests===batch) pendingGuests=[];
+      void insertGuests(batch);
+    },3);
+    if(batch.length===48) pendingGuests=[];
+  });
+}
+
 export async function createSession(userId = null, maxAgeMs = 2*60*60*1000) {
   const id = crypto.randomBytes(32).toString('base64url');
   const checkoutIdempotencyKey=crypto.randomBytes(32).toString('base64url');

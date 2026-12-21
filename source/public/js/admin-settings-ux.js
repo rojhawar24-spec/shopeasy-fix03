@@ -3,6 +3,27 @@
   'use strict';
   const form = document.querySelector('[data-settings-form]');
   if (!form) return;
+  const summary=form.querySelector('[data-payment-summary]');
+  if (summary) {
+    const title=summary.querySelector('[data-payment-title]');
+    const checks=summary.querySelector('[data-payment-checks]');
+    const controls=['paymentMode','paymentProvider','paymentMerchantCountry','currency'].map(name=>form.elements.namedItem(name));
+    const initial=controls.map(field=>field?.value);
+    const original=title.textContent;
+    const wasReady=summary.classList.contains('is-ready');
+    const sync=()=>{
+      const dirty=controls.some((field,i)=>field?.value!==initial[i]);
+      const [mode,provider,country]=controls;
+      checks.hidden=dirty;
+      summary.classList.toggle('is-ready',!dirty && wasReady);
+      summary.classList.toggle('is-blocked',dirty || !wasReady);
+      title.textContent=!dirty?original:mode?.value==='cash_on_delivery'?summary.dataset.cash:
+        provider?.value==='mollie' && country?.value?summary.dataset.verify:summary.dataset.choose;
+    };
+    for (const control of controls) control?.addEventListener('change',sync);
+    form.addEventListener('reset',()=>setTimeout(sync,0));
+    window.addEventListener('pageshow',sync);
+  }
   const state = form.querySelector('[data-save-state]');
   const help = form.querySelector('[data-save-help]');
   const button = form.querySelector('[data-save-button]');
