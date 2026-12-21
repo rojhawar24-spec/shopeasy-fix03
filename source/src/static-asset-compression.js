@@ -33,6 +33,7 @@ const ASSETS = new Set([
   "/css/shop-category-nav.css",
   "/css/storefront-11c.css",
   "/js/admin-settings-ux.js",
+  "/js/region-editor.js",
   "/js/app.js",
   "/js/customer-experience.js",
   "/js/cart-studio.js",

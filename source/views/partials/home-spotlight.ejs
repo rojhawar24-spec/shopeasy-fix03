@@ -28,9 +28,9 @@ const autoplay=appearance.motion && interval!=='0';
   </div>
   <div class="spotlight-window" data-spotlight-window>
   <% slides.forEach((slide,index)=>{ const p=slide.product; %>
-    <a class="spotlight-slide <%= p?'spotlight-product':'spotlight-custom' %>" data-spotlight-slide data-spotlight-title="<%= p?p.name:(slide.alt||copy.store) %>" href="<%= p?'/product/'+encodeURIComponent(p.slug):'/shop' %>" aria-label="<%= p?p.name:copy.browse %>" <% if(index){ %>hidden<% } %>>
+    <a class="spotlight-slide <%= p?'spotlight-product':'spotlight-custom' %>" data-spotlight-slide data-spotlight-title="<%= p?p.name:(slide.alt||copy.store) %>" href="<%= p?'/product/'+encodeURIComponent(p.slug):'/shop' %>" <% if(index){ %>hidden<% } %>>
       <div class="spotlight-photo">
-        <img src="<%= safeImageUrl(slide.image) %>" data-fallback-src="/assets/product-placeholder.svg" alt="<%= slide.alt||copy.store %>" width="1000" height="800" loading="<%= index?'lazy':'eager' %>" <% if(!index){ %>fetchpriority="high"<% } %> decoding="async">
+        <img src="<%= safeImageUrl(slide.image) %>" data-fallback-src="/assets/product-placeholder.svg" alt="<%= p && (!slide.alt || slide.alt===p.name) ? '' : (slide.alt||copy.store) %>" width="1000" height="800" loading="<%= index?'lazy':'eager' %>" <% if(!index){ %>fetchpriority="high"<% } %> decoding="async">
         <% if(p){ %><% { const ribbonDiscount=(typeof discountPercent==='function'?discountPercent(p):typeof app!=='undefined'&&typeof app.locals?.discountPercent==='function'?app.locals.discountPercent(p):0); const ribbonNew=Number(p.is_new_arrival)===1; if(ribbonDiscount>0||ribbonNew){ %><span class="se-ribbon-stack" dir="<%= ['ar','ckb','kmr'].includes(locale)?'rtl':'ltr' %>" role="group" aria-label="<%= pageText('Product highlights') %>"><% if(ribbonDiscount>0){ %><span class="se-product-ribbon se-ribbon-sale" dir="ltr" data-no-translate>-<%= ribbonDiscount %>%</span><% } %><% if(ribbonNew){ %><span class="se-product-ribbon se-ribbon-new" data-no-translate><%= pageText('NEW') %></span><% } %></span><% } } %><% } %>
       </div>
       <div class="spotlight-caption">
@@ -38,6 +38,14 @@ const autoplay=appearance.motion && interval!=='0';
         <div class="spotlight-caption-action"><% if(p){ %><strong><%= formatPrice(effectivePrice(p),currency) %></strong><% } %><span class="spotlight-cta"><%= p?state.product:copy.browse %><span aria-hidden="true">↗</span></span></div>
       </div>
     </a>
+    <% if(p && typeof isLoggedIn!=='undefined' && isLoggedIn && typeof featureWishlistEnabled!=='undefined' && featureWishlistEnabled){
+      const inList=typeof wishlistIds!=='undefined' && wishlistIds?.has?.(p.id);
+      const add=pageText('Add {name} to wishlist',{name:p.name});
+      const remove=pageText('Remove {name} from wishlist',{name:p.name}); %>
+      <div class="spotlight-wish">
+        <button type="button" class="icon-btn wishlist-toggle <%= inList?'saved':'' %>" data-wishlist-toggle data-no-translate data-product-id="<%= p.id %>" data-product-name="<%= p.name %>" data-wishlist-add-label="<%= add %>" data-wishlist-remove-label="<%= remove %>" aria-label="<%= inList?remove:add %>" aria-pressed="<%= inList?'true':'false' %>"><span aria-hidden="true"><%= inList?'♥':'♡' %></span></button>
+      </div>
+    <% } %>
   <% }) %>
   </div>
   <% if(slides.length>1){ %>

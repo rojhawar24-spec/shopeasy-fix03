@@ -485,7 +485,7 @@
           return;
         }
         const data = await res.json();
-        if (!res.ok) throw new Error(data.error || 'Wishlist error');
+        if (!res.ok || typeof data.saved!=='boolean' || !Number.isInteger(data.count) || data.count<0) throw new Error(data.error || 'Wishlist error');
         for (const peer of peers) {
           const feedbackScope = peer.closest('.product-card, .product-detail') || peer.parentElement;
           const oldFeedback = feedbackScope?.querySelector('[data-wishlist-feedback]');
@@ -501,6 +501,7 @@
           peer.setAttribute('aria-label', localizedLabel || window.ShopEasyI18n?.translate(wishlistLabel) || wishlistLabel);
         }
         document.querySelectorAll('[data-wishlist-count]').forEach(el => { el.textContent = data.count; });
+        if (document.body) showWishlistChange(button, data.saved);
       } catch {
         // Keep the previous visual state, but show an accessible, translated message.
         const feedbackScope = button.closest('.product-card, .product-detail') || button.parentElement;
@@ -520,6 +521,42 @@
       } finally { enabledPeers.forEach(peer => { peer.disabled = false; }); }
     });
   });
+
+
+  let wishlistTimer;
+  function showWishlistChange(button, saved) {
+    const lang = document.documentElement.lang.split('-')[0];
+    const copy = {
+      nl:['Bewaard in je verlanglijst','Uit je verlanglijst verwijderd','Bekijk'],
+      ckb:['لە دڵخوازەکان پاشەکەوت کرا','لە دڵخوازەکان لابرا','بینین'],
+      kmr:['هاتە پاشەکەفتکرن','ژ دڵخوازان هاتە راکرن','ببینە'],
+      ar:['تم الحفظ في المفضلة','تمت الإزالة من المفضلة','عرض'],
+      fr:['Ajouté aux favoris','Retiré des favoris','Voir']
+    }[lang] || ['Saved to your wishlist','Removed from your wishlist','View'];
+    let notice=document.querySelector('.wish-confirmation');
+    if(!notice) {
+      notice=document.createElement('div');
+      notice.className='wish-confirmation';
+      notice.dataset.noTranslate='';
+      const message=document.createElement('span');
+      message.setAttribute('role','status');
+      message.setAttribute('aria-atomic','true');
+      const view=document.createElement('a');
+      view.href='/wishlist';
+      view.textContent=copy[2];
+      notice.append(message,view);
+      document.body.append(notice);
+      notice.addEventListener('focusin',()=>clearTimeout(wishlistTimer));
+      notice.addEventListener('focusout',()=>{notice.hidden=true;});
+    }
+    clearTimeout(wishlistTimer);
+    notice.hidden=false;
+    notice.dataset.saved=String(saved);
+    notice.firstElementChild.textContent=copy[saved?0:1];
+    wishlistTimer=setTimeout(()=>{if(!notice.matches(':focus-within')) notice.hidden=true;},3400);
+    button.dataset.wishChange=saved?'save':'remove';
+    setTimeout(()=>{delete button.dataset.wishChange;},650);
+  }
 
   const priceInput = document.querySelector('[data-price-input]');
   const saleInput = document.querySelector('[data-sale-input]');

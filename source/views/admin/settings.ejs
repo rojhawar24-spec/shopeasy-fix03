@@ -258,5 +258,6 @@
   </div>
   <% } %>
 </section>
+<script src="/js/region-editor.js?v=1<%= typeof assetRevision === 'string' ? assetRevision : '' %>" defer></script>
 <script src="/js/admin-settings-ux.js?v=2027-r25-store-settings-3<%= typeof assetRevision === 'string' ? assetRevision : '' %>" defer></script>
 <%- include('../partials/footer',{managerWorkspaceShell:user?.role==='manager'}) %>

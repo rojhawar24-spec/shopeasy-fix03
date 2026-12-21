@@ -97,3 +97,32 @@ body.is-admin-app :is(#manager-account,#manager-create-admin,#manager-admin-acco
 body.is-admin-app :is(#manager-account,#manager-create-admin,#manager-admin-accounts,#privacy-export,#privacy-action,#gdpr-audit-log) :is(input,textarea,select){max-inline-size:100%;min-inline-size:0}
 @media(max-width:600px){body.is-admin-app :is(#manager-account,#manager-create-admin,#manager-admin-accounts,#privacy-export,#privacy-action,#gdpr-audit-log) :is(input:not([type=hidden]),select,textarea){font-size:1rem}body.is-admin-app :is(#manager-account,#manager-create-admin,#manager-admin-accounts,#privacy-export,#privacy-action,#gdpr-audit-log) .form-actions{flex-wrap:wrap}}
 @media(prefers-reduced-motion:reduce){body.is-admin-app :is(#manager-account,#manager-create-admin,#manager-admin-accounts,#privacy-export,#privacy-action,#gdpr-audit-log,.manager-content-workspace [data-record-list]) :is(a,button,input,textarea,select,summary){transition:none;animation:none}}
+
+/* Manager */
+#store-settings-form .zone-editor+label[hidden]{display:none!important}
+#store-settings-form .zone-editor{
+  border:1px solid var(--line);border-radius:17px;padding:clamp(14px,2vw,24px);min-width:0;
+  background:var(--paper);color:var(--text);display:grid;gap:13px;
+}
+#store-settings-form .zone-editor :is(h3,p){margin:0;overflow-wrap:anywhere}
+#store-settings-form .zone-editor .zone-list{display:grid;gap:14px;min-width:0;container-type:inline-size}
+#store-settings-form .zone-editor .zone-rule{
+  border:1px solid var(--line);border-radius:13px;min-inline-size:0;padding:16px;margin:0;
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px;background:var(--surface-soft);align-items:end;
+}
+#store-settings-form .zone-rule legend{padding-inline:7px;font-weight:700;color:var(--text)}
+#store-settings-form .zone-rule label{min-width:0;margin:0;gap:6px;display:grid;overflow-wrap:anywhere}
+#store-settings-form .zone-rule :is(input:not([type=checkbox]),select){width:100%;min-width:0;min-height:48px;background:var(--paper);font-size:1rem;line-height:1.45}
+#store-settings-form .zone-rule .zone-toggle{display:flex;align-items:center;flex-direction:row-reverse;justify-content:flex-end;min-height:44px;gap:10px}
+#store-settings-form .zone-rule .zone-toggle input{width:21px;height:21px;min-height:0;margin:0}
+#store-settings-form .zone-editor button{min-height:44px;white-space:normal;justify-self:start}
+#store-settings-form .zone-rule .zone-remove{grid-column:-2/-1;justify-self:end;background:transparent;color:var(--text);border:1px solid var(--line);padding:8px 14px;border-radius:10px;text-decoration:underline;text-underline-offset:3px}
+@container(max-width:480px){#store-settings-form .zone-editor .zone-rule{grid-template-columns:minmax(0,1fr);padding:12px}}
+
+#store-settings-form .zone-editor :is(input,select,button){scroll-margin-block:110px 180px}
+@media(max-width:670px){
+  #store-settings-form .settings-save-dock{gap:8px;padding:10px 12px;inset-block-end:6px}
+  #store-settings-form .settings-save-dock .settings-save-copy [data-save-help]{display:none}
+  #store-settings-form .settings-save-dock .settings-save-copy strong{font-size:.83rem}
+  #store-settings-form .settings-save-dock .settings-save-button{padding-block:10px;min-height:44px}
+}

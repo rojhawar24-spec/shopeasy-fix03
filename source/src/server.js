@@ -2603,6 +2603,7 @@ app.get('/checkout',async(req,res)=>{
   const access=checkoutAccess(launch);
   const checkoutCardEnabled=cardCheckoutAvailable(payments.status,access);
   res.locals.demoCheckoutOnly=access.quoteOnly;
+  res.locals.checkoutSetupMessage=launch.gateMessage;
   res.locals.cardQuoteEligible=launch.ready&&checkoutCardEnabled&&summary.pricingRulesActive&&!recoveryOrder;
   // render() merges request locals last. Keep both the header and the form in sync.
   res.locals.checkoutCardEnabled=checkoutCardEnabled&&(recoveryOrder?launch.configurationReady:
@@ -2632,6 +2633,7 @@ app.post('/checkout',checkoutDiagnosticStage('checkout-rate-limit'),checkoutLimi
   const access=checkoutAccess(launch);
   const checkoutCardEnabled=cardCheckoutAvailable(payments.status,access);
   res.locals.demoCheckoutOnly=access.quoteOnly;
+  res.locals.checkoutSetupMessage=launch.gateMessage;
   setCheckoutStage('session-checkout-credentials');
   const checkoutCredentials=await getSessionCheckoutCredentials(req.sessionId);
   const activeCheckoutKey=String(checkoutCredentials?.checkout_idempotency_key||'');

@@ -102,7 +102,7 @@ test('all shipped CSS/JS files preserve exact bytes over actual plain, gzip and 
       count++;
     }
   }
-  assert.equal(count, 52,'every shipped CSS and JS file must be tested');
+  assert.equal(count, 53,'every shipped CSS and JS file must be tested');
 });
 
 test('negotiation respects explicit exclusions, quality, wildcard, identity and malformed values', async t => {

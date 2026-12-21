@@ -430,3 +430,46 @@ body.is-storefront-app .checkout-studio .checkout-place-order[data-order-taxi]:d
 .es\:opacity-30 {
   opacity: 30%;
 }
+
+/* Checkout */
+body.is-storefront-app .checkout-studio-head .checkout-hero{width:100%;max-width:none;justify-content:space-between;margin-block:12px 0;gap:18px}
+body.is-storefront-app .checkout-studio-head .checkout-hero-copy{max-width:52rem;text-align:start}
+body.is-storefront-app .checkout-studio-head .checkout-hero h1{font-size:clamp(2rem,3.8vw,3.6rem);line-height:1.16;text-wrap:balance;margin-block:7px}
+body.is-storefront-app .checkout-studio-head .checkout-hero-copy p{font-size:1rem;line-height:1.65}
+body.is-storefront-app .checkout-studio-head{padding-block:18px 22px;display:block}
+body.is-storefront-app .checkout-studio .checkout-stage,
+body.is-storefront-app .checkout-studio .checkout-summary-v5,
+body.is-storefront-app .checkout-studio .checkout-paused{
+  background:var(--paper);border:1px solid var(--line);border-radius:22px;padding:clamp(17px,2.1vw,30px);
+  box-shadow:0 7px 20px rgb(22 48 36 / .045);min-width:0;
+}
+body.is-storefront-app .checkout-studio .checkout-stage:focus-within{border-color:color-mix(in srgb,var(--text) 45%,var(--line))}
+body.is-storefront-app .checkout-studio .checkout-stage-heading{align-items:center;gap:13px;border-bottom:1px solid var(--line);padding-bottom:17px}
+body.is-storefront-app .checkout-studio .checkout-stage-icon{border-radius:14px;background:var(--surface-soft);color:var(--text)}
+body.is-storefront-app .checkout-studio .is-complete .checkout-stage-icon{background:color-mix(in srgb,var(--brand-primary) 14%,var(--surface-soft))}
+body.is-storefront-app .checkout-studio .checkout-stage-number{color:var(--muted);font-size:.77rem;letter-spacing:.07em}
+body.is-storefront-app .checkout-studio :is(input:not([type=checkbox],[type=radio]),select,textarea){
+  border-radius:12px;font-size:1rem;min-height:50px;background:var(--surface-soft);color:var(--text);font-weight:500;
+}
+body.is-storefront-app .checkout-studio :is(input,textarea,select):focus-visible{
+  outline:2px solid var(--text);outline-offset:2px;background:var(--paper)
+}
+body.is-storefront-app .checkout-studio .field-note{font-size:.84rem;line-height:1.55;font-weight:450;color:var(--muted)}
+body.is-storefront-app .checkout-studio .checkout-optional{color:var(--muted);font-size:.8rem;font-weight:500}
+body.is-storefront-app .checkout-studio [data-checkout-progress]{padding:5px 13px;background:var(--paper);border:1px solid var(--line);border-radius:20px;direction:ltr}
+body.is-storefront-app .checkout-studio .checkout-summary-item img{background:var(--surface-soft);object-fit:contain;border-radius:12px}
+body.is-storefront-app .checkout-studio .summary-row.total{padding:18px 0 0;border-top:1px solid var(--line);font-size:1.12rem}
+body.is-storefront-app .checkout-studio .checkout-price-note{padding:15px 18px;font-size:.92rem;line-height:1.55;background:var(--surface-soft);border-radius:14px}
+body.is-storefront-app .checkout-studio .payment-choice:has(input:checked){outline:2px solid var(--text);outline-offset:1px}
+body.is-storefront-app .checkout-paused-head{padding-block:26px}
+body.is-storefront-app .checkout-studio .checkout-paused{align-self:start;padding:clamp(26px,4vw,60px)}
+.checkout-paused .closed-indicator{display:inline-flex;align-items:center;gap:.6em;color:var(--muted);font-weight:650}
+.checkout-paused .closed-indicator:before{content:'';border-radius:50%;width:9px;height:9px;background:#b07833}
+.checkout-paused h1{font-size:clamp(1.9rem,3.2vw,3.2rem);line-height:1.2;overflow-wrap:anywhere;letter-spacing:-.03em;margin:19px 0}
+.checkout-paused p{max-width:42ch;color:var(--muted);line-height:1.65}
+.checkout-paused>div:last-child{display:flex;flex-wrap:wrap;gap:10px;margin-block-start:26px}
+@media(max-width:670px){
+  body.is-storefront-app .checkout-studio-head .checkout-hero-art{display:none}
+  body.is-storefront-app .checkout-studio :is(.checkout-address-row,.checkout-contact-grid){grid-template-columns:1fr;gap:15px}
+  body.is-storefront-app .checkout-studio .checkout-paused .btn{width:100%;white-space:normal}
+}

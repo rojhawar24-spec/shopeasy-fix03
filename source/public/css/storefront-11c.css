@@ -71,3 +71,35 @@ body.is-storefront-app .product-detail .stock-line {
     scroll-behavior: auto;
   }
 }
+
+/* Wish state is confirmed by the endpoint before colour or motion changes. */
+body.is-storefront-app .product-wishlist-v5[data-wishlist-toggle]{position:relative}
+body.is-storefront-app button.wishlist-toggle[data-wishlist-toggle]{
+  isolation:isolate;overflow:visible;min-inline-size:44px;min-block-size:44px;
+}
+body.is-storefront-app button.wishlist-toggle[data-wishlist-toggle][aria-pressed=true]{
+  color:#b3204b;background:#ffedf1;border-color:#e4aaba;
+}
+html[data-theme=dark] body.is-storefront-app button.wishlist-toggle[data-wishlist-toggle][aria-pressed=true]{
+  color:#ffa3ba;background:#43232d;border-color:#9c5164;
+}
+body.is-storefront-app button[data-wishlist-toggle]>span[aria-hidden]{display:grid;place-items:center;line-height:1;font-family:Arial,sans-serif;font-size:23px;color:inherit}
+body .wish-confirmation:not([hidden]){
+  position:fixed;inset:auto 0 calc(88px + env(safe-area-inset-bottom));z-index:1100;
+  display:flex;align-items:center;gap:12px;width:max-content;max-width:calc(100vw - 28px);margin-inline:auto;
+  padding:7px 17px;border-radius:16px;background:var(--text);color:var(--paper);
+  font-size:.94rem;font-weight:650;box-shadow:0 12px 26px rgb(0 0 0 / .16);
+}
+body .wish-confirmation:before{content:'♡';font-size:23px}
+body .wish-confirmation[data-saved=true]:before{content:'♥';color:#ffabc2}
+html[data-theme=dark] body .wish-confirmation[data-saved=true]:before{color:#aa2148}
+body .wish-confirmation a{display:inline-flex;align-items:center;min-height:44px;color:inherit;text-decoration:underline;text-underline-offset:3px}
+@keyframes wish-pop{0%{transform:scale(.72)}45%{transform:scale(1.38) rotate(-8deg)}80%{transform:scale(.93)}100%{transform:none}}
+@keyframes wish-ring{from{transform:scale(.55);opacity:1}to{transform:scale(1.45);opacity:0}}
+@keyframes wish-notice{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+@media(prefers-reduced-motion:no-preference){
+  body[data-motion=on] button[data-wish-change=save]>span{animation:wish-pop .46s ease-out}
+  body[data-motion=on] button[data-wish-change=save]::after{content:'';position:absolute;inset:1px;border-radius:50%;border:2px solid currentColor;pointer-events:none;animation:wish-ring .55s ease-out forwards}
+  body[data-motion=on] button[data-wish-change=remove]>span{animation:wish-pop .32s ease-out reverse}
+  body[data-motion=on] .wish-confirmation:not([hidden]){animation:wish-notice .22s ease-out}
+}
