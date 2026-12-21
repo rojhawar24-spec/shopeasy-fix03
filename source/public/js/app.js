@@ -1027,7 +1027,20 @@
     const colourStatus=document.querySelector('[data-colour-status]');
     const colourKey=v=>/^(colou?r|kleur|couleur|farbe|ڕەنگ|لون)$/iu.test(String(v||'').trim());
     const colourTarget=()=>colourKey(variantNameTwoInput?.value)?matrixTwoInput:colourKey(variantNameInput?.value)?matrixOneInput:null;
-    const syncPalette=()=>{if(palette)palette.hidden=!colourTarget();};
+    const sizeKey=value=>/^(size|maat|taille|größe|قەبارە|قیاس|اندازه|مقاس|حجم|المقاس)$/iu.test(String(value||'').trim());
+    function sizeTarget(){
+      const first=variantNameInput?.value.trim(),second=variantNameTwoInput?.value.trim();
+      if(sizeKey(first))return matrixOneInput;
+      if(sizeKey(second))return matrixTwoInput;
+      if(colourKey(first))return second&&!colourKey(second)?matrixTwoInput:null;
+      if(colourKey(second))return matrixOneInput;
+      return second?matrixTwoInput:matrixOneInput;
+    }
+    const syncPalette=()=>{
+      if(palette)palette.hidden=!colourTarget();
+      const presets=variantEditor.querySelector('.variant-presets');
+      if(presets)presets.hidden=!sizeTarget();
+    };
     function addColour(value){
       const target=colourTarget();if(!target)return;
       const clean=String(value||'').trim();if(!clean||clean.length>80||clean.includes(','))return;
@@ -1039,8 +1052,28 @@
     document.querySelectorAll('[data-colour-preset]').forEach(button=>button.addEventListener('click',()=>{
       const populated=[...variantEditor.querySelectorAll('[data-variant-value]')].some(input=>input.value.trim());
       const only=button.dataset.colourPreset==='colour';
-      const first=only?(colourKey(variantNameInput.value)?variantNameInput.value:'Colour'):(variantNameInput.value.trim()||'Size'),second=only?'':(colourKey(variantNameTwoInput.value)?variantNameTwoInput.value:'Colour');
-      if(populated&&(normalizeOptionKey(variantNameInput.value)!==normalizeOptionKey(first)||normalizeOptionKey(variantNameTwoInput.value)!==normalizeOptionKey(second))){if(colourStatus)colourStatus.textContent='Existing variants are protected. Keep their option names or edit them manually after reviewing stock.';return;}
+      const wasFirstColour=colourKey(variantNameInput.value);
+      const wasSecondColour=colourKey(variantNameTwoInput.value);
+      const colourName=wasFirstColour?variantNameInput.value:wasSecondColour?variantNameTwoInput.value:'Colour';
+      const first=only?colourName:wasFirstColour?(sizeKey(variantNameTwoInput.value)?variantNameTwoInput.value:'Size'):(variantNameInput.value.trim()||'Size');
+      const second=only?'':colourName;
+      const renamed=normalizeOptionKey(variantNameInput.value)!==normalizeOptionKey(first)||normalizeOptionKey(variantNameTwoInput.value)!==normalizeOptionKey(second);
+      if(renamed){
+        const firstValues=matrixOneInput.value,secondValues=matrixTwoInput.value;
+        const colours=wasFirstColour?firstValues:wasSecondColour?secondValues:'';
+        const sizes=wasFirstColour?secondValues:firstValues;
+        // Never relabel saved stock or discard a draft option during a preset switch.
+        if(populated||(only&&sizes.trim())||(!wasFirstColour&&!wasSecondColour&&secondValues.trim())){
+          const warning=matrixMessage||colourStatus;
+          if(warning)warning.textContent=({
+            nl:'Controleer eerst de bestaande opties en voorraad. De combinatie is niet gewijzigd.',
+            ckb:'سەرەتا بژاردەکان و کۆگا بپشکنە. هیچ گۆڕانکارییەک نەکرا.'
+          })[document.documentElement.lang.split('-')[0]]||'Review existing options and stock before switching presets.';
+          return;
+        }
+        matrixOneInput.value=only?colours:sizes;
+        matrixTwoInput.value=only?'':colours;
+      }
       variantNameInput.value=first;variantNameTwoInput.value=second;
       variantNameInput.dispatchEvent(new Event('input',{bubbles:true}));variantNameTwoInput.dispatchEvent(new Event('input',{bubbles:true}));syncPalette();
     }));
@@ -1082,7 +1115,7 @@
     });
     variantEditor.querySelectorAll('[data-variant-preset]').forEach(button => button.addEventListener('click', () => {
       const sizes = String(button.dataset.variantPreset || '').split(',').map(v => v.trim()).filter(Boolean);
-      const target = variantNameTwoInput?.value.trim() ? matrixTwoInput : matrixOneInput;
+      const target = sizeTarget();
       if (!target) return;
       const current = String(target.value || '').split(',').map(v => v.trim()).filter(Boolean);
       const seen = new Set(current.map(normalizeOptionKey));
