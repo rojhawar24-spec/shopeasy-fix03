@@ -415,7 +415,7 @@ CREATE TABLE IF NOT EXISTS return_requests (
 CREATE INDEX IF NOT EXISTS idx_return_requests_status_created ON return_requests(status, created_at DESC);
 CREATE TABLE IF NOT EXISTS uploaded_assets (
   path TEXT PRIMARY KEY,
-  content_type TEXT NOT NULL CHECK(content_type IN ('image/jpeg','image/png','image/webp')),
+  content_type TEXT NOT NULL CHECK(content_type IN ('image/jpeg','image/png','image/webp') OR (content_type='video/mp4' AND path GLOB '/uploads/*.mp4' AND length(data) BETWEEN 128 AND 2097152)),
   data BLOB NOT NULL,
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );

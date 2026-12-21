@@ -65,7 +65,7 @@ const copy={
     "Gift cards": "Cadeaubonnen",
     "Newsletter": "Nieuwsbrief",
     "Reviews": "Beoordelingen",
-    "Stories": "Stories",
+    "Stories": "Verhalen",
     "Design studio": "Ontwerpstudio",
     "Storefront": "Homepage en winkel",
     "Settings": "Instellingen",

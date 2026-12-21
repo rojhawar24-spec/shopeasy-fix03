@@ -7,6 +7,8 @@ import { createPriceFormatter, readPolicySet, createCatalogueBatch } from './sto
 import { pageText } from './home-login-copy.js';
 import { privacyActionCopy } from './privacy-action-copy.js';
 import express from 'express';
+import { isStoryClip, validStoryClip, serveStoryClip } from './story-media.js';
+import { renderStoryMarquee } from './story-ui.js';
 import { checkoutTaxi, renderOrderTracking } from './order-ui.js';
 import ejs from 'ejs';
 import cloudflareViewSources from '../generated/cloudflare-views.js';
@@ -215,6 +217,7 @@ app.use(helmet({
       styleSrc:["'self'"],
       // Local file previews use browser-owned object URLs. This does not allow blob scripts.
       imgSrc:["'self'","data:","https:","blob:"],
+      mediaSrc:["'self'","data:"],
       fontSrc:["'self'"],
       connectSrc:["'self'"],
       objectSrc:["'none'"],
@@ -298,6 +301,7 @@ const upload=multer({
     headerPairs:100
   },
   fileFilter:(req,file,cb)=>{
+    if(req.path==='/admin/stories/save' && file.fieldname==='image' && file.mimetype==='video/mp4') return cb(null,true);
     if(!['image/jpeg','image/png','image/webp'].includes(file.mimetype)) return cb(new Error('INVALID_IMAGE_TYPE'));
     return cb(null,true);
   }
@@ -558,8 +562,14 @@ app.use(express.json({limit:'128kb'}));
 
 app.get('/uploads/:filename',uploadAssetLimiter,async(req,res,next)=>{
   const filename=String(req.params.filename||'');
-  if(!/^[a-f0-9]{32}\.(?:png|jpg|webp)$/i.test(filename)) return res.sendStatus(404);
+  if(!/^[a-f0-9]{32}\.(?:png|jpg|webp|mp4)$/i.test(filename)) return res.sendStatus(404);
   try {
+    if(filename.endsWith('.mp4')) {
+      if(!usesDatabaseImageStorage)return res.sendStatus(404);
+      const asset=await getRow('SELECT content_type,data FROM uploaded_assets WHERE path=?',[`/uploads/${filename}`]);
+      if(asset?.content_type!=='video/mp4')return res.sendStatus(404);
+      return serveStoryClip(req,res,Buffer.from(asset.data));
+    }
     // Uploaded images live in the same Turso database as this app. Cloudflare caches
     // immutable URLs at the edge so normal repeat views do not re-read the BLOB.
     const cacheKey = isCloudflareWorker
@@ -750,6 +760,8 @@ app.locals.safeImageUrl = (value,fallback='/assets/product-placeholder.svg') => 
   if(!candidate || /^(?:\.\/)?(?:public\/)?assets\/hero-editorial\.webp$/i.test(candidate) || candidate==='/assets/hero-editorial.webp') return fallback;
   return isSafeUrl(candidate) ? candidate : fallback;
 };
+app.locals.isStoryClip=isStoryClip;
+app.locals.renderStoryMarquee=renderStoryMarquee;
 app.locals.safeStoryHref = (value) => isSafeUrl(value) ? (value || '/stories') : '/stories';
 app.locals.escapeHtml = escapeHtml;
 app.use(checkoutDiagnosticStage('shared-storefront-settings-and-navigation'));
@@ -1165,6 +1177,9 @@ async function safeImagePath(buffer,mime) {
   // structural checks without full entropy/pixel decoding.
   if(!assertUploadSignature(buffer,mime) || !readImageDimensions(buffer,mime)) return null;
   const ext=mime==='image/png'?'png':mime==='image/webp'?'webp':'jpg';
+  return saveMedia(buffer,mime,ext);
+}
+async function saveMedia(buffer,mime,ext) {
   const name=`${crypto.randomBytes(16).toString('hex')}.${ext}`;
   if(usesDatabaseImageStorage){
     const assetPath=`/uploads/${name}`;
@@ -1234,7 +1249,7 @@ async function uploadedAssetIsReferenced(value, tx = null) {
 }
 async function deleteUploadedAsset(url) {
   const value=String(url||'');
-  const match=value.match(/^\/uploads\/([a-f0-9]{32}\.(?:png|jpg|webp))$/i);
+  const match=value.match(/^\/uploads\/([a-f0-9]{32}\.(?:png|jpg|webp|mp4))$/i);
   if(!match) return;
   if(usesDatabaseImageStorage){
     // Keep the in-use check and BLOB delete within one write transaction. The
@@ -3683,7 +3698,12 @@ app.post('/admin/stories/save',requireManager,upload.single('image'),verifyCsrf,
       if (!product || !product.active) throw new Error('PRODUCT');
     }
     if (productId && link) throw new Error('BOTH_PRODUCT_AND_LINK');
-    const image=req.file?await safeImagePath(req.file.buffer,req.file.mimetype):cleanText(req.body.imageUrl,500); savedImage=image;
+    const clip=req.file?.mimetype==='video/mp4';
+    if(clip && !validStoryClip(req.file.buffer))throw new Error('CLIP');
+    const image=clip ? await saveMedia(req.file.buffer,'video/mp4','mp4')
+      : req.file ? await safeImagePath(req.file.buffer,req.file.mimetype) : cleanText(req.body.imageUrl,500);
+    savedImage=image;
+    if(!req.file && /[.]mp4(?:[?#]|$)/i.test(image) && image!==previousImage)throw new Error('CLIP');
     if(req.file&&!image)throw new Error('IMAGE'); if(!isSafeUrl(image))throw new Error('URL');
     const savedId=await adminCreateOrUpdateStory({id,title,body:cleanText(req.body.body,1000),imageUrl:image,linkUrl:link,productId,publishedAt:published,expiresAt:expires,active:req.body.active==='on'});
     storyCommitted=true; // Do not delete savedImage after the story row now references it.
@@ -3695,6 +3715,7 @@ app.post('/admin/stories/save',requireManager,upload.single('image'),verifyCsrf,
       NOT_FOUND: 'This story no longer exists. Reload the stories list.',
       INVALID_ID: 'This story form contains an invalid ID. Reload it and check the story and product fields.',
       PRODUCT: 'Choose an active product, or clear it and use a custom link instead.',
+      CLIP: ({nl:'Kies een geldige MP4 met H.264, maximaal 1080p en 2 MiB.',ckb:'ڤیدیۆی MP4 بە H.264 هەڵبژێرە، زۆرترین 1080p و 2 MiB.'})[res.locals.locale]||'Choose a valid MP4 with H.264, up to 1080p and 2 MiB.',
       BOTH_PRODUCT_AND_LINK: 'Choose either a product or a custom link — not both.',
       VALIDATION: 'Check the title and dates (expiry must be after publish).',
       URL: 'Use a trusted HTTPS URL or a local path starting with "/".',
@@ -4863,6 +4884,7 @@ app.use((err,req,res,next)=>{
   if(err?.type === 'entity.parse.failed') {
     return res.status(400).render('error',{title:'Invalid submission',message:'The form could not be read. Please try again.'});
   }
+  if(req.path==='/admin/stories/save' && (err?.message==='INVALID_IMAGE_TYPE'||err?.code==='LIMIT_FILE_SIZE'))return res.status(400).render('error',{title:'Story media',message:'JPG, PNG, WebP or MP4 (H.264) · max. 2 MiB'});
   if(err?.code==='LIMIT_FILE_SIZE')return res.status(400).render('error',{title:'File too large',message:'Images must be 2 MiB or smaller.'});
   if(err?.code==='LIMIT_UNEXPECTED_FILE')return res.status(400).render('error',{title:'Upload rejected',message:req.path==='/admin/products/save'?'Use one main photo and up to five additional photos (six total).':'Only one image may be uploaded.'});
   if(err?.message==='INVALID_IMAGE_TYPE')return res.status(400).render('error',{title:'Upload rejected',message:'Only JPG, PNG or WebP images are supported.'});

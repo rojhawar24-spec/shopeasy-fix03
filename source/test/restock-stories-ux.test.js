@@ -33,7 +33,7 @@ test('restock is bounded and cannot overflow stock',()=>{
 
 test('story click on the dedicated Stories page opens an accessible viewer with direct product purchase action',()=>{
   const home=read('views/home.ejs');
-  const stories=read('views/stories.ejs');
+  const stories=read('views/stories.ejs')+read('components/ui/fashion-video-marquee.tsx');
   const viewer=read('views/partials/story-viewer.ejs');
   const app=read('public/js/app.js');
   const css=read('test/fixtures/legacy-css/style.css');
@@ -60,7 +60,7 @@ test('active stories expose product stock and variant metadata to the viewer',()
 
 test('story viewer does not nest product anchors inside the clickable story card',()=>{
   const home=read('views/home.ejs');
-  const stories=read('views/stories.ejs');
+  const stories=read('views/stories.ejs')+read('components/ui/fashion-video-marquee.tsx');
   assert.doesNotMatch(home,/<a[^>]+data-story-open[\s\S]*<a\s/);
   assert.doesNotMatch(stories,/<a[^>]+data-story-open[\s\S]*<a\s/);
 });

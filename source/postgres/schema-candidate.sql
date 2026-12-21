@@ -161,7 +161,7 @@ ALTER TABLE shopeasy.stories ENABLE ROW LEVEL SECURITY;
 
 CREATE TABLE shopeasy.uploaded_assets (
   path TEXT PRIMARY KEY,
-  content_type TEXT NOT NULL CHECK(content_type IN ('image/jpeg','image/png','image/webp')),
+  content_type TEXT NOT NULL CONSTRAINT uploaded_assets_content_type_check CHECK(content_type IN ('image/jpeg','image/png','image/webp') OR (content_type='video/mp4' AND path ~ '^/uploads/[a-f0-9]{32}[.]mp4$' AND octet_length(data) BETWEEN 128 AND 2097152)),
   data BYTEA NOT NULL,
   created_at TEXT NOT NULL DEFAULT (to_char(statement_timestamp() AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS'))
 );

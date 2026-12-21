@@ -126,3 +126,35 @@ body.is-admin-app :is(#manager-account,#manager-create-admin,#manager-admin-acco
   #store-settings-form .settings-save-dock .settings-save-copy strong{font-size:.83rem}
   #store-settings-form .settings-save-dock .settings-save-button{padding-block:10px;min-height:44px}
 }
+
+body.is-admin-app .story-studio{
+ display:grid;grid-template-columns:minmax(0,1.55fr) minmax(270px,1fr);align-items:start;gap:clamp(18px,3vw,42px)
+}
+body.is-admin-app .story-studio .story-studio-form{display:grid;grid-template-columns:minmax(0,1fr);gap:18px;padding:clamp(14px,2.1vw,30px)}
+body.is-admin-app .story-studio-section:not(:first-of-type){border-block-start:1px solid var(--line);padding-top:18px}
+body.is-admin-app .story-studio-section h2{margin:4px 0;font-size:1.26rem;line-height:1.4}
+body.is-admin-app .story-spec,body.is-admin-app .story-studio-upload{
+ display:grid;gap:7px;padding:16px;border:1px solid var(--line);border-radius:16px;background:var(--surface-soft);
+ font-size:.92rem;line-height:1.6;overflow-wrap:anywhere;min-width:0;color:var(--text)
+}
+body.is-admin-app .story-spec p{margin:0;color:var(--muted)}
+body.is-admin-app .story-studio-upload{border-style:dashed;background:var(--paper);cursor:pointer}
+body.is-admin-app .story-studio-upload input{width:100%;height:auto;padding:6px;cursor:pointer}
+body.is-admin-app .story-studio-upload input::file-selector-button{border:0;border-radius:10px;padding:10px;background:var(--text);color:var(--paper);cursor:pointer}
+body.is-admin-app .story-studio-preview{position:sticky;top:24px;padding:16px;background:var(--paper);color:var(--text);border:1px solid var(--line);border-radius:24px}
+body.is-admin-app .story-studio-preview-head,body.is-admin-app .story-studio-save{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+body.is-admin-app .story-studio-preview-head h2{font-size:1.1rem;margin:0}
+body.is-admin-app .story-studio-preview-head span{font-size:.76rem;color:var(--muted)}
+body.is-admin-app .story-studio-phone{position:relative;overflow:hidden;border-radius:18px;aspect-ratio:2/3;width:min(100%,360px,39vh);margin:14px auto;background:#172820}
+body.is-admin-app .story-studio-phone :is(img,video){width:100%;height:100%;object-fit:cover}
+body.is-admin-app .story-studio-phone [hidden]{display:none!important}
+body.is-admin-app .story-studio-preview-copy{position:absolute;inset:auto 0 0;padding:62px 18px 22px;background:linear-gradient(transparent,rgba(0,0,0,.84));pointer-events:none}
+body.is-admin-app .story-studio-phone:has(video:not([hidden])) .story-studio-preview-copy{bottom:48px}
+body.is-admin-app .story-studio-preview-copy h3{margin:0;color:white;line-height:1.35;font-size:1.32rem;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+body.is-admin-app [data-studio-body]{line-height:1.6;overflow-wrap:anywhere;max-height:8rem;overflow:auto;white-space:pre-line}
+body.is-admin-app .manager-story-cover video{width:100%;height:190px;object-fit:contain;background:#121b17}
+@media(max-width:850px){
+ body.is-admin-app .story-studio{grid-template-columns:minmax(0,1fr)}
+ body.is-admin-app .story-studio-preview{position:static}
+ body.is-admin-app .story-studio .form-two{grid-template-columns:minmax(0,1fr)}
+}

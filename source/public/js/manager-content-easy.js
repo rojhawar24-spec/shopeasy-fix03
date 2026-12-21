@@ -2,6 +2,72 @@
  'use strict';
  const story=document.querySelector('[data-story-studio]');
  if(story){
+   const file=story.querySelector('[data-studio-file]');
+   const photo=document.querySelector('[data-studio-photo]');
+   const video=document.querySelector('[data-studio-video]');
+   const output=story.querySelector('[data-studio-filename]');
+   const title=document.querySelector('[data-studio-title]');
+   const body=document.querySelector('[data-studio-body]');
+   const stored=video.getAttribute('src');
+   const original=photo.getAttribute('src');
+   let reader;
+   const release=()=>{reader?.abort();reader=null;};
+   const text=()=>{title.textContent=story.elements.title.value||title.dataset.empty;body.textContent=story.elements.body.value;};
+   story.elements.title.addEventListener('input',text);
+   story.elements.body.addEventListener('input',text);
+   function invalid(){
+     file.setCustomValidity(file.dataset.error);
+     output.textContent=file.dataset.error;
+   }
+   function choose(){
+     video.pause();
+     video.onerror=null;
+     photo.onerror=null;
+     release();
+     file.setCustomValidity('');
+     output.textContent='';
+     const f=file.files[0];
+     const clip=f ? f.type==='video/mp4' : !!stored;
+     if(f && (!['image/jpeg','image/webp','image/png','video/mp4'].includes(f.type)||!f.size||f.size>2097152)){
+       invalid();return;
+     }
+     if(f){
+       output.textContent=f.name;
+       // Both media types are bounded to 2 MiB. WebKit can reject local blob previews.
+       reader=new FileReader();
+       reader.onload=()=>{if(file.files[0]===f)(clip?video:photo).src=reader.result;};
+       reader.onerror=()=>{if(file.files[0]===f)invalid();};
+       reader.readAsDataURL(f);
+     }
+     photo.hidden=clip;
+     video.hidden=!clip;
+     if(clip){
+       video.muted=true;
+       video.onloadedmetadata=()=>{
+         if(!f)return;
+         const w=video.videoWidth,h=video.videoHeight;
+         if(!w||!h||w*h>1920*1080||Math.max(w,h)>1920)return invalid();
+         output.textContent=f.name+' · '+w+' × '+h+' px · '+Math.round(video.duration)+' s';
+       };
+       if(f)video.onerror=invalid;
+       else video.src=stored;
+     }else{
+       video.removeAttribute('src');video.load();
+       if(f){
+         photo.onerror=invalid;
+         photo.onload=()=>{if(!file.validationMessage)output.textContent=f.name+' · '+photo.naturalWidth+' × '+photo.naturalHeight+' px';};
+       }else {
+         photo.onload=null;
+         const value=story.elements.imageUrl.value.trim();
+         photo.src=/^(?:https:\/\/|\/(?!\/))/.test(value)?value:original;
+       }
+     }
+   }
+   file.addEventListener('change',choose);
+   story.elements.imageUrl.addEventListener('change',()=>{if(!file.files.length)choose();});
+   window.addEventListener('pagehide',release);
+   window.addEventListener('pageshow',e=>{if(e.persisted)choose();});
+
    const select=story.querySelector('#storyProductSelect'),link=story.querySelector('#storyLinkInput'),linkLabel=story.querySelector('[data-story-custom-link]'),card=story.querySelector('[data-story-product-preview]');
    if(select&&link&&linkLabel&&card){
      const name=card.querySelector('[data-story-product-name]'),price=card.querySelector('[data-story-product-price]'),image=card.querySelector('[data-story-product-image]');

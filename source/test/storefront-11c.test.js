@@ -51,7 +51,7 @@ test('stock markup uses the localized dictionary and preserves the cart contract
 test('public catalog polish loads after existing design CSS with accessible target and focus rules',()=>{
   const header=read('views/partials/header.ejs');
   const css=read('public/css/storefront-11c.css');
-  assert.match(header,/if\(!isAdminRoute && \(path==='\/'\|\|path==='\/shop'\|\|String\(path\|\|''\)\.startsWith\('\/category\/'\)\|\|String\(path\|\|''\)\.startsWith\('\/product\/'\)\)\)/);
+  assert.match(header,/if\(!isAdminRoute && \(path==='\/'\|\|path==='\/stories'\|\|path==='\/shop'\|\|String\(path\|\|''\)\.startsWith\('\/category\/'\)\|\|String\(path\|\|''\)\.startsWith\('\/product\/'\)\)\)/);
   assert.ok(header.indexOf('/css/storefront-11c.css')>header.indexOf('/css/shop-category-nav.css'));
   assert.match(css,/--storefront-target: 44px/);
   assert.match(css,/:focus-visible/);
