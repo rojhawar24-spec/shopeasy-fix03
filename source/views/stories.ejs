@@ -1,0 +1,40 @@
+<%- include('partials/header',{title:'Stories'}) %>
+<% const items=stories.map(s=>({
+ title:s.title,body:s.body||'',image:safeImageUrl(s.image_url,'/assets/story.svg'),video:isStoryClip(s.image_url),
+ expiry:formatDateTimeDisplay(s.expires_at,storeTimeZone).split(',')[0],
+ product:s.product_slug?'/product/'+encodeURIComponent(s.product_slug):'',
+ productId:Number(s.product_id||0),available:Number(s.product_available_stock||0),
+ options:Number(s.product_variant_count||0),link:s.product_slug||!s.link_url?'':safeStoryHref(s.link_url)
+})); %>
+<section class="container story-collection" data-story-collection>
+  <%- include('partials/back-button',{fallback:'/'}) %>
+  <div class="story-heading">
+    <div><span class="eyebrow"><%= customerText('Store updates') %></span><h1><%= customerText('Stories') %></h1></div>
+    <% if(items.length){ %>
+    <div class="story-controls" hidden dir="ltr">
+      <% if(items.length>1){ %>
+      <button type="button" data-cinema-prev aria-label="<%= customerText('Previous story') %>"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></button>
+      <% } %>
+      <button type="button" data-cinema-pause data-play="<%= customerText('Resume animation') %>" data-stop="<%= customerText('Pause animation') %>" aria-label="<%= customerText('Pause animation') %>"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6v12m6-12v12"/><path hidden d="m8 5 10 7-10 7Z"/></svg></button>
+      <% if(items.length>1){ %>
+      <button type="button" data-cinema-next aria-label="<%= customerText('Next story') %>"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
+      <% } %>
+    </div>
+    <% } %>
+  </div>
+  <% if(items.length){ %>
+    <div class="story-reel" data-motion="<%= appearance.motion?'on':'off' %>" data-count="<%= items.length %>">
+      <%- renderStoryMarquee(items) %>
+    </div>
+    <noscript><% items.forEach(item=>{ %>
+      <article><h2 dir="auto"><%= item.title %></h2>
+      <% if(item.video){ %><video src="<%= item.image %>" controls playsinline preload="metadata" aria-label="<%= item.title %>"></video>
+      <% }else{ %><img src="<%= item.image %>" width="800" height="600" alt="<%= item.title %>" data-fallback-src="/assets/story.svg"><% } %>
+      <p dir="auto"><%= item.body %></p>
+      <% if(item.product||item.link){ %><a href="<%= item.product||item.link %>"><%= customerText(item.product?'View product':'Open story link') %></a><% } %></article>
+    <% }) %></noscript>
+  <% } %>
+</section>
+<% if(!stories.length){ %><section class="container stories-empty-state" aria-labelledby="stories-empty-title"><div class="stories-empty-art" aria-hidden="true"><span></span><span></span><span></span><b>↗</b></div><div class="stories-empty-copy"><span class="eyebrow"><%= customerText("NOTHING NEW JUST YET") %></span><h2 id="stories-empty-title"><%= customerText("No stories published right now") %></h2><p><%= customerText("Check back for new arrivals and store updates. In the meantime, explore the products available today.") %></p><a class="btn btn-dark" href="/shop"><%= customerText("Browse products ") %><span aria-hidden="true">→</span></a></div></section><% } %>
+<%- include('partials/story-viewer') %>
+<%- include('partials/footer') %>

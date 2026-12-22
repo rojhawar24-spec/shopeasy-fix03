@@ -1,0 +1,190 @@
+<%
+  const themeModeLabel = locale==='kmr'?customerText('Use dark mode'):({en:'Use dark mode',ckb:'دۆخی تاریک بەکاربهێنە',ar:'استخدام الوضع الداكن',nl:'Donkere modus gebruiken',fr:'Activer le mode sombre'})[locale] || 'Use dark mode';
+  const announcementLabel = locale==='kmr'?customerText('Store announcements'):({en:'Store announcements',ckb:'ڕاگەیاندنەکانی فرۆشگا',ar:'إعلانات المتجر',nl:'Winkelmededelingen',fr:'Annonces de la boutique'})[locale] || 'Store announcements';
+  const titleTranslations = {
+    fr: {'Home':'Accueil','Shop':'Boutique','Account':'Compte','Cart':'Panier','Checkout':'Paiement','Sign in':'Se connecter','Create account':'Créer un compte','Products':'Produits','Product not found':'Produit introuvable','Order not found':'Commande introuvable','Page not found':'Page introuvable','FAQ':'Questions fréquentes','Contact':'Contact','Terms':'Conditions générales','Privacy':'Confidentialité','Shipping & returns':'Livraison et retours','Business information':'Mentions légales','Withdrawal form':'Formulaire de rétractation','Store manager':'Gestion de la boutique','Store settings':'Paramètres de la boutique','Categories':'Catégories','Order status':'Statut de commande','Wishlist':'Favoris','Orders':'Commandes','Customers':'Clients','Product':'Produit','Account security':'Sécurité du compte'},
+    nl: {'Home':'Startpagina','Account security':'Accountbeveiliging','Account':'Account','Cart':'Winkelmandje','Checkout':'Afrekenen','Forgot your password?':'Wachtwoord vergeten?','Create account':'Account aanmaken','Sign in':'Inloggen','Information':'Informatie','Shop':'Winkel','Stories':'Verhalen','Checkout cancelled':'Afrekenen geannuleerd','Order status':'Bestelstatus','Wishlist':'Verlanglijst','Audit log':'Auditlogboek','Storefront branding':'Winkelpresentatie','Categories':'Categorieën','Coupons':'Kortingsbonnen','Customers':'Klanten','Store manager':'Winkelbeheer','Orders':'Bestellingen','Products':'Producten','Store settings':'Winkelinstellingen','Add product':'Product toevoegen','Edit product':'Product bewerken','Add story':'Verhaal toevoegen','Edit story':'Verhaal bewerken','Privacy':'Privacy','Terms':'Voorwaarden','Shipping & returns':'Verzending & retouren','FAQ':'Veelgestelde vragen','Contact':'Contact','Business information':'Bedrijfsgegevens','Withdrawal form':'Herroepingsformulier','Page not found':'Pagina niet gevonden','Order not found':'Bestelling niet gevonden','Product not found':'Product niet gevonden'},
+    ckb: {'Home':'سەرەکی','Account security':'پاراستنی هەژمار','Account':'هەژمار','Cart':'سەبەتە','Checkout':'تەواوکردنی کڕین','Forgot your password?':'وشەی نهێنیت لەبیرچووە؟','Create account':'دروستکردنی هەژمار','Sign in':'چوونەژوورەوە','Information':'زانیاری','Shop':'فرۆشگا','Stories':'چیرۆکەکان','Checkout cancelled':'هەڵوەشاندنەوەی داواکاری','Order status':'دۆخی داواکاری','Wishlist':'لیستی دڵخوازەکان','Audit log':'تۆماری پشکنین','Storefront branding':'دیزاینی فرۆشگا','Categories':'پۆلەکان','Coupons':'کۆدەکانی داشکاندن','Customers':'کڕیارەکان','Store manager':'بەڕێوەبردنی فرۆشگا','Orders':'داواکارییەکان','Products':'بەرهەمەکان','Store settings':'ڕێکخستنەکانی فرۆشگا','Add product':'زیادکردنی بەرهەم','Edit product':'دەستکاریکردنی بەرهەم','Add story':'زیادکردنی چیرۆک','Edit story':'دەستکاریکردنی چیرۆک','Privacy':'پاراستنی تایبەتمەندی','Terms':'مەرجەکان','Shipping & returns':'گەیاندن و گەڕاندنەوە','Business information':'زانیاریی بازرگانی','Withdrawal form':'فۆرمی پاشگەزبوونەوە','Page not found':'پەڕە نەدۆزرایەوە','Order not found':'داواکاری نەدۆزرایەوە','Product not found':'بەرهەم نەدۆزرایەوە'},
+    ar: {'Home':'الرئيسية','Account security':'أمان الحساب','Account':'الحساب','Cart':'سلة التسوق','Checkout':'إتمام الطلب','Forgot your password?':'هل نسيت كلمة المرور؟','Create account':'إنشاء حساب','Sign in':'تسجيل الدخول','Information':'معلومات','Shop':'المتجر','Stories':'القصص','Checkout cancelled':'تم إلغاء الطلب','Order status':'حالة الطلب','Wishlist':'قائمة الأمنيات','Audit log':'سجل التدقيق','Storefront branding':'تصميم واجهة المتجر','Categories':'الفئات','Coupons':'القسائم','Customers':'العملاء','Store manager':'إدارة المتجر','Orders':'الطلبات','Products':'المنتجات','Store settings':'إعدادات المتجر','Add product':'إضافة منتج','Edit product':'تعديل المنتج','Add story':'إضافة قصة','Edit story':'تعديل القصة','Privacy':'سياسة الخصوصية','Terms':'الشروط والأحكام','Shipping & returns':'الشحن والإرجاع','Business information':'معلومات الشركة','Withdrawal form':'نموذج الانسحاب','Page not found':'الصفحة غير موجودة','Order not found':'الطلب غير موجود','Product not found':'المنتج غير موجود'}
+  };
+  const rawTitle = title || storeName;
+  const titlePath = typeof path === 'string' ? path : '';
+  const merchantTitle = (/^\/product\//i.test(titlePath) && typeof product !== 'undefined' && product && product.name === rawTitle) ||
+    (/^\/category\//i.test(titlePath) && typeof categoryInfo !== 'undefined' && categoryInfo && categoryInfo.name === rawTitle);
+  const localizedTitle = merchantTitle ? rawTitle : (titleTranslations[locale]?.[rawTitle] ||
+    (typeof customerText === 'function' ? customerText(rawTitle) : rawTitle));
+  const pageTitle = title ? `${localizedTitle} · ${storeName}` : storeName;
+  const defaultDescription = typeof catalogOnly!=='undefined'&&catalogOnly&&!isAdminRoute
+    ? localizedTitle+' · '+storeName+'. '+estimate.catalogueSummary
+    : locale === 'kmr'
+    ? 'بەرهەمێن ب مفا ببینە، بها بەراورد بکە و ب ئاسانی داخوازی بکە.'
+    : locale === 'fr'
+    ? `${localizedTitle} chez ${storeName}. Découvrez nos produits, comparez les prix et commandez en toute sécurité.`
+    : locale === 'nl'
+    ? `${localizedTitle} bij ${storeName}. Bekijk producten, vergelijk duidelijke prijzen en plaats veilig een bestelling. Betaal bij levering wanneer deze optie beschikbaar is.`
+    : locale === 'ckb'
+    ? `${localizedTitle} لە ${storeName}. بەرهەمەکان ببینە، نرخە ڕوونەکان بەراورد بکە و بە پارەدان لە کاتی گەیاندن داواکاری بکە.`
+    : locale === 'ar'
+      ? `${localizedTitle} في ${storeName}. تصفح المنتجات وقارن الأسعار الواضحة واطلب مع الدفع نقدًا عند التسليم.`
+      : `${localizedTitle} at ${storeName}. Browse products, compare clear prices and place a secure cash-on-delivery order.`;
+  const pageDescription = (typeof description === 'string' && description.trim())
+    ? description.trim().slice(0,300)
+    : defaultDescription.slice(0,300);
+  const privatePrefixes = ['/admin','/account','/cart','/checkout','/login','/register','/forgot-password','/wishlist','/success','/order','/order-lookup','/local-manager-recovery','/verify-email','/mfa','/session','/payments','/api'];
+  const privateRoutePath = String(path || '/').toLowerCase();
+  const noIndexPage = Boolean((typeof seoNoIndex !== 'undefined' && seoNoIndex) || isAdminRoute || isCheckoutRoute || privatePrefixes.some(prefix => privateRoutePath === prefix || privateRoutePath.startsWith(`${prefix}/`)));
+  const canonicalUrl = !noIndexPage && typeof seoCanonicalUrl === 'string' ? seoCanonicalUrl : '';
+  const alternateLinks = !noIndexPage && Array.isArray(seoAlternateLinks) ? seoAlternateLinks : [];
+  const socialLocale = locale === 'kmr' ? 'kmr_IQ' : locale === 'ckb' ? 'ckb' : locale === 'ar' ? 'ar' : locale === 'nl' ? 'nl_BE' : locale === 'fr' ? 'fr_BE' : 'en_GB';
+  // All pages use app.css. This allow-list only scopes storefront-specific mobile-search markup.
+  const routePath = String(path || '/').split('?')[0].replace(/\/$/, '') || '/';
+  const isStorefrontPage = routePath === '/' ||
+    ['/shop','/wishlist','/cart','/checkout','/checkout/success','/order-lookup','/success','/privacy','/terms','/cookies','/shipping-returns','/imprint','/withdrawal-form','/faq','/contact','/policy','/stories','/error','/login','/forgot-password'].includes(routePath) ||
+    ['/category/','/product/','/order/','/account/order/'].some(prefix => routePath.startsWith(prefix));
+%>
+<!doctype html>
+<html lang="<%= locale==='kmr'?'kmr-Arab':locale==='ckb'?'ckb':locale==='ar'?'ar':locale==='nl'?'nl-BE':locale==='fr'?'fr-BE':'en-GB' %>" dir="<%= ['ckb','ar','kmr'].includes(locale)?'rtl':'ltr' %>">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="<%= pageDescription %>">
+  <meta name="robots" content="<%= noIndexPage?'noindex, nofollow':'index, follow' %>">
+  <meta property="og:title" content="<%= pageTitle %>">
+  <meta property="og:description" content="<%= pageDescription %>">
+  <% if(typeof socialImageUrl === 'string' && /^https:\/\/[^\s<>]+$/i.test(socialImageUrl)){ %><meta property="og:image" content="<%= socialImageUrl %>"><% } %>
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="<%= storeName %>">
+  <meta property="og:locale" content="<%= socialLocale %>">
+  <% if(canonicalUrl){ %><meta property="og:url" content="<%= canonicalUrl %>"><link rel="canonical" href="<%= canonicalUrl %>"><% alternateLinks.forEach(alternate => { %><link rel="alternate" hreflang="<%= alternate.hreflang %>" href="<%= alternate.href %>"><% }); %><% } %>
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="<%= pageTitle %>">
+  <meta name="twitter:description" content="<%= pageDescription %>">
+  <link rel="icon" href="<%= safeImageUrl(shopLogo) %>" type="<%= shopLogo.endsWith('.png') ? 'image/png' : shopLogo.endsWith('.webp') ? 'image/webp' : shopLogo.endsWith('.jpg') ? 'image/jpeg' : 'image/svg+xml' %>">
+  <meta name="csrf-token" content="<%= csrf %>">
+  <meta name="theme-color" content="#F7F6F2">
+  <meta name="color-scheme" content="light dark">
+  <% if(typeof productJsonLdSafe === 'string' && productJsonLdSafe){ %><script type="application/ld+json"><%- productJsonLdSafe %></script><% } %>
+  <% if(typeof organizationJsonLdSafe === 'string' && organizationJsonLdSafe){ %><script type="application/ld+json"><%- organizationJsonLdSafe %></script><% } %>
+  <% if(typeof breadcrumbJsonLdSafe === 'string' && breadcrumbJsonLdSafe){ %><script type="application/ld+json"><%- breadcrumbJsonLdSafe %></script><% } %>
+  <title><%= pageTitle %></title>
+  <meta name="shopeasy-design-version" content="editorial-2027">
+  <% if(appearance.darkMode){ %><script src="/js/theme-early-2027.js?v=atelier-1<%= typeof assetRevision === 'string' ? assetRevision : '' %>"></script><% } %>
+  <link rel="stylesheet" href="/css/design-foundation.min.css?v=2027-r28<%= typeof assetRevision === 'string' ? assetRevision : '' %>">
+  <link rel="stylesheet" href="/theme/shop.css?v=2027-p1<%= typeof themeRevision === 'function' && themeRevision(appearance) ? '&appearance='+themeRevision(appearance) : '' %>">
+  <link rel="stylesheet" href="/css/design-polish.min.css?v=2027-r28.fix03<%= typeof assetRevision === 'string' ? assetRevision : '' %>">
+  <% if(isAdminRoute){ %><link rel="stylesheet" href="/css/manager-workspace-easy.css?v=11b-nosub-1<%= typeof assetRevision === 'string' ? assetRevision : '' %>"><% } %>
+  <% if(String(path||'').startsWith('/admin/products')){ %><link rel="stylesheet" href="/css/manager-products-easy.css?v=11e<%= typeof assetRevision === 'string' ? assetRevision : '' %>"><% } %>
+  <% if(String(path||'').startsWith('/admin/categories')){ %><link rel="stylesheet" href="/css/manager-categories-easy.css?v=11e<%= typeof assetRevision === 'string' ? assetRevision : '' %>"><% } %>
+  <% if(/^\/admin\/(?:orders|returns|customers|coupons|bundles|gift-cards|newsletter|reviews|stories|appearance)(?:\/|$)/.test(String(path||''))){ %><link rel="stylesheet" href="/css/manager-orders-easy.css?v=11f<%= typeof assetRevision === 'string' ? assetRevision : '' %>"><% } %>
+  <% if(/^\/admin\/(?:orders|returns|customers|coupons|bundles|gift-cards|newsletter|reviews)(?:\/|$)/.test(String(path||''))){ %><link rel="stylesheet" href="/css/manager-after-sales.css?v=11f<%= typeof assetRevision === 'string' ? assetRevision : '' %>"><% } %>
+  <% if(/^\/admin\/(?:customers|coupons|bundles)(?:\/|$)/.test(String(path||''))){ %><link rel="stylesheet" href="/css/manager-promotions-easy.css?v=11g<%= typeof assetRevision === 'string' ? assetRevision : '' %>"><% } %>
+  <% if(/^\/admin\/(?:gift-cards|newsletter|reviews)(?:\/|$)/.test(String(path||''))){ %><link rel="stylesheet" href="/css/manager-engagement-easy.css?v=11g<%= typeof assetRevision === 'string' ? assetRevision : '' %>"><% } %>
+  <% if(/^\/admin\/(?:stories|appearance|branding|settings|e-invoicing|staff|audit|gdpr)(?:\/|$)/.test(String(path||''))){ %><link rel="stylesheet" href="/css/manager-content-easy.css?v=11i<%= typeof assetRevision === 'string' ? assetRevision : '' %>"><% } %>
+  <% if(path==='/'||path==='/admin/branding'||path==='/admin/branding/spotlight'){ %><link rel="stylesheet" href="/css/home-spotlight.css?v=4<%= typeof assetRevision === 'string' ? assetRevision : '' %>"><% } %>
+  <% if(String(path||'').startsWith('/product/')){ %><link rel="stylesheet" href="/css/product-discovery.css?v=4<%= typeof assetRevision === 'string' ? assetRevision : '' %>"><% } %>
+  <% if(/^\/admin\/products\/(?:new|save|[0-9]+\/edit)$/.test(String(path||''))){ %><link rel="stylesheet" href="/css/product-photo-queue.css?v=1<%= typeof assetRevision === 'string' ? assetRevision : '' %>"><% } %>
+  <% if(path==='/shop'||String(path||'').startsWith('/category/')){ %><link rel="stylesheet" href="/css/shop-category-nav.css?v=1<%= typeof assetRevision === 'string' ? assetRevision : '' %>"><% } %>
+  <% if(!isAdminRoute && (path==='/'||path==='/stories'||path==='/shop'||String(path||'').startsWith('/category/')||String(path||'').startsWith('/product/'))){ %><link rel="stylesheet" href="/css/storefront-11c.css?v=1<%= typeof assetRevision === 'string' ? assetRevision : '' %>"><% } %>
+  <% if(!isAdminRoute && (['/cart','/checkout','/account','/login','/register','/forgot-password','/verify-email','/order-lookup','/success','/checkout/success'].includes(routePath)||routePath.startsWith('/account/')||routePath.startsWith('/order/')||routePath.startsWith('/mfa/'))){ %><link rel="stylesheet" href="/css/customer-11d.css?v=1<%= typeof assetRevision === 'string' ? assetRevision : '' %>"><% } %>
+</head>
+<body data-design-version="research-2027" data-page-kind="<%= isAdminRoute ? 'manager' : isCheckoutRoute ? 'checkout' : 'storefront' %>" data-motion="<%= appearance.motion?'on':'off' %>" class="<%= isAdminRoute ? 'is-admin-app' : 'is-storefront-app' %>">
+<a class="skip-link" href="#main-content"><%= customerText('Skip to content') %></a>
+<div class="announcement" role="region" aria-label="<%= announcementLabel %>"><div class="container announcement-inner"><div class="announcement-message"><% if(typeof catalogOnly!=='undefined'&&catalogOnly&&!isAdminRoute){ %><span data-no-translate><%= estimate.closed %></span><% } else { %><span><%= checkoutCardEnabled ? (locale==='kmr'?customerText('Cash on delivery and card'):locale==='ckb'?'کاش و کارت':locale==='ar'?'الدفع نقدًا وبالبطاقة':locale==='nl'?'Contant of met kaart betalen':locale==='fr'?'Paiement à la livraison ou par carte':'Cash on delivery and card') : (locale==='kmr'?customerText('Cash on delivery'):locale==='ckb'?'پارەدان لە کاتی گەیاندن':locale==='ar'?'الدفع نقدًا عند التسليم':locale==='nl'?'Contant betalen bij levering':locale==='fr'?'Paiement à la livraison':'Cash on delivery') %><% if(bankTransferEnabled){ %><%= locale==='kmr'?' · '+customerText('Bank transfer'):locale==='ckb'?' · گواستنەوەی بانکی':locale==='ar'?' · تحويل مصرفي':locale==='nl'?' · Bankoverschrijving':locale==='fr'?' · Virement bancaire':' · Bank transfer' %><% } %></span><span class="announcement-divider" aria-hidden="true">·</span><span><%= locale==='kmr'?customerText('Clear pricing'):locale==='ckb'?'نرخی ڕوون':locale==='ar'?'أسعار واضحة':locale==='nl'?'Duidelijke prijzen':locale==='fr'?'Prix transparents':'Clear pricing' %></span><% } %></div><div class="announcement-tools"><form class="language-switch" action="/language" method="post" aria-label="<%= customerText('Choose language') %>"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="returnTo" value="<%= returnTo||path||'/' %>"><span class="header-language-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg></span><label class="sr-only" for="site-language"><%= customerText('Language') %></label><select id="site-language" name="language" data-language-select aria-label="<%= customerText('Language') %>"><% if((availableUiLocales||['en','ckb','ar','nl','fr']).includes('en')){ %><option value="en" <%= locale==='en'?'selected':'' %>>English</option><% } %><% if((availableUiLocales||['en','ckb','ar','nl','fr']).includes('ckb')){ %><option value="ckb" <%= locale==='ckb'?'selected':'' %>>کوردی (سۆرانی)</option><% } %><% if((availableUiLocales||[]).includes('kmr')){ %><option value="kmr" <%= locale==='kmr'?'selected':'' %>>کوردی (بادینی)</option><% } %><% if((availableUiLocales||['en','ckb','ar','nl','fr']).includes('ar')){ %><option value="ar" <%= locale==='ar'?'selected':'' %>>العربية</option><% } %><% if((availableUiLocales||['en','ckb','ar','nl','fr']).includes('nl')){ %><option value="nl" <%= locale==='nl'?'selected':'' %>>Nederlands</option><% } %><% if((availableUiLocales||['en','ckb','ar','nl','fr']).includes('fr')){ %><option value="fr" <%= locale==='fr'?'selected':'' %>>Français</option><% } %></select><noscript><button class="language-apply" type="submit"><%= customerText('Apply') %></button></noscript></form><% if(appearance.darkMode&&!isAdminRoute){ %><button type="button" class="theme-toggle theme-toggle-inline" data-theme-toggle data-no-translate aria-label="<%= themeModeLabel %>" aria-pressed="false" title="<%= themeModeLabel %>"><span data-theme-icon aria-hidden="true"><%- include('ui-icon',{iconName:'moon',iconClass:'theme-icon-moon'}) %><%- include('ui-icon',{iconName:'sun',iconClass:'theme-icon-sun'}) %></span><span class="sr-only" data-theme-label><%= themeModeLabel %></span></button><% } %></div></div></div>
+<% const searchCopy = ({
+  en:['View all results','No matching products','Suggestions unavailable. Press Search to see results.'],
+  nl:['Alle resultaten bekijken','Geen passende producten','Geen suggesties beschikbaar. Kies Zoeken om de resultaten te bekijken.'],
+  fr:['Voir tous les résultats','Aucun produit trouvé','Suggestions indisponibles. Lancez la recherche pour voir les résultats.'],
+  ar:['عرض كل النتائج','لا توجد منتجات مطابقة','الاقتراحات غير متاحة. اضغط على بحث لعرض النتائج.'],
+  ckb:['بینینی هەموو ئەنجامەکان','هیچ بەرهەمێک نەدۆزرایەوە','پێشنیار بەردەست نییە. بۆ بینینی ئەنجامەکان لە گەڕان بدە.'],
+  kmr:['هەمی ئەنجامان ببینە','چ بەرهەم نەهاتنە دیتن','پێشنیار بەردەست نینن. بۆ دیتنا ئەنجامان ل لێگەڕیانێ بدە.']
+})[locale]; %>
+<header class="site-header<%= !isAdminRoute?' store-header-refined':'' %>">
+  <div class="container nav-row">
+    <a class="brand" href="/" aria-label="<%= storeName %> — <%= customerText('Home') %>"><img class="brand-logo" src="<%= safeImageUrl(shopLogo) %>" alt="" width="38" height="38"><span class="brand-word" translate="no" data-no-translate><%= storeName %></span></a>
+    <% if (!isAdminRoute && isStorefrontPage) { %>
+    <div class="search-box storefront-search" <%= featureAutocompleteEnabled?'data-search-box':'' %>>
+      <form class="search" action="/shop" method="get" role="search">
+        <span class="search-icon" aria-hidden="true"><%- include('ui-icon',{iconName:'search'}) %></span>
+        <input data-search-input name="search" autocomplete="off" aria-label="<%= customerText('Search products') %>" enterkeyhint="search" maxlength="80" placeholder="<%= customerText('Search') %>" value="<%= typeof search !== 'undefined' ? search : '' %>">
+        <button type="submit" aria-label="<%= customerText('Search') %>"><%- include('ui-icon',{iconName:'arrow'}) %></button>
+      </form>
+      <div class="search-results" data-search-results hidden
+        data-more="<%= searchCopy?.[0] || 'View all results' %>" data-empty="<%= searchCopy?.[1] || 'No matching products' %>"
+        data-error="<%= searchCopy?.[2] || 'Suggestions unavailable. Press Search to see results.' %>"
+        data-sold="<%= customerText('Sold out') %>" data-products="<%= customerText('Products') %>"></div>
+    </div>
+    <% } else if (!isAdminRoute) { %>
+    <div class="search-box" <%= featureAutocompleteEnabled?'data-search-box':'' %>>
+      <form class="search" action="/shop" method="get" role="search">
+        <span class="search-icon" aria-hidden="true"><%- include('ui-icon',{iconName:'search'}) %></span>
+        <input data-search-input name="search" autocomplete="off" aria-label="<%= customerText('Search products') %>" enterkeyhint="search" maxlength="80" placeholder="<%= customerText('Search') %>" value="<%= typeof search !== 'undefined' ? search : '' %>">
+        <button type="submit" aria-label="<%= customerText('Search') %>"><%- include('ui-icon',{iconName:'arrow'}) %></button>
+      </form>
+      <div class="search-results" data-search-results hidden
+        data-more="<%= searchCopy?.[0] || 'View all results' %>" data-empty="<%= searchCopy?.[1] || 'No matching products' %>"
+        data-error="<%= searchCopy?.[2] || 'Suggestions unavailable. Press Search to see results.' %>"
+        data-sold="<%= customerText('Sold out') %>" data-products="<%= customerText('Products') %>"></div>
+    </div>
+    <% } %>
+    <% if (isAdminRoute) { %>
+    <div class="admin-header-actions" role="group" aria-label="<%= customerText('Account') %>">
+      <% if(appearance.darkMode){ %><button type="button" class="theme-toggle theme-toggle-admin" data-theme-toggle data-no-translate aria-label="<%= themeModeLabel %>" aria-pressed="false" title="<%= themeModeLabel %>"><span data-theme-icon aria-hidden="true"><%- include('ui-icon',{iconName:'moon',iconClass:'theme-icon-moon'}) %><%- include('ui-icon',{iconName:'sun',iconClass:'theme-icon-sun'}) %></span><span class="sr-only" data-theme-label><%= themeModeLabel %></span></button><% } %>
+      <form class="admin-header-language" action="/language" method="post" aria-label="<%= customerText('Choose language') %>">
+        <input type="hidden" name="_csrf" value="<%= csrf %>">
+        <input type="hidden" name="returnTo" value="<%= returnTo||path||'/admin' %>">
+        <label class="sr-only" for="admin-language"><%= customerText('Language') %></label>
+        <select id="admin-language" name="language" data-language-select aria-label="<%= customerText('Language') %>">
+          <% if((availableUiLocales||['en','ckb','ar','nl','fr']).includes('en')){ %><option value="en" <%= locale==='en'?'selected':'' %>>EN</option><% } %>
+          <% if((availableUiLocales||['en','ckb','ar','nl','fr']).includes('ckb')){ %><option value="ckb" <%= locale==='ckb'?'selected':'' %>>CKB</option><% } %>
+          <% if((availableUiLocales||[]).includes('kmr')){ %><option value="kmr" <%= locale==='kmr'?'selected':'' %>>کوردی (بادینی)</option><% } %><% if((availableUiLocales||['en','ckb','ar','nl','fr']).includes('ar')){ %><option value="ar" <%= locale==='ar'?'selected':'' %>>AR</option><% } %>
+          <% if((availableUiLocales||['en','ckb','ar','nl','fr']).includes('nl')){ %><option value="nl" <%= locale==='nl'?'selected':'' %>>NL</option><% } %>
+          <% if((availableUiLocales||['en','ckb','ar','nl','fr']).includes('fr')){ %><option value="fr" <%= locale==='fr'?'selected':'' %>>FR</option><% } %>
+        </select>
+        <noscript><button type="submit" class="admin-header-language-submit"><%= customerText('Apply') %></button></noscript>
+      </form>
+      <% if (String(user?.role||'').toLowerCase() === 'manager') { %><a class="admin-header-account" href="/admin/staff"><%= customerText('Account') %></a><% } else { %><a class="admin-header-account" href="/admin"><%= typeof managerWorkspaceText === 'function' ? managerWorkspaceText(locale,'Overview') : customerText('Overview') %></a><% } %>
+      <form class="admin-header-logout" method="post" action="/logout"><input type="hidden" name="_csrf" value="<%= csrf %>"><button type="submit"><%= locale==='ckb'?'چوونەدەرەوە':locale==='ar'?'تسجيل الخروج':locale==='nl'?'Uitloggen':customerText('Log out') %></button></form>
+    </div>
+    <% } else { %>
+    <nav class="nav-links" data-nav aria-label="<%= customerText('Primary navigation') %>" id="site-navigation">
+      <a class="store-nav-item<%= path==='/shop'?' is-current':'' %>" href="/shop" <% if(path==='/shop'){ %>aria-current="page"<% } %>><svg class="store-nav-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9h18v11H3zM3 9l2-5h14l2 5M9 20v-6h6v6"/></svg><span><%= customerText('Shop') %></span></a>
+      <% function renderNavCategory(c,depth=0){ %><div class="nav-category-node depth-<%= depth %>"><a href="/category/<%= encodeURIComponent(c.slug) %>" data-no-translate><% if(depth===0){ %><strong><%= c.name %></strong><% } else { %><%= c.name %><% } %></a><% if(c.children?.length){ %><div class="nav-category-children"><% c.children.forEach(child=>renderNavCategory(child,depth+1)); %></div><% } %></div><% } %><% if(navCategories?.length){ %><div class="nav-category-menu"><button type="button" class="nav-category-trigger" aria-expanded="false" aria-controls="site-category-panel"><svg class="store-nav-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg><span><%= customerText('Categories') %></span><svg class="store-nav-chevron" viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></button><div class="nav-category-panel" id="site-category-panel"><div class="nav-category-panel-head"><strong><%= customerText('Browse categories') %></strong><a class="nav-category-all" href="/shop"><%= pageText('All products') %> <span aria-hidden="true">→</span></a></div><% if(navCategories.length>6){ %><label class="nav-category-filter"><span class="sr-only"><%= customerText('Search categories') %></span><%- include('ui-icon',{iconName:'search'}) %><input type="search" data-category-filter placeholder="<%= customerText('Search categories') %>" maxlength="80" autocomplete="off"></label><% } %><div class="nav-category-list"><% navCategories.forEach(c=>renderNavCategory(c)); %></div><p data-category-empty hidden><%= customerText('No categories found.') %></p></div></div><% } %>
+      <% if(featureStoriesEnabled){ %><a class="store-nav-item" href="/stories"><span><%= customerText('Stories') %></span></a><% } %>
+      <% if (isLoggedIn) { %><% if(featureWishlistEnabled){ %><a href="/wishlist"><%= ({nl:'Opgeslagen',fr:'Favoris',ckb:'دڵخوازەکان',ar:'المفضلة',kmr:'لیستا دڵخوازان'})[locale]||'Saved' %> <b data-wishlist-count><%= wishlistCount %></b></a><% } %><a class="store-nav-item store-account-link" href="/account"><svg class="store-nav-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 21v-2a7 7 0 0 1 14 0v2"/></svg><%= pageText('Account') %></a><% } else { %><a class="store-nav-item store-account-link" href="/login"><svg class="store-nav-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 21v-2a7 7 0 0 1 14 0v2"/></svg><%= pageText('Sign in') %></a><% } %>
+      <a class="cart-nav" href="/cart"<% if(appearance.cartDrawer){ %> data-cart-drawer-trigger<% } %>><svg class="store-nav-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8h14l1 13H4L5 8ZM9 9V6a3 3 0 0 1 6 0v3"/></svg><%= customerText('Bag') %> <b><%= cartCount %></b></a>
+      <% if (user && ['admin','manager'].includes(user.role)) { %><a class="admin-link" href="/admin"><%= customerText('Manage') %></a><% } %>
+      <% if (isLoggedIn) { %><form class="inline-form nav-logout" method="post" action="/logout"><input type="hidden" name="_csrf" value="<%= csrf %>"><button type="submit"><%= customerText('Log out') %></button></form><% } %>
+    </nav>
+    <% if (isStorefrontPage) { %><button type="button" class="storefront-search-toggle" data-search-toggle aria-expanded="false" aria-controls="mobile-storefront-search" aria-label="<%= customerText('Open search') %>"><span aria-hidden="true">⌕</span></button><% } %>
+    <button type="button" class="menu-toggle" data-menu-toggle aria-expanded="false" aria-controls="site-navigation" aria-label="<%= customerText('Open navigation') %>"><%- include('ui-icon',{iconName:'menu'}) %></button>
+    <% } %>
+  </div>
+  <% if (!isAdminRoute && isStorefrontPage) { %>
+  <div class="container mobile-search storefront-mobile-search" id="mobile-storefront-search" <%= featureAutocompleteEnabled?'data-search-box':'' %> hidden>
+    <form class="search" action="/shop" method="get" role="search">
+      <label class="sr-only" for="mobile-storefront-search-input"><%= customerText('Search products') %></label>
+      <span class="search-icon" aria-hidden="true"><%- include('ui-icon',{iconName:'search'}) %></span>
+      <input id="mobile-storefront-search-input" data-search-input name="search" autocomplete="off" aria-label="<%= customerText('Search products') %>" enterkeyhint="search" maxlength="80" placeholder="<%= customerText('Search') %>" value="<%= typeof search !== 'undefined' ? search : '' %>">
+      <button type="submit" aria-label="<%= customerText('Search') %>"><%- include('ui-icon',{iconName:'arrow'}) %></button>
+      <button type="button" data-search-close aria-label="<%= customerText('Close search') %>"><span aria-hidden="true">×</span></button>
+    </form>
+    <div class="search-results" data-search-results hidden
+        data-more="<%= searchCopy?.[0] || 'View all results' %>" data-empty="<%= searchCopy?.[1] || 'No matching products' %>"
+        data-error="<%= searchCopy?.[2] || 'Suggestions unavailable. Press Search to see results.' %>"
+        data-sold="<%= customerText('Sold out') %>" data-products="<%= customerText('Products') %>"></div>
+  </div>
+  <% } else if (!isAdminRoute) { %>
+  <div class="container mobile-search" <%= featureAutocompleteEnabled?'data-search-box':'' %>>
+    <form class="search" action="/shop" method="get" role="search">
+      <span class="search-icon" aria-hidden="true"><%- include('ui-icon',{iconName:'search'}) %></span>
+      <input data-search-input name="search" autocomplete="off" aria-label="<%= customerText('Search products') %>" enterkeyhint="search" maxlength="80" placeholder="<%= customerText('Search') %>" value="<%= typeof search !== 'undefined' ? search : '' %>">
+      <button type="submit" aria-label="<%= customerText('Search') %>"><%- include('ui-icon',{iconName:'arrow'}) %></button>
+    </form>
+    <div class="search-results" data-search-results hidden
+        data-more="<%= searchCopy?.[0] || 'View all results' %>" data-empty="<%= searchCopy?.[1] || 'No matching products' %>"
+        data-error="<%= searchCopy?.[2] || 'Suggestions unavailable. Press Search to see results.' %>"
+        data-sold="<%= customerText('Sold out') %>" data-products="<%= customerText('Products') %>"></div>
+  </div>
+  <% } %>
+</header>
+<main id="main-content" class="<%= isAdminRoute ? 'admin-main' : 'storefront-main' %>">

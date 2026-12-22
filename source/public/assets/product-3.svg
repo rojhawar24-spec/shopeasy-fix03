@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 200" role="img">
+  <title>Sample bottle</title>
+  <rect width="160" height="200" fill="#dfeaf1"/>
+  <g stroke="#2c4965" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M64 30H96V49H64ZM67 50V64L52 81V155Q52 167 64 167H96Q108 167 108 155V81L93 64V50M52 91H108M52 143H108M75 31V39M85 31V39"/><path d="M80 104Q62 128 80 130Q98 128 80 104Z"/></g>
+</svg>

@@ -1,0 +1,18 @@
+<% if(typeof savedRecovery!=='undefined'){ const retrySaved=typeof savedError==='string' && savedError; %>
+<details data-saved-recovery <%= unavailable||retrySaved?'open':'' %>>
+  <summary class="text-link" data-no-translate><%= savedRecovery.use %></summary>
+  <p class="muted" data-no-translate><%= savedRecovery.enter %></p>
+  <% if(retrySaved){ %><div class="alert" role="alert" id="saved-error" tabindex="-1" data-auth-error><%= customerText(savedError) %></div><% } %>
+  <form class="form-stack" method="post" action="/forgot-password/saved" data-refresh-csrf data-session-help="<%= accountAccess.cookies %>">
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <input type="hidden" name="next" value="<%= next||'/account' %>">
+    <label><%= customerText('Email address') %><input type="email" name="email" autocomplete="username" autocapitalize="none" spellcheck="false" dir="ltr" required maxlength="120" value="<%= email||'' %>"></label>
+    <label><span data-no-translate><%= savedRecovery.label %></span><input type="text" name="recoveryCode" dir="ltr" autocapitalize="characters" autocorrect="off" spellcheck="false" autocomplete="off" required minlength="32" maxlength="64"></label>
+    <label><%= customerText('New password') %><input id="saved-password" type="password" name="password" minlength="8" maxlength="200" autocomplete="new-password" required aria-describedby="saved-rules"></label>
+    <p class="field-note" id="saved-rules" data-no-translate><%= registrationPasswordFeedback(locale).hint %></p>
+    <label><%= customerText('Confirm new password') %><input id="saved-confirm" type="password" name="confirmPassword" minlength="8" maxlength="200" autocomplete="new-password" required></label>
+    <button class="btn btn-dark btn-wide" type="submit"><%= customerText('Reset password') %></button>
+  </form>
+  <p class="field-note" data-no-translate><%= savedRecovery.missing %></p>
+</details>
+<% } %>

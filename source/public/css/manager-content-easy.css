@@ -1,0 +1,160 @@
+body.is-admin-app .manager-content-workspace{display:grid;gap:14px;min-width:0}
+body.is-admin-app .manager-content-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+body.is-admin-app .manager-story-card{display:grid;grid-template-columns:minmax(90px,130px) minmax(0,1fr);gap:14px;padding:14px;min-width:0}
+body.is-admin-app .manager-story-cover{display:grid;place-items:center;min-height:145px;border-radius:10px;overflow:hidden;background:var(--surface-soft);border:1px solid var(--line);text-align:center}
+body.is-admin-app .manager-story-cover img{width:100%;height:100%;max-height:230px;object-fit:contain}
+body.is-admin-app .manager-story-card-info{display:grid;align-content:start;justify-items:start;gap:8px;min-width:0;overflow-wrap:anywhere}
+body.is-admin-app .manager-story-card-info h2{margin:0;font-size:1.04rem;line-height:1.35}
+body.is-admin-app .manager-story-dates{display:grid;gap:6px;margin:0}
+body.is-admin-app .manager-story-dates dt{font-size:.77rem;color:var(--muted)}
+body.is-admin-app .manager-story-dates dd{margin:2px 0;font-size:.84rem}
+body.is-admin-app .manager-content-actions{display:flex;flex-wrap:wrap;gap:6px}
+body.is-admin-app .manager-story-card summary{cursor:pointer;min-height:44px;padding-block:10px}
+body.is-admin-app .manager-story-product-preview{display:flex;gap:12px;align-items:center;padding:12px;border:1px solid var(--line);border-radius:8px;background:var(--surface-soft)}
+body.is-admin-app .manager-story-product-preview img{object-fit:contain;border-radius:6px}
+body.is-admin-app .manager-story-product-preview div{display:grid;gap:4px;min-width:0;overflow-wrap:anywhere}
+body.is-admin-app [data-story-studio] [hidden],body.is-admin-app [data-design-form] [hidden]{display:none!important}
+body.is-admin-app .manager-design-sample{display:grid;gap:12px;padding:14px;border:1px solid var(--line);border-radius:12px}
+body.is-admin-app .manager-design-preview-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+body.is-admin-app .manager-design-preview-head h3{margin:5px 0}
+body.is-admin-app .manager-design-sample-surface{--preview-primary:#244c40;--preview-accent:#d8b68a;--preview-font:Inter,system-ui,sans-serif;display:grid;gap:12px;justify-items:start;padding:22px;border:1px solid #d5dad6;border-radius:11px;background:#fff;color:#17221c;font-family:var(--preview-font)}
+body.is-admin-app .manager-design-sample-surface>strong{font-size:clamp(1.3rem,3vw,2rem)}
+body.is-admin-app .manager-design-preview-tag{padding:5px 10px;border-inline-start:5px solid var(--preview-accent);background:#f4f4f4;color:#17221c;font-size:.8rem}
+body.is-admin-app .manager-design-preview-button{padding:12px 20px;background:var(--preview-primary);color:white;border-radius:7px;font-weight:650}
+body.is-admin-app .manager-content-workspace .btn,body.is-admin-app [data-design-form] .btn{min-height:44px;white-space:normal}
+@media(max-width:850px){body.is-admin-app .manager-content-grid{grid-template-columns:1fr}}
+@media(max-width:400px){body.is-admin-app .manager-story-card{grid-template-columns:1fr}body.is-admin-app .manager-story-cover{max-height:160px}}
+
+/* Storefront and settings: scoped navigation, preview and empty-image states. */
+body.is-admin-app .manager-content-jump{display:flex;flex-wrap:wrap;gap:8px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--surface-soft);margin-block-end:16px}
+body.is-admin-app .manager-content-jump a{display:inline-flex;align-items:center;min-height:44px;padding:8px 13px;border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--text);font-size:.87rem;font-weight:650;text-decoration:none;overflow-wrap:anywhere}
+body.is-admin-app .manager-content-jump a:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+body.is-admin-app :is(#branding-identity,#branding-text,#manager-market-setup,#manager-language-settings,#manager-business-identity,#manager-market-delivery,#checkout-payments,#optional-storefront-features,#customer-policies,#manager-settings-summary){scroll-margin-block-start:90px}
+body.is-admin-app .manager-branding-preview-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+body.is-admin-app .manager-branding-preview-head label{display:grid;gap:5px;max-width:100%;min-width:min(100%,160px)}
+body.is-admin-app .manager-branding-preview-surface{display:grid;align-content:start;gap:6px;padding:clamp(16px,3vw,32px);border:1px solid var(--line);border-radius:12px;background:var(--surface-soft);color:var(--text);overflow-wrap:anywhere}
+body.is-admin-app .manager-branding-preview-surface>strong{font-size:clamp(1.2rem,3vw,2rem);line-height:1.25}
+body.is-admin-app .manager-branding-preview-surface>p{margin:8px 0 0;max-width:65ch}
+body.is-admin-app .manager-branding-image{display:grid;place-items:center;min-height:120px;max-width:200px;background:var(--surface-soft);border:1px solid var(--line);border-radius:10px;padding:8px;overflow-wrap:anywhere;text-align:center}
+body.is-admin-app .manager-branding-image img{max-width:100%;height:auto;object-fit:contain}
+body.is-admin-app [data-branding-form] [hidden]{display:none!important}
+@media(max-width:600px){body.is-admin-app .manager-content-jump{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}body.is-admin-app .manager-branding-preview-head label{width:100%}}
+
+/* Manager operations: responsive, theme-aware, no changes to customer pages. */
+body.is-admin-app .manager-ops-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:12px}
+body.is-admin-app .manager-ops-summary>div{display:grid;gap:6px;min-width:0;padding:14px;border:1px solid var(--line);border-radius:10px;background:var(--surface-soft);overflow-wrap:anywhere}
+body.is-admin-app .manager-ops-summary strong{font-size:1.15rem;color:var(--text)}
+body.is-admin-app .manager-ops-summary span,body.is-admin-app .manager-ops-summary small{color:var(--muted)}
+body.is-admin-app .manager-ops-toggle{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+body.is-admin-app .manager-ops-fieldset{min-width:0;margin:0;padding:14px;border:1px solid var(--line);border-radius:10px}
+body.is-admin-app .manager-ops-fieldset legend{font-weight:650;padding-inline:5px}
+body.is-admin-app .manager-ops-action{display:grid;gap:10px;padding:14px;border:1px solid var(--line);border-radius:10px;background:var(--surface-soft)}
+body.is-admin-app .manager-ops-action .btn{min-height:44px;white-space:normal;justify-self:start}
+body.is-admin-app .manager-ops-sensitive{border-inline-start-width:4px}
+body.is-admin-app .manager-record-tools{display:flex;flex-wrap:wrap;align-items:end;gap:10px;padding:12px;background:var(--surface-soft);border:1px solid var(--line);border-radius:10px}
+body.is-admin-app .manager-record-tools label{flex:1;min-width:min(100%,170px);display:grid;gap:5px}
+body.is-admin-app .manager-record-tools p{width:100%;margin:0;color:var(--muted);font-size:.86rem}
+body.is-admin-app .manager-record-tools[hidden],body.is-admin-app [data-record-row][hidden]{display:none!important}
+body.is-admin-app .manager-ops-event{font-size:.88rem;overflow-wrap:anywhere}
+body.is-admin-app [data-manager-ops-submit][aria-busy=true]{cursor:progress}
+body.is-admin-app :is(#manager-account,#manager-create-admin,#manager-admin-accounts){scroll-margin-block-start:90px}
+@media(max-width:600px){body.is-admin-app .manager-ops-fieldset{padding:10px}body.is-admin-app .manager-ops-action .btn{width:100%}body.is-admin-app .manager-record-tools label{width:100%;flex-basis:100%}}
+
+body.is-admin-app :is(#privacy-export,#privacy-action,#gdpr-audit-log){scroll-margin-block-start:90px}
+body.is-admin-app #privacy-action{border-inline-start:4px solid var(--line)}
+body.is-admin-app .manager-ops-summary small{line-height:1.5}
+
+/* 11G: story editor and story cards only. */
+body.is-admin-app :is(.story-studio,.manager-content-workspace .manager-story-card) :is(.btn,input:not([type=hidden]):not([type=checkbox]):not([type=radio]),select,summary){min-block-size:44px}
+body.is-admin-app .story-studio :is(input[type=checkbox],input[type=radio]){inline-size:24px;block-size:24px;flex-shrink:0}
+body.is-admin-app .story-studio :is(.story-studio-form,.story-studio-preview,.story-studio-preview-copy,.story-studio-section,.manager-story-product-preview>div){min-inline-size:0;overflow-wrap:anywhere}
+body.is-admin-app .story-studio :is(input,textarea,select){max-inline-size:100%;min-inline-size:0}
+body.is-admin-app :is(.story-studio,.manager-content-workspace .manager-story-card) :is(a,button,input,textarea,select,summary):focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+@media(max-width:600px){body.is-admin-app .story-studio :is(input:not([type=hidden]),select,textarea){font-size:1rem}body.is-admin-app .story-studio .story-studio-save{flex-wrap:wrap}}
+@media(prefers-reduced-motion:reduce){body.is-admin-app :is(.story-studio,.manager-content-workspace .manager-story-card) :is(a,button,input,textarea,select,summary){transition:none;animation:none}}
+
+/* 11H: design, branding, settings and invoice forms. Scoped to Manager. */
+body.is-admin-app :is(.appearance-form,[data-branding-form],.spotlight-manager,.settings-form-v271,.e-invoicing-page) :is(.btn,input:not([type=hidden]):not([type=checkbox]):not([type=radio]),select,summary){min-block-size:44px}
+body.is-admin-app :is(.appearance-form,[data-branding-form],.spotlight-manager,.settings-form-v271,.e-invoicing-page) :is(input[type=checkbox],input[type=radio]){inline-size:24px;block-size:24px;flex-shrink:0}
+body.is-admin-app :is(.appearance-form,[data-branding-form],.spotlight-manager,.settings-form-v271,.e-invoicing-page) :is(input,textarea,select){min-inline-size:0;max-inline-size:100%}
+body.is-admin-app :is(.appearance-form,[data-branding-form],.spotlight-manager,.settings-form-v271,.e-invoicing-page) :is(a,button,input,textarea,select,summary):focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+body.is-admin-app :is(.appearance-form,[data-branding-form],.spotlight-manager,.settings-form-v271,.e-invoicing-page) :is(.form-section,.form-two,.form-grid,.field-note,.manager-ops-fieldset,.manager-ops-action,.appearance-toggle>span,.manager-design-preview-head>div,.branding-hero-preview>div,.settings-save-copy){min-inline-size:0;overflow-wrap:anywhere}
+body.is-admin-app .appearance-form input[type=color]{min-inline-size:44px;cursor:pointer}
+body.is-admin-app .e-invoicing-page .table-wrap{max-inline-size:100%;overflow-x:auto;overscroll-behavior-inline:contain}
+body.is-admin-app .settings-validation-summary a{overflow-wrap:anywhere}
+body.is-admin-app .manager-branding-preview-surface [data-branding-preview-name]{unicode-bidi:plaintext}
+body.is-admin-app .manager-design-sample-surface{min-inline-size:0;overflow-wrap:anywhere}
+@media(max-width:600px){body.is-admin-app :is(.appearance-form,[data-branding-form],.spotlight-manager,.settings-form-v271,.e-invoicing-page) :is(input:not([type=hidden]),select,textarea){font-size:1rem}body.is-admin-app .settings-save-dock{flex-wrap:wrap}body.is-admin-app .manager-design-preview-head .btn{max-inline-size:100%;white-space:normal}}
+@media(max-width:360px){body.is-admin-app .manager-content-jump{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){body.is-admin-app :is(.appearance-form,[data-branding-form],.spotlight-manager,.settings-form-v271,.e-invoicing-page) :is(a,button,input,textarea,select,summary){transition:none;animation:none}}
+
+/* 11I: staff account and privacy controls; no changes to authorization. */
+body.is-admin-app :is(#manager-account,#manager-create-admin,#manager-admin-accounts,#privacy-export,#privacy-action,#gdpr-audit-log,.manager-content-workspace [data-record-list]) :is(.btn,input:not([type=hidden]):not([type=checkbox]):not([type=radio]),select,summary){min-block-size:44px}
+body.is-admin-app :is(#manager-account,#manager-create-admin,#manager-admin-accounts,#privacy-export,#privacy-action,#gdpr-audit-log) :is(input[type=checkbox],input[type=radio]){inline-size:24px;block-size:24px;flex-shrink:0}
+body.is-admin-app :is(#manager-account,#manager-create-admin,#manager-admin-accounts,#privacy-export,#privacy-action,#gdpr-audit-log,.manager-content-workspace [data-record-list]) :is(a,button,input,textarea,select,summary):focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+body.is-admin-app :is(#manager-admin-accounts,#gdpr-audit-log,.manager-content-workspace [data-record-list]) .table-wrap{max-inline-size:100%;overflow-x:auto;overscroll-behavior-inline:contain}
+body.is-admin-app :is(#manager-account,#manager-create-admin,#manager-admin-accounts,#privacy-export,#privacy-action,#gdpr-audit-log) :is(.form-stack,.field-note,.customer-detail>div,.staff-delete-form){min-inline-size:0;overflow-wrap:anywhere}
+body.is-admin-app :is(#manager-account,#manager-create-admin,#manager-admin-accounts,#privacy-export,#privacy-action,#gdpr-audit-log) :is(input,textarea,select){max-inline-size:100%;min-inline-size:0}
+@media(max-width:600px){body.is-admin-app :is(#manager-account,#manager-create-admin,#manager-admin-accounts,#privacy-export,#privacy-action,#gdpr-audit-log) :is(input:not([type=hidden]),select,textarea){font-size:1rem}body.is-admin-app :is(#manager-account,#manager-create-admin,#manager-admin-accounts,#privacy-export,#privacy-action,#gdpr-audit-log) .form-actions{flex-wrap:wrap}}
+@media(prefers-reduced-motion:reduce){body.is-admin-app :is(#manager-account,#manager-create-admin,#manager-admin-accounts,#privacy-export,#privacy-action,#gdpr-audit-log,.manager-content-workspace [data-record-list]) :is(a,button,input,textarea,select,summary){transition:none;animation:none}}
+
+/* Manager */
+#store-settings-form .zone-editor+label[hidden]{display:none!important}
+#store-settings-form .zone-editor{
+  border:1px solid var(--line);border-radius:17px;padding:clamp(14px,2vw,24px);min-width:0;
+  background:var(--paper);color:var(--text);display:grid;gap:13px;
+}
+#store-settings-form .zone-editor :is(h3,p){margin:0;overflow-wrap:anywhere}
+#store-settings-form .zone-editor .zone-list{display:grid;gap:14px;min-width:0;container-type:inline-size}
+#store-settings-form .zone-editor .zone-rule{
+  border:1px solid var(--line);border-radius:13px;min-inline-size:0;padding:16px;margin:0;
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px;background:var(--surface-soft);align-items:end;
+}
+#store-settings-form .zone-rule legend{padding-inline:7px;font-weight:700;color:var(--text)}
+#store-settings-form .zone-rule label{min-width:0;margin:0;gap:6px;display:grid;overflow-wrap:anywhere}
+#store-settings-form .zone-rule :is(input:not([type=checkbox]),select){width:100%;min-width:0;min-height:48px;background:var(--paper);font-size:1rem;line-height:1.45}
+#store-settings-form .zone-rule .zone-toggle{display:flex;align-items:center;flex-direction:row-reverse;justify-content:flex-end;min-height:44px;gap:10px}
+#store-settings-form .zone-rule .zone-toggle input{width:21px;height:21px;min-height:0;margin:0}
+#store-settings-form .zone-editor button{min-height:44px;white-space:normal;justify-self:start}
+#store-settings-form .zone-rule .zone-remove{grid-column:-2/-1;justify-self:end;background:transparent;color:var(--text);border:1px solid var(--line);padding:8px 14px;border-radius:10px;text-decoration:underline;text-underline-offset:3px}
+@container(max-width:480px){#store-settings-form .zone-editor .zone-rule{grid-template-columns:minmax(0,1fr);padding:12px}}
+
+#store-settings-form .zone-editor :is(input,select,button){scroll-margin-block:110px 180px}
+@media(max-width:670px){
+  #store-settings-form .settings-save-dock{gap:8px;padding:10px 12px;inset-block-end:6px}
+  #store-settings-form .settings-save-dock .settings-save-copy [data-save-help]{display:none}
+  #store-settings-form .settings-save-dock .settings-save-copy strong{font-size:.83rem}
+  #store-settings-form .settings-save-dock .settings-save-button{padding-block:10px;min-height:44px}
+}
+
+body.is-admin-app .story-studio{
+ display:grid;grid-template-columns:minmax(0,1.55fr) minmax(270px,1fr);align-items:start;gap:clamp(18px,3vw,42px)
+}
+body.is-admin-app .story-studio .story-studio-form{display:grid;grid-template-columns:minmax(0,1fr);gap:18px;padding:clamp(14px,2.1vw,30px)}
+body.is-admin-app .story-studio-section:not(:first-of-type){border-block-start:1px solid var(--line);padding-top:18px}
+body.is-admin-app .story-studio-section h2{margin:4px 0;font-size:1.26rem;line-height:1.4}
+body.is-admin-app .story-spec,body.is-admin-app .story-studio-upload{
+ display:grid;gap:7px;padding:16px;border:1px solid var(--line);border-radius:16px;background:var(--surface-soft);
+ font-size:.92rem;line-height:1.6;overflow-wrap:anywhere;min-width:0;color:var(--text)
+}
+body.is-admin-app .story-spec p{margin:0;color:var(--muted)}
+body.is-admin-app .story-studio-upload{border-style:dashed;background:var(--paper);cursor:pointer}
+body.is-admin-app .story-studio-upload input{width:100%;height:auto;padding:6px;cursor:pointer}
+body.is-admin-app .story-studio-upload input::file-selector-button{border:0;border-radius:10px;padding:10px;background:var(--text);color:var(--paper);cursor:pointer}
+body.is-admin-app .story-studio-preview{position:sticky;top:24px;padding:16px;background:var(--paper);color:var(--text);border:1px solid var(--line);border-radius:24px}
+body.is-admin-app .story-studio-preview-head,body.is-admin-app .story-studio-save{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+body.is-admin-app .story-studio-preview-head h2{font-size:1.1rem;margin:0}
+body.is-admin-app .story-studio-preview-head span{font-size:.76rem;color:var(--muted)}
+body.is-admin-app .story-studio-phone{position:relative;overflow:hidden;border-radius:18px;aspect-ratio:2/3;width:min(100%,360px,39vh);margin:14px auto;background:#172820}
+body.is-admin-app .story-studio-phone :is(img,video){width:100%;height:100%;object-fit:cover}
+body.is-admin-app .story-studio-phone [hidden]{display:none!important}
+body.is-admin-app .story-studio-preview-copy{position:absolute;inset:auto 0 0;padding:62px 18px 22px;background:linear-gradient(transparent,rgba(0,0,0,.84));pointer-events:none}
+body.is-admin-app .story-studio-phone:has(video:not([hidden])) .story-studio-preview-copy{bottom:48px}
+body.is-admin-app .story-studio-preview-copy h3{margin:0;color:white;line-height:1.35;font-size:1.32rem;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+body.is-admin-app [data-studio-body]{line-height:1.6;overflow-wrap:anywhere;max-height:8rem;overflow:auto;white-space:pre-line}
+body.is-admin-app .manager-story-cover video{width:100%;height:190px;object-fit:contain;background:#121b17}
+@media(max-width:850px){
+ body.is-admin-app .story-studio{grid-template-columns:minmax(0,1fr)}
+ body.is-admin-app .story-studio-preview{position:static}
+ body.is-admin-app .story-studio .form-two{grid-template-columns:minmax(0,1fr)}
+}

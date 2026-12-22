@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72" role="img">
+  <title>ShopEasy</title>
+  <rect width="72" height="72" rx="21" fill="#18483b"/>
+  <path d="M23 27V23A13 13 0 0 1 49 23V27" stroke="#a9dac0" stroke-width="5" fill="none"/>
+  <path d="M51 29H29A7 7 0 0 0 29 43H43A7 7 0 0 1 43 57H20" fill="none" stroke="#fffdf3" stroke-width="7" stroke-linecap="round"/>
+</svg>

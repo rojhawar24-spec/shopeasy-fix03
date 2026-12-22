@@ -1,0 +1,34 @@
+import assert from 'node:assert/strict';
+export async function verifyCheckoutSessionContract(store,run){
+  const created=await run('INSERT INTO products(name,slug,sku,price_cents,stock,active) VALUES(?,?,?,?,?,?)',['Session contract fixture','checkout-session-contract','CHECKOUT-SESSION-CONTRACT',1500,3,1]);
+  const productId=created.lastInsertRowid;
+  const sessionId=await store.createSession(null);
+  await store.saveSessionCart(sessionId,[{productId,quantity:1}]);
+  const old=await store.getSession(sessionId);
+  const oldQuote={id:'old-quote',cartRevision:Number(old.cart_revision),total:1500};
+  assert.equal(await store.saveSessionCheckoutQuote(sessionId,oldQuote),true);
+  await store.saveSessionCart(sessionId,[{productId,quantity:2}]);
+  const current=await store.getSession(sessionId);
+  assert.notEqual(current.checkout_idempotency_key,old.checkout_idempotency_key);
+  assert.equal(await store.saveSessionCheckoutQuote(sessionId,oldQuote),false);
+  const newQuote={id:'new-quote',cartRevision:Number(current.cart_revision),total:3000};
+  assert.equal(await store.saveSessionCheckoutQuote(sessionId,newQuote),true);
+  assert.equal(await store.saveSessionCheckoutQuote(sessionId,oldQuote),false);
+  assert.equal((await store.getSession(sessionId)).checkout_quote_json,JSON.stringify(newQuote));
+  const orderData={userId:null,email:'session-contract@example.invalid',customerPhone:'+32412345678',items:[{productId,quantity:2}],shipping:{name:'CI buyer',address:'Fixture street 1',city:'Brussels',postalCode:'1000',country:'BE'},currency:'EUR',paymentProvider:'cash_on_delivery',termsAcceptedAt:new Date().toISOString()};
+  const oldOrder={...orderData,clientToken:old.checkout_idempotency_key,expectedCheckoutSession:{id:sessionId,revision:Number(old.cart_revision)}};
+  await assert.rejects(()=>store.createOrderAtomic(oldOrder),/CHECKOUT_SESSION_CHANGED/);
+  assert.equal(await store.getOrderByClientToken(old.checkout_idempotency_key),undefined);
+  assert.equal(Number((await store.getProductById(productId)).reserved_stock),0);
+  const validOrder={...orderData,clientToken:current.checkout_idempotency_key,expectedCheckoutSession:{id:sessionId,revision:Number(current.cart_revision)}};
+  await assert.rejects(()=>store.createOrderAtomic({...validOrder,expectedCheckoutSession:{id:sessionId,revision:Number(old.cart_revision)}}),/CHECKOUT_SESSION_CHANGED/);
+  await assert.rejects(()=>store.createOrderAtomic({...validOrder,expectedPricing:{items:[{productId,quantity:2,baseUnit:1500,unit:1500,total:3000}],total:1}}),/PRICING_CHANGED/);
+  assert.equal(Number((await store.getProductById(productId)).reserved_stock),0);
+  const order=await store.createOrderAtomic(validOrder);
+  assert.equal(order.total,3000);
+  assert.equal(Number((await store.getProductById(productId)).reserved_stock),2);
+  assert.equal(await store.cancelPendingOrder(order.orderId,'CI rollback'),true);
+  assert.equal(Number((await store.getProductById(productId)).reserved_stock),0);
+  await run('UPDATE sessions SET expires_at=? WHERE id=?',[Date.now()-1,sessionId]);
+  assert.equal(await store.saveSessionCheckoutQuote(sessionId,newQuote),false);
+}

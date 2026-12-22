@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 200" role="img">
+  <title>Collection preview</title>
+  <rect width="160" height="200" fill="#21493e"/>
+  <g stroke="#efdab4" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M37 99Q37 43 80 43T123 99V153Q123 164 112 164H48Q37 164 37 153Z"/><path d="M67 43V31H93V43M49 85Q80 66 111 85M54 111H106V145H54ZM55 122H105M91 123V130"/></g>
+</svg>

@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 200" role="img">
+  <title>Sample cable</title>
+  <rect width="160" height="200" fill="#efe5f5"/>
+  <g stroke="#5f4168" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M44 70V132C44 168 115 168 115 132V114C115 77 63 77 63 114V121C63 141 95 141 95 121V68M33 48H55V69H33ZM39 48V33H49V48M85 47H105V68H85ZM90 47V37H100V47"/></g>
+</svg>

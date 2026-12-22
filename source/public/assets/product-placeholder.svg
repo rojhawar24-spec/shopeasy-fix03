@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 200" role="img">
+  <title>Product</title>
+  <rect width="160" height="200" fill="#e7eee9"/>
+  <g stroke="#30584e" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M30 74L80 49 130 74 80 100ZM30 74V128L80 154 130 128V74M80 100V154M54 62L104 87V105"/></g>
+</svg>

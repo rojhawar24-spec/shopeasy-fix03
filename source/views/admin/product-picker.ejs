@@ -1,0 +1,20 @@
+<% if (typeof picker!=='undefined' && picker?.show) {
+ const t=({
+  nl:['Zoek op naam of artikelcode','Zoeken','Vorige','Volgende','Pagina','Gevonden op deze pagina','Zoeken mislukt. Probeer opnieuw.'],
+  ckb:['بە ناو یان کۆدی کاڵا بگەڕێ','گەڕان','پێشوو','دواتر','پەڕە','ئەنجام لەم پەڕەیە','گەڕان سەرکەوتوو نەبوو. دووبارە هەوڵ بدەوە.'],
+  fr:['Nom ou référence','Rechercher','Précédent','Suivant','Page','Résultats sur cette page','Réessayez la recherche.'],
+  ar:['الاسم أو رمز المنتج','بحث','السابق','التالي','الصفحة','نتائج في هذه الصفحة','تعذر البحث. حاول مجدداً.'],
+  kmr:['ب ناڤ یان کۆدێ بەرهەمی بگەڕێ','گەڕیان','بەری','پاشی','لاپەر','ئەنجام','دووبارە هەول بدە.']
+ }[locale]||['Product name or SKU','Search','Previous','Next','Page','Results on this page','Search failed. Try again.']);
+%>
+<form method="get" action="<%= pickerPath %>#catalogue-picker" id="catalogue-picker" class="form-stack" data-catalogue-picker data-no-translate data-page="<%= picker.page %>" data-error="<%= t[6] %>">
+  <label><%= t[0] %><input type="search" dir="auto" name="pick" value="<%= picker.term %>" maxlength="80" autocomplete="off"></label>
+  <div class="form-actions">
+    <button class="btn btn-dark btn-small" type="submit"><%= t[1] %></button>
+    <button class="btn btn-light btn-small" type="submit" name="pickPage" value="<%= picker.page-1 %>" data-picker-prev <%= picker.page===1?'disabled':'' %>><%= t[2] %></button>
+    <button class="btn btn-light btn-small" type="submit" name="pickPage" value="<%= picker.page+1 %>" data-picker-next <%= picker.more?'':'disabled' %>><%= t[3] %></button>
+  </div>
+  <small role="status"><%= t[4] %> <b data-picker-number><%= picker.page %></b> · <%= t[5] %> <b data-picker-count><%= picker.count %></b></small>
+  <span role="alert" data-picker-error hidden></span>
+</form>
+<% } %>

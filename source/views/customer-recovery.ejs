@@ -1,0 +1,32 @@
+<%- include('partials/header',{title:'Account security'}) %>
+<section class="auth-wrap" aria-labelledby="recovery-title">
+  <div class="auth-card">
+    <span class="eyebrow"><%= customerText('ACCOUNT SECURITY') %></span>
+    <h1 id="recovery-title" data-no-translate><%= savedRecovery.title %></h1>
+    <% if(code){ %>
+      <% if(reset){ %><p role="status" class="success-alert" data-no-translate><%= savedRecovery.done %></p><% } %>
+      <p data-no-translate><%= savedRecovery.saved %></p>
+      <div class="form-stack" data-recovery-result>
+        <label><span data-no-translate><%= savedRecovery.label %></span>
+          <textarea rows="2" dir="ltr" data-recovery-secret readonly spellcheck="false" autocomplete="off" autocorrect="off" translate="no" data-no-translate><%= code %></textarea>
+        </label>
+        <button type="button" class="btn btn-light btn-wide" data-copy-recovery data-ok="<%= savedRecovery.copied %>" data-fallback="<%= savedRecovery.manual %>" data-no-translate hidden><%= savedRecovery.copy %></button>
+        <span class="field-note" role="status" data-copy-status data-no-translate></span>
+        <p class="field-note" data-no-translate><%= savedRecovery.expires %></p>
+        <% if(reset){ %><a class="btn btn-dark btn-wide" href="/login?next=<%= encodeURIComponent(next||'/account') %>"><%= pageText('Sign in') %></a>
+        <% }else{ %><a class="btn btn-dark btn-wide" href="/account"><%= pageText('Account') %></a><% } %>
+      </div>
+    <% }else{ %>
+      <p data-no-translate><%= savedRecovery.before %></p>
+      <% if(error){ %><div class="alert" tabindex="-1" role="alert" data-auth-error data-no-translate><%= error %></div><% } %>
+      <form class="form-stack" method="post" action="/account/recovery-code" data-refresh-csrf data-session-help="<%= accountAccess.cookies %>">
+        <input type="hidden" name="_csrf" value="<%= csrf %>">
+        <input type="hidden" name="email" autocomplete="username" value="<%= user.email %>">
+        <label><%= customerText('Current password') %><input type="password" name="currentPassword" autocomplete="current-password" maxlength="200" required></label>
+        <button type="submit" class="btn btn-dark btn-wide" data-no-translate><%= savedRecovery.action %></button>
+      </form>
+      <p class="switch-auth"><a href="/account/security"><%= customerText('Account security') %></a></p>
+    <% } %>
+  </div>
+</section>
+<%- include('partials/footer') %>

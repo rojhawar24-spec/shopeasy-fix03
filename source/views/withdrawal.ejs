@@ -1,0 +1,26 @@
+<%- include('partials/header',{title:notice?withdrawal.received:withdrawal.start}) %>
+<section class="container section policy-section withdrawal-step" data-no-translate>
+  <article class="panel form-stack">
+    <span class="eyebrow"><%= customerText('Order #') %><bdi><%= order.id %></bdi></span>
+    <h1><%= notice?withdrawal.received:withdrawal.start %></h1>
+    <% if(notice){ %>
+      <p dir="auto" lang="<%= notice.locale==='kmr'?'kmr-Arab':notice.locale %>"><%= notice.statement_text %></p>
+      <p><%= withdrawal.time %> <time dir="ltr" datetime="<%= notice.received_at %>"><%= notice.received_at %></time></p>
+      <p><%= withdrawal.next %></p>
+      <p role="status"><%= accepted?withdrawal.accepted:withdrawal.unknown %></p>
+      <a class="btn btn-mint" href="/order/<%= order.id %>/withdrawal/receipt"><%= withdrawal.download %></a>
+    <% } else { %>
+      <p><bdi><%= order.shipping_name %></bdi> · <bdi><%= order.email %></bdi></p>
+      <ul><% order.items.forEach(item=>{ %><li><bdi><%= item.quantity %> × <%= item.product_name %></bdi></li><% }) %></ul>
+      <p><strong><%= withdrawal.statement %></strong></p>
+      <form method="post" action="/order/<%= order.id %>/withdrawal" data-submit-once>
+        <input type="hidden" name="_csrf" value="<%= csrf %>">
+        <input type="hidden" name="confirm" value="withdraw-<%= order.id %>">
+        <button type="submit" class="btn btn-dark btn-wide"><%= withdrawal.confirm %></button>
+      </form>
+    <% } %>
+    <a class="btn btn-light" href="<%= order.user_id?'/account/order/'+order.id:'/checkout/success?order='+order.id %>"><%= customerText('Order #') %><%= order.id %></a>
+    <a href="/shipping-returns"><%= customerText('Shipping & returns') %></a>
+  </article>
+</section>
+<%- include('partials/footer') %>

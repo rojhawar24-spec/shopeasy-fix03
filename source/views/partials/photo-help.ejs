@@ -1,0 +1,82 @@
+<%
+  const photoGuides = {
+    nl:{
+      size:'Aanbevolen',
+      product:'Kies eerst de voorkant als hoofdfoto. Eén foto volstaat. Voeg eventueel de achterkant als tweede foto toe en de zijkant als derde. Houd het artikel op elke foto even groot en in het midden. Voor kleding werkt een transparante achtergrond het best.',
+      publish:'Publiceer het product, kies bij ‘Weergeven als nieuw product’ een duur en sla op. De vijf nieuwste producten met die status verschijnen op het rek.',
+      products:'Foto’s van het rek aanpassen bij Producten',
+      logo:'Kies een vierkant logo met rondom wat ruimte. Gebruik bij voorkeur een transparante achtergrond. Sla het uiterlijk op.',
+      category:'Kies één herkenbaar artikel. Houd het in het midden, ook als de foto rond wordt getoond. Sla de categorie op.',
+      story:'Kies een staande foto. Laat onderaan ruimte voor tekst. Controleer het telefoonvoorbeeld en sla het verhaal op.',
+      hero:'Kies een foto met het onderwerp in het midden. Laat de randen vrij voor kleine schermen en sla de huisstijl op. Gekoppelde producten krijgen voorrang.',
+      spotlight:'Kies per plek een product. Laat het fotoveld leeg voor de hoofdfoto of kies een eigen foto. Houd het hele product in beeld en sla die plek op.'
+    },
+    en:{
+      size:'Recommended',
+      product:'Choose the front view as the main photo. One is enough. Optionally add a back view second and a side view third. Keep the product centred at the same scale. Transparent backgrounds work best for clothing.',
+      publish:'Publish the product, choose a duration under “Show as new product” and save. The five newest eligible products appear on the rail.',
+      products:'Edit rail photos in Products',
+      logo:'Choose a square logo with space around it. A transparent background works best. Save the appearance settings.',
+      category:'Choose one recognisable item. Keep it centred so it fits a circular crop. Save the category.',
+      story:'Choose a portrait photo. Leave room at the bottom for text. Check the phone preview and save the story.',
+      hero:'Centre the subject and keep the edges clear for smaller screens. Save the branding settings. Linked products take priority.',
+      spotlight:'Choose a product for each position. Leave the photo blank for its main photo or select an alternative. Keep the whole item visible and save that position.'
+    },
+    fr:{
+      size:'Format conseillé',
+      product:'Choisissez la vue de face comme photo principale. Une seule suffit. Ajoutez éventuellement le dos en deuxième et le profil en troisième. Centrez le produit à la même échelle. Pour les vêtements, préférez un fond transparent.',
+      publish:'Publiez le produit, choisissez une durée dans « Afficher comme nouveau produit » et enregistrez. Les cinq nouveautés les plus récentes apparaissent sur la barre.',
+      products:'Modifier les photos de la barre dans Produits',
+      logo:'Choisissez un logo carré avec une marge, de préférence sur fond transparent. Enregistrez les réglages d’apparence.',
+      category:'Choisissez un seul article facile à reconnaître et centrez-le pour le cadrage rond. Enregistrez la catégorie.',
+      story:'Choisissez une photo verticale. Laissez de la place en bas pour le texte. Vérifiez l’aperçu mobile et enregistrez la story.',
+      hero:'Centrez le sujet et laissez les bords libres pour les petits écrans. Enregistrez les réglages. Les produits associés ont la priorité.',
+      spotlight:'Choisissez un produit par emplacement. Gardez le champ vide pour sa photo principale ou choisissez une autre photo. Montrez l’article entier et enregistrez cet emplacement.'
+    },
+    ar:{
+      size:'المقاس المقترح',
+      product:'اختر صورة أمامية رئيسية. صورة واحدة تكفي. يمكنك إضافة صورة خلفية ثانية وجانبية ثالثة. ضع المنتج في الوسط بالحجم نفسه في الصور. الخلفية الشفافة أفضل للملابس.',
+      publish:'انشر المنتج واختر مدة من «عرض كمنتج جديد» ثم احفظ. تظهر أحدث خمسة منتجات مؤهلة على الحامل.',
+      products:'تعديل صور الحامل في المنتجات',
+      logo:'اختر شعارًا مربعًا مع هامش حوله ويفضل أن تكون الخلفية شفافة. احفظ إعدادات المظهر.',
+      category:'اختر منتجًا واضحًا وضعه في الوسط ليلائم الإطار الدائري. احفظ الفئة.',
+      story:'اختر صورة عمودية واترك مساحة للنص أسفلها. راجع معاينة الهاتف واحفظ القصة.',
+      hero:'ضع العنصر في الوسط واترك الحواف فارغة للشاشات الصغيرة ثم احفظ الإعدادات. الأولوية للمنتجات المرتبطة.',
+      spotlight:'اختر منتجًا لكل موضع. اترك حقل الصورة فارغًا لاستخدام الصورة الرئيسية أو اختر صورة أخرى. أظهر المنتج كاملًا واحفظ الموضع.'
+    },
+    ckb:{
+      size:'قەبارەی پێشنیارکراو',
+      product:'وێنەی پێشەوە وەک وێنەی سەرەکی هەڵبژێرە. یەک وێنە بەسە. دەتوانیت وێنەی پشتەوە وەک دووەم و وێنەی لاوە وەک سێیەم زیاد بکەیت. بەرهەمەکە بە هەمان قەبارە لە ناوەڕاست دابنێ. بۆ جلوبەرگ پاشبنەمای شەفاف باشترە.',
+      publish:'بەرهەمەکە بڵاو بکەرەوە و لە «پیشاندان وەک بەرهەمی نوێ» ماوەیەک هەڵبژێرە و پاشەکەوت بکە. پێنج بەرهەمی نوێتر لەسەر هەڵواسەرەکە دەردەکەون.',
+      products:'گۆڕینی وێنەکانی هەڵواسەر لە بەشی بەرهەمەکان',
+      logo:'لۆگۆیەکی چوارگۆشە بە بۆشایی لە دەوروبەری هەڵبژێرە. پاشبنەمای شەفاف باشترە. ڕێکخستنەکان پاشەکەوت بکە.',
+      category:'بەرهەمێکی ڕوون لە ناوەڕاست دابنێ بۆ ئەوەی لە چوارچێوەی بازنەییدا بگونجێت. پۆلەکە پاشەکەوت بکە.',
+      story:'وێنەیەکی ستوونی هەڵبژێرە و لە خوارەوە شوێن بۆ دەق بهێڵەوە. پێشبینینی مۆبایل ببینە و چیرۆکەکە پاشەکەوت بکە.',
+      hero:'بابەتەکە لە ناوەڕاست دابنێ و لێوارەکان بۆ شاشەی بچووک بەتاڵ بهێڵەوە. پاشەکەوت بکە. بەرهەمە بەستراوەکان پێش دەکەون.',
+      spotlight:'بۆ هەر شوێنێک بەرهەمێک هەڵبژێرە. بۆ وێنەی سەرەکی خانەکە بەتاڵ بهێڵەوە یان وێنەیەکی تر هەڵبژێرە. بەرهەمەکە بە تەواوی پیشان بدە و شوێنەکە پاشەکەوت بکە.'
+    },
+    kmr:{
+      size:'قەبارەیا پێشنیارکری',
+      product:'وێنەیا پێشێ وەک وێنەیا سەرەکی هەلبژێرە. ئێک وێنە بەسە. دشێی وێنەیا پشتی وەک یا دووێ و یا لای وەک یا سێیێ زێدە بکەی. بەرهەمی ب هەمان قەبارە ل ناڤەڕاستێ دابنێ. بۆ جلوبەرگی پاشبنەمایێ شەفاف باشترە.',
+      publish:'بەرهەمی بەلاڤ بکە، د «پیشاندان وەک بەرهەمێ نوێ» دا ماوەیەکێ هەلبژێرە و پاشەکەوت بکە. پێنج بەرهەمێن هەری نوێ دێ ل سەر هەڵواسەری دیار بن.',
+      products:'گوهۆڕینا وێنەیێن هەڵواسەری ل بەشێ بەرهەمان',
+      logo:'لۆگۆیەکێ چوارگۆشە ب بۆشایی ل دەوروبەرێ هەلبژێرە. پاشبنەمایێ شەفاف باشترە. ڕێکخستنان پاشەکەوت بکە.',
+      category:'بەرهەمەکێ دیار ل ناڤەڕاستێ دابنێ دا د چوارچووڤەیا بازنەیی دا بگونجیت. پۆلێ پاشەکەوت بکە.',
+      story:'وێنەیەکا ستوونی هەلبژێرە و ل خوارێ جهی بۆ دەقی بهێلە. پێشبینیا مۆبایلێ ببینە و چیرۆکێ پاشەکەوت بکە.',
+      hero:'بابەتی ل ناڤەڕاستێ دابنێ و کەناران بۆ شاشەیێن بچووک ڤالا بهێلە. پاشەکەوت بکە. بەرهەمێن گرێدایی پێش دکەڤن.',
+      spotlight:'بۆ هەر جهەکی بەرهەمەکی هەلبژێرە. بۆ وێنەیا سەرەکی خانێ ڤالا بهێلە یان وێنەیەکا دی هەلبژێرە. بەرهەمی ب تەمامی نیشان بدە و جهی پاشەکەوت بکە.'
+    }
+  };
+  const tip = photoGuides[typeof locale === 'string' ? locale : 'en'] || photoGuides.en;
+  const frame = {product:'1200 × 1200', logo:'512 × 512', category:'1000 × 1000', hero:'1200 × 1500', spotlight:'1200 × 1200', story:'1080 × 1920'}[photoKind];
+%>
+<div class="field-note" data-no-translate data-photo-help="<%= photoKind %>">
+  <strong><%= tip.size %> · <bdi dir="ltr"><%= frame %> px</bdi></strong><br>
+  <bdi dir="ltr">JPG / PNG / WebP · ≤ <%= photoKind==='product'?'550 KB':'2 MiB' %></bdi><br>
+  <%= tip[photoKind] %>
+  <% if(photoKind==='product'){ %>
+    <p><strong><%= typeof pageText==='function'?pageText('New in the shop'):'New in the shop' %></strong><br><%= tip.publish %></p>
+  <% }else if(photoKind==='spotlight'){ %>
+    <p><a href="/admin/products"><%= tip.products %> →</a></p>
+  <% } %>
+</div>

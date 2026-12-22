@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 200" role="img">
+  <title>Sample lamp</title>
+  <rect width="160" height="200" fill="#fff0d4"/>
+  <g stroke="#844525" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M38 160H123M78 159L112 104 70 63M49 91L91 49Q57 27 43 45T49 91ZM60 81Q73 93 81 81T79 61"/><circle cx="112" cy="104" r="6"/></g>
+</svg>

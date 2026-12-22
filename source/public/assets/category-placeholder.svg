@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 200" role="img">
+  <title>Category</title>
+  <rect width="160" height="200" fill="#e7eee9"/>
+  <g stroke="#30584e" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"><rect x="34" y="54" height="36" width="36" rx="8"/><circle cx="108" cy="72" r="18"/><path d="M52 106L72 144H32Z"/><rect x="90" y="108" height="36" width="36" rx="18"/></g>
+</svg>
