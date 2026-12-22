@@ -335,10 +335,23 @@
   if(mobilePurchase){
     const buy=q('form[data-product-variant-form]');
     if(!buy)mobilePurchase.closest('.product-mobile-purchase')?.remove();
-    else mobilePurchase.addEventListener('click',()=>{
-      buy.scrollIntoView({behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth',block:'center'});
-      const control=buy.querySelector('select:not(:disabled),button[type="submit"]:not(:disabled)');
-      control?.focus({preventScroll:true});
-    });
+    else {
+      const shortcut=mobilePurchase.closest('.product-mobile-purchase');
+      const submit=buy.querySelector('[data-variant-submit]');
+      if(shortcut && submit && 'IntersectionObserver' in window){
+        // Keep the shortcut out of the way while the real button is visible.
+        new IntersectionObserver(([entry])=>{
+          shortcut.hidden=entry.isIntersecting;
+        },{rootMargin:'-80px 0px -80px 0px'}).observe(submit);
+      }
+      mobilePurchase.addEventListener('click',()=>{
+        const motion=document.body.dataset.motion==='on'&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const missing=Array.from(buy.querySelectorAll('select')).find(field=>!field.disabled&&!field.value);
+        const chip=missing?.closest('.product-attribute-select')?.querySelector('.product-option-chips:not([hidden]) button:not(:disabled)');
+        const control=chip||missing||submit;
+        control?.focus({preventScroll:true});
+        (control||buy).scrollIntoView({behavior:motion?'smooth':'instant',block:'center'});
+      });
+    }
   }
 })();

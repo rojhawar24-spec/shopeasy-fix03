@@ -216,3 +216,66 @@
   dialog.addEventListener('close',()=>{++dialogSequence;link.focus();});
   sync();
 })();
+
+// Product actions. Keep the native links, forms and disclosures usable without JS.
+(() => {
+  const panel = document.querySelector('.product-detail-studio');
+  const copy = panel?.querySelector('[data-detail-copy]');
+  if (!copy) return;
+  const message = panel.querySelector('.link-result');
+  const manual = message.nextElementSibling;
+  const motion = () => document.body.dataset.motion === 'on' && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let reset;
+  copy.hidden = false;
+  copy.addEventListener('click', async () => {
+    if (!manual.hidden) {
+      manual.hidden = true;
+      message.textContent = '';
+      return;
+    }
+    // Drop cart notices, tracking parameters and session-specific information.
+    const url = location.origin + location.pathname;
+    clearTimeout(reset);
+    try {
+      await navigator.clipboard.writeText(url);
+      manual.hidden = true;
+      copy.classList.add('is-copied');
+      message.textContent = copy.dataset.copied;
+      reset = setTimeout(() => {
+        copy.classList.remove('is-copied');
+        message.textContent = '';
+      }, 2400);
+    } catch {
+      copy.classList.remove('is-copied');
+      message.textContent = copy.dataset.manual;
+      manual.value = url;
+      manual.hidden = false;
+      manual.focus();
+      manual.select();
+    }
+  });
+  // Keep the manual link open on blur so a pointer press cannot move its target.
+  manual.addEventListener('keydown', event => {
+    if (event.key !== 'Escape') return;
+    copy.focus();
+    manual.hidden = true;
+    message.textContent = '';
+  });
+  function pulse(el) {
+    if (!el?.animate || !motion()) return;
+    el.animate([{transform:'scale(.96)'},{transform:'scale(1.035)'},{transform:'scale(1)'}],
+      {duration:280,easing:'ease-out'});
+  }
+  const quantity = panel.querySelector('[data-product-quantity]');
+  quantity?.addEventListener('input', () => pulse(quantity.closest('.product-quantity-stepper')));
+  panel.addEventListener('change', event => {
+    if (event.target.matches('[data-option-one-select],[data-option-two-select]')) pulse(panel.querySelector('[data-product-stock-line]'));
+  });
+  const related = document.querySelector('#related-products-title');
+  panel.querySelector('a[href="#related-products-title"]')?.addEventListener('click', event => {
+    if (!related || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    related.focus({preventScroll:true});
+    related.scrollIntoView({block:'start',behavior:motion()?'smooth':'instant'});
+  });
+})();
