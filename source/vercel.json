@@ -1,6 +1,7 @@
 {
   "version": 2,
   "framework": "express",
+  "installCommand": "npm ci --include=dev --include=optional --no-audit --no-fund",
   "buildCommand": "node scripts/build-vercel-preview.mjs",
   "regions": [
     "fra1"

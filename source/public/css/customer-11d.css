@@ -86,13 +86,15 @@ body.is-storefront-app .parcel-track h2{margin:0;font:inherit;font-weight:760;fo
 .parcel-refresh:hover{box-shadow:0 0 0 1px var(--track-accent)}
 .parcel-track ol{list-style:none;padding:0;margin:0}
 .parcel-track .parcel-timeline{max-width:none;min-width:0}
-.parcel-step{line-height:1.45;font-size:1rem;align-items:stretch}
-.parcel-step.is-next{color:var(--track-muted)}
-.parcel-step[aria-current] .parcel-icon{border-radius:50%;box-shadow:0 0 0 4px var(--track-tint)}
+ .parcel-step{display:grid;grid-template-columns:22px minmax(0,1fr);gap:12px;padding-block:14px;line-height:1.45;font-size:1rem}
+.parcel-step+.parcel-step{border-block-start:1px solid var(--line)}
+.parcel-step[data-upcoming]{color:var(--track-muted)}
+.parcel-step[data-stage] .parcel-icon{color:var(--track-accent)}
+.parcel-step[aria-current]{background:var(--track-tint);border-radius:12px;padding-inline:12px}
 .parcel-step[aria-current] strong{color:var(--track-accent)}
 .parcel-step[data-stage=cancelled] :is(.parcel-icon,strong){color:var(--track-bad)}
-.parcel-step small{font-size:.77rem;margin-inline-start:auto;text-align:end}
-.parcel-step .parcel-info{flex:1;display:flex;align-items:baseline;align-content:start;flex-wrap:wrap;gap:4px 14px;min-width:0;overflow-wrap:anywhere}
+.parcel-step small{font-size:.8rem;margin-inline-start:auto}
+.parcel-step .parcel-info{display:flex;align-items:baseline;flex-wrap:wrap;gap:6px 12px;overflow-wrap:anywhere}
 .parcel-step time{color:var(--track-muted);font-size:.84rem;font-variant-numeric:tabular-nums;margin-inline-start:auto}
 body.is-storefront-app .parcel-track p{margin:0;color:var(--track-muted);font-size:.92rem;line-height:1.5;flex-basis:100%}
 body.is-storefront-app .parcel-track .parcel-mail{margin-block-start:20px;border-top:1px solid var(--line);padding-block-start:14px;font-size:.84rem}
@@ -192,7 +194,7 @@ body.is-storefront-app .slip-actions .paper-replay{display:none}
 @media(max-width:600px){
  body.is-storefront-app .receipt-page .receipt-confirmation{padding:10px 0;border:0;box-shadow:none;background:transparent}
  .parcel-step time{margin-inline-start:0}
- .parcel-step.is-next small{max-width:42%}
+ .parcel-step[data-upcoming] small{flex-basis:100%}
  .paper-guide{margin-inline:5%}
  .paper-slot::before{inset-inline:3.5%}
  .paper-slot::after{inset-inline-end:1.5%;width:4px;height:4px}
@@ -314,65 +316,27 @@ html[data-theme=dark] body.is-storefront-app .checkout-studio .checkout-place-or
 body.is-storefront-app .checkout-studio .checkout-place-order[data-order-taxi]:disabled:not([aria-busy]) {
   background:var(--surface-soft); color:var(--muted); box-shadow:none; border-color:var(--line);
 }
-[data-order-taxi]:disabled:not([aria-busy]) .taxi-scene {filter:grayscale(1)}
-[data-order-taxi] .taxi-scene {display:grid;place-items:center;pointer-events:none;width:48px;aspect-ratio:124/56}
-[data-order-taxi] .taxi-lane {width:100%;display:grid;place-items:center}
-[data-order-taxi] .taxi-car {display:block;width:100%;height:auto;overflow:visible}
-[dir=rtl] [data-order-taxi] .taxi-car {transform:scaleX(-1)}
-.taxi-road,.taxi-light,.taxi-parcel,.taxi-speed {opacity:0}
-.taxi-spokes {transform-origin:0 0}
-.taxi-body {transform-origin:65px 41px}
-[data-order-taxi][aria-busy] {cursor:progress}
-[data-order-taxi][aria-busy] :is(.checkout-place-total,.checkout-place-label) {visibility:hidden}
-[data-order-taxi] .taxi-busy {position:absolute;inset:0;display:grid;place-items:center;padding-inline:16px;text-align:center}
-[data-order-taxi][aria-busy] .taxi-car {visibility:hidden}
+[data-order-taxi] .dispatch-mark{width:42px;height:auto;pointer-events:none}
+[data-order-taxi] .dispatch-streets,[data-order-taxi] .taxi-busy:empty{display:none}
+[data-order-taxi][aria-busy]{cursor:progress}
+body.is-storefront-app .checkout-studio [data-order-taxi][aria-busy] .checkout-place-label{display:none}
+[data-order-taxi] .taxi-busy{font-size:.92rem;text-align:start;overflow-wrap:anywhere}
 @media (max-width:560px) {
   body.is-storefront-app .checkout-studio .checkout-place-order[data-order-taxi] {
     grid-template-columns:auto minmax(0,1fr); gap:3px 12px; padding:11px 15px;
   }
-  [data-order-taxi] .taxi-scene {grid-row:1/3;width:41px}
+  [data-order-taxi] .dispatch-mark {grid-row:1/3;width:36px}
   body.is-storefront-app .checkout-studio [data-order-taxi] .checkout-place-label {font-size:.875rem;grid-column:2}
   body.is-storefront-app .checkout-studio [data-order-taxi] .checkout-place-total {
     grid-column:2; padding:0; border:0; text-align:start; max-width:100%; font-size:1rem;
   }
 }
 @media (prefers-reduced-motion:no-preference) and (forced-colors:none) {
-  body:not([data-motion=off]) [data-order-taxi][aria-busy] .taxi-busy {opacity:0}
-  body:not([data-motion=off]) [data-order-taxi][aria-busy] .taxi-lane {
-    position:absolute; inset:0; grid-area:auto; width:100%; display:grid; place-items:center;
-  }
-  body:not([data-motion=off]) [data-order-taxi][aria-busy] .taxi-car {
-    visibility:visible; width:auto; height:48px; max-width:52%; animation:taxi-depart 2.4s both;
-  }
-  body:not([data-motion=off]) [data-order-taxi][aria-busy] .taxi-road {
-    position:absolute; top:calc(50% + 19px); left:-48px; right:-48px; height:5px;
-    background:repeating-linear-gradient(90deg,#ffedc18c 0 16px,transparent 16px 48px) left bottom/auto 2px no-repeat;
-    border-top:1px solid #ffedc148; opacity:1; animation:taxi-pass .22s linear .8s infinite;
-  }
-  [dir=rtl] body:not([data-motion=off]) [data-order-taxi][aria-busy] .taxi-lane {transform:scaleX(-1)}
-  [dir=rtl] body:not([data-motion=off]) [data-order-taxi][aria-busy] .taxi-car {transform:none}
-  [data-order-taxi][aria-busy] .taxi-light {opacity:.22}
-  [data-order-taxi][aria-busy] .taxi-parcel {animation:taxi-load .72s both}
-  [data-order-taxi][aria-busy] .taxi-body {animation:taxi-spring .84s both}
-  [data-order-taxi][aria-busy] .taxi-speed {animation:taxi-streak .54s ease-in-out .75s both infinite alternate}
-  [data-order-taxi][aria-busy] .taxi-spokes {animation:taxi-spin .25s linear .76s infinite}
+  body[data-motion=on] [data-order-taxi][aria-busy] .dispatch-streets{display:inline;animation:lane-markings .45s linear infinite}
+  body[data-motion=on] [data-order-taxi][aria-busy] .dispatch-mark{animation:cab-approach .85s ease-in-out infinite alternate}
 }
-@keyframes taxi-depart {
-  0% {translate:-88% 0}
-  18%,32% {translate:-15% 0}
-  55% {translate:18% 0}
-  100% {translate:0 0}
-}
-@keyframes taxi-load {
-  0% {transform:translate(-9px,-32px);opacity:0}
-  30%,62% {transform:translate(0,-2px);opacity:1}
-  82% {opacity:1}
-  100% {transform:translate(4px,16px) scale(.8);opacity:0}
-}
-@keyframes taxi-spring {0%,45%,100%{transform:none}30%{transform:rotate(2deg)}78%{transform:rotate(-2.2deg)}}
-@keyframes taxi-pass {to{transform:translateX(-48px)}}
-@keyframes taxi-spin {to{transform:rotate(360deg)}}
-@keyframes taxi-streak {from{opacity:.15}to{opacity:.65}}
+@keyframes lane-markings{to{stroke-dashoffset:-15}}
+@keyframes cab-approach{from{transform:scale(.88)}to{transform:translateY(1px) scale(1.05)}}
 @media (forced-colors:active) {
   body.is-storefront-app .checkout-studio .checkout-place-order[data-order-taxi] {border:2px solid ButtonText}
 }
@@ -381,54 +345,8 @@ body.is-storefront-app .checkout-studio .checkout-place-order[data-order-taxi]:d
 
 /* Generated order utilities (npm run build:order-ui) */
 /*! tailwindcss v4.3.5 | MIT License | https://tailwindcss.com */
-.es\:ms-\[12px\] {
-  margin-inline-start: 12px;
-}
-.es\:flex {
-  display: flex;
-}
-.es\:size-\[24px\] {
-  width: 24px;
-  height: 24px;
-}
-.es\:w-\[1\.5px\] {
-  width: 1.5px;
-}
-.es\:w-full {
-  width: 100%;
-}
-.es\:max-w-\[28rem\] {
-  max-width: 28rem;
-}
-.es\:shrink-0 {
-  flex-shrink: 0;
-}
-.es\:grow {
-  flex-grow: 1;
-}
-.es\:flex-col {
-  flex-direction: column;
-}
-.es\:items-center {
-  align-items: center;
-}
-.es\:bg-muted-foreground {
-  background-color: var(--track-muted);
-}
-.es\:bg-primary {
-  background-color: var(--track-accent);
-}
-.es\:pb-\[20px\] {
-  padding-bottom: 20px;
-}
-.es\:text-muted-foreground {
-  color: var(--track-muted);
-}
-.es\:text-primary {
-  color: var(--track-accent);
-}
-.es\:opacity-30 {
-  opacity: 30%;
+.es\:grid {
+  display: grid;
 }
 
 /* Checkout */

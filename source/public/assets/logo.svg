@@ -1,4 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="ShopEasy">
-  <rect width="64" height="64" rx="16" fill="#243d32"/>
-  <path d="M19 22c0-5 4-8 13-8 6 0 11 2 14 5l-5 6c-2-2-5-3-9-3-3 0-5 1-5 2s1 2 6 3c10 2 14 5 14 12 0 7-6 12-16 12-7 0-13-2-17-6l5-7c3 3 7 5 12 5 4 0 6-1 6-3s-2-3-7-4c-8-2-11-5-11-12Z" fill="#f7f9f6"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72" role="img">
+  <title>ShopEasy</title>
+  <rect width="72" height="72" rx="21" fill="#18483b"/>
+  <path d="M23 27V23A13 13 0 0 1 49 23V27" stroke="#a9dac0" stroke-width="5" fill="none"/>
+  <path d="M51 29H29A7 7 0 0 0 29 43H43A7 7 0 0 1 43 57H20" fill="none" stroke="#fffdf3" stroke-width="7" stroke-linecap="round"/>
 </svg>

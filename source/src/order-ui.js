@@ -3,9 +3,9 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { OrderTracking } from '../generated/order-ui/components/ui/order-tracking.js';
-import DepotOrderButton from '../generated/order-ui/components/ui/depot-order-button.js';
+import DispatchMark from '../generated/order-ui/components/ui/dispatch-mark.js';
 
-export const checkoutTaxi = renderToStaticMarkup(createElement(DepotOrderButton));
+export const checkoutTaxi = renderToStaticMarkup(createElement(DispatchMark));
 export function renderOrderTracking(steps) {
-  return renderToStaticMarkup(createElement(OrderTracking, { steps, className: 'parcel-timeline es:max-w-none' }));
+  return renderToStaticMarkup(createElement(OrderTracking, { events: steps }));
 }

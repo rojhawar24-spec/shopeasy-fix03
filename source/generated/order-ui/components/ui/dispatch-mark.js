@@ -1,0 +1,5 @@
+import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
+// A small front-facing cab. Only the native checkout form changes its state.
+export default function DispatchMark() {
+    return _jsxs("svg", { className: "dispatch-mark", viewBox: "0 0 80 64", "aria-hidden": "true", focusable: "false", children: [_jsxs("g", { fill: "var(--cab-glass)", stroke: "currentColor", strokeWidth: "2", children: [_jsx("rect", { x: "14", y: "46", width: "11", height: "14", rx: "4" }), _jsx("rect", { x: "55", y: "46", width: "11", height: "14", rx: "4" }), _jsx("path", { d: "M29 15V8Q29 5 32 5H48Q51 5 51 8V15Z", fill: "var(--cab-paint)" }), _jsx("path", { d: "M11 49V35L17 19Q19 13 25 13H55Q61 13 63 19L69 35V49Q69 53 65 53H15Q11 53 11 49Z", fill: "var(--cab-paint)" })] }), _jsx("path", { d: "M20 31L24 19H56L60 31Z M32 41H48V47H32Z M35 8H45V11H35Z", fill: "var(--cab-glass)" }), _jsx("path", { d: "M20 40H25 M55 40H60", stroke: "white", strokeWidth: "6", strokeLinecap: "round" }), _jsx("path", { className: "dispatch-streets", d: "M10 40L1 64M70 40L79 64", stroke: "currentColor", strokeWidth: "3", strokeDasharray: "9 6" })] });
+}

@@ -1,7 +1,5 @@
-# Typography assets — release packaging note
+# Font packaging update
 
-This design release deliberately contains no binary font files. It uses system-font fallbacks, including Arabic/Sorani-capable fonts available on the user’s operating system.
+The historical filename predates the local Sorani font. The current source and deployment include one Noto Sans Arabic 5.3.0 WOFF2 file and its original SIL Open Font License 1.1. Preserve both together. The Vercel build checks both SHA-256 digests. See [the exact package and file record](public/fonts/README-FONTS.md).
 
-If you already hold independently licensed self-hosted WOFF2 font assets from a previous version, you may install those in `public/fonts/` and add your own `@font-face` declarations / preloads as needed. Never assume a font is licensed for redistribution merely because it exists locally.
-
-The design does not use external Google Fonts or a tracking font service.
+The stylesheet keeps system-font fallbacks for every locale when the local subset is unavailable or lacks the requested glyph. It makes no Google Fonts request.

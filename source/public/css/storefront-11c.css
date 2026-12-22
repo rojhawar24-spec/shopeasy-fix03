@@ -115,14 +115,12 @@ body.is-storefront-app .story-collection{margin-block:24px clamp(36px,6vw,92px)}
 }
 .story-controls button:hover,body.is-storefront-app .story-viewer :is(.story-viewer-nav,.story-viewer-close):hover{background:var(--text);color:var(--paper)}
 .story-controls svg,.story-viewer button:not(.btn) svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
-.story-reel{--gap:clamp(12px,1.5vw,24px);--duration:30s}
+.story-reel{--gap:clamp(12px,1.5vw,24px)}
 .story-window{overflow-x:auto;overscroll-behavior-inline:contain;scrollbar-width:thin;padding-block:5px}
 .story-window:has(.has-loop){overflow:hidden}
 .story-belt,.story-group{display:flex;gap:var(--gap);position:relative;width:max-content}
 .story-belt{margin-inline:auto}
 .story-group{flex:none}
-.story-belt.has-loop .story-group{animation:story-marquee var(--duration) linear infinite paused}
-.story-belt.has-loop.is-running .story-group{animation-play-state:running}
 .story-window:has([data-story-copy]){scrollbar-width:none}
 .story-reel .story-tile{
   width:clamp(228px,23vw,324px);aspect-ratio:2/3;padding:0;display:block;
@@ -193,12 +191,4 @@ body.is-storefront-app .story-viewer ::selection,.story-collection ::selection{c
 }
 .es\:overflow-hidden {
   overflow: hidden;
-}
-@keyframes story-marquee {
-  from {
-    transform: translateX(0);
-  }
-  to {
-    transform: translateX(calc(-100% - var(--gap)));
-  }
 }

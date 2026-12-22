@@ -181,7 +181,7 @@ The installed alias `promise-limit` links to newly authored `@shopeasy/task-limi
 
 ## Font packaging and first-party rights
 
-The source release contains **zero committed font binaries**. The Vercel build separately fetches Noto Sans Arabic 5.3.0 and its OFL notice; its runtime asset provenance must be reviewed separately. `public/fonts/INTER-LICENSE.txt` and `public/fonts/NOTO-LICENSE.txt` are retained historical upstream notices; the interface uses operating-system font stacks. Earlier descriptions of nine self-hosted WOFF2 subsets are historical. See `public/fonts/README-FONTS.md` before adding fonts.
+The current source contains one Noto Sans Arabic 5.3.0 WOFF2 file and its OFL license. See [font provenance](public/fonts/README-FONTS.md). Browser-facing notices are also available at `/open-source.txt`. The Vercel PostgreSQL build prunes optional native binaries after integration testing. This does not resolve the nine platform reviews for local libSQL distribution.
 
 The seller supplied no documentary source/asset ownership evidence. This inventory does not establish rights to ShopEasy source, documentation, branding, SVG illustrations, generated imagery or buyer uploads. Buyer editing/rebranding intent is recorded only in `SELLER-PROTECTION-PACK/BUYER-USE-INTENT.md`. Existing grants remain UNKNOWN and `LICENSE.txt` stays draft-only. See `RIGHTS-CLEARANCE-REGISTER.md` and `ASSET-PROVENANCE-REGISTER.md`.
 

@@ -19,7 +19,7 @@ console.info('Noto Sans Arabic and OFL checksums verified.');
 const checks=[
   ['--check','src/server.js'],
   ['--check','public/js/checkout-auto-price-v1.js'],
-  ['--test','test/customer-experience.test.js','test/customer-11d.test.js','test/r27-ui-state-regressions.test.js','test/logic-audit-checkout-quote.test.js'],
+  ['--test','test/store-source-review.test.js','test/customer-experience.test.js','test/customer-11d.test.js','test/r27-ui-state-regressions.test.js','test/logic-audit-checkout-quote.test.js'],
   ['--check','src/shared-rate-limiter.js'],
   ['--check','public/js/home-spotlight.js'],
   ['--check','public/js/spotlight-manager.js'],
@@ -64,3 +64,12 @@ const checkoutIntegration=spawnSync(process.execPath,['scripts/run-tests.mjs',
 ],{cwd,stdio:'inherit',shell:false,timeout:180000});
 if(checkoutIntegration.error||checkoutIntegration.status!==0)throw new Error('Preview checkout integration check failed');
 console.info('Isolated checkout integration checks passed.');
+
+// Keep the disposable SQLite tests above. The verified Vercel target runs
+// PostgreSQL exclusively. Drop optional native drivers before function tracing.
+const prune=spawnSync('npm',['prune','--omit=optional','--offline','--ignore-scripts','--no-save','--no-audit','--no-fund'],{cwd,stdio:'inherit',shell:false});
+if(prune.error || prune.status!==0) throw new Error('Failed to prepare PostgreSQL dependencies');
+const {globSync}=await import('node:fs');
+if(globSync('node_modules/**/*.node',{cwd}).length) throw new Error('Unexpected native Node binary in deployment');
+await import('pg');
+console.info('PostgreSQL dependencies verified without native Node binaries.');

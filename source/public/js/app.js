@@ -31,13 +31,29 @@
     const controls=cinema.querySelector('.story-controls');
     const pause=controls.querySelector('[data-cinema-pause]');
     const reduced=matchMedia('(prefers-reduced-motion: reduce)');
-    const allowed=()=>!reduced.matches && document.body.dataset.motion==='on';
+    const allowed=()=>!reduced.matches && document.body.dataset.motion==='on' && typeof belt.animate==='function';
+    let glide;
+    function setTravel(offset=0){
+      glide?.cancel();
+      glide=null;
+      const duplicate=belt.children[1];
+      belt.classList.toggle('has-loop',!!duplicate && !manual);
+      if(!duplicate || manual || !allowed())return;
+      const span=duplicate.getBoundingClientRect().left-group.getBoundingClientRect().left;
+      if(span<=0)return;
+      // Travel at a consistent reading speed regardless of the number of items.
+      const duration=span*25;
+      glide=belt.animate([{transform:'none'},{transform:'translate3d(-'+span+'px,0,0)'}],{iterations:Infinity,duration});
+      glide.currentTime=duration*((offset%span)/span);
+      glide.pause();
+    }
     let manual=!allowed(), hover=false, visible=true;
     const hasVideo=storyButtons.some(b=>b.dataset.storyVideo);
     const clips=new Set();
     function playback(){
       const running=allowed()&&!manual&&!storyViewer.open&&visible&&!document.hidden;
-      belt.classList.toggle('is-running',running&&!hover);
+      if(running && !hover)glide?.play();
+      else glide?.pause();
       pause.hidden=!allowed() || (storyButtons.length===1 && !hasVideo);
       pause.setAttribute('aria-label',manual?pause.dataset.play:pause.dataset.stop);
       pause.title=pause.getAttribute('aria-label');
@@ -80,7 +96,7 @@
           belt.append(copy);
         }
       }
-      belt.classList.toggle('has-loop',!manual&&belt.children.length>1);
+      setTravel();
       for(const v of belt.querySelectorAll('video'))observer.observe(v);
       controls.hidden=belt.children.length===1 && group.offsetWidth<=viewport.clientWidth && !(allowed()&&hasVideo);
       playback();
@@ -91,21 +107,17 @@
       if(!manual){
         const distance=viewport.getBoundingClientRect().left-group.getBoundingClientRect().left;
         manual=true;
-        belt.classList.remove('has-loop');
+        setTravel();
         viewport.scrollLeft=Math.max(0,distance);
       }
       playback();
     }
     function resume(){
-      const period=belt.children[1]?.offsetLeft-group.offsetLeft;
-      const fraction=period?(viewport.scrollLeft%period)/period:0;
+      const offset=viewport.scrollLeft;
       viewport.scrollLeft=0;
       manual=false;
-      belt.classList.toggle('has-loop',!manual&&belt.children.length>1);
+      setTravel(offset);
       playback();
-      for(const animation of belt.getAnimations({subtree:true})){
-        if(animation.animationName==='story-marquee')animation.currentTime=fraction*Number(animation.effect.getTiming().duration);
-      }
     }
     function step(direction){
       manualMode();

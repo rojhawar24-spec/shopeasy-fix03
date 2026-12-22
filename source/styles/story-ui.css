@@ -1,8 +1,2 @@
-@theme inline prefix(es) {
-  --animate-marquee: story-marquee var(--duration,30s) linear infinite;
-}
+@theme inline prefix(es) {}
 @tailwind utilities;
-@keyframes story-marquee {
-  from { transform: translateX(0) }
-  to { transform: translateX(calc(-100% - var(--gap))) }
-}

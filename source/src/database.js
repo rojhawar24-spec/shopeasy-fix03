@@ -1,5 +1,3 @@
-import { createClient } from '@libsql/client';
-import { expandConfig, isInMemoryConfig } from '@libsql/core/config';
 import { installLocalSqliteTransactionQueue, retryLocalSqliteLock } from './local-sqlite-transaction-queue.js';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -53,6 +51,9 @@ if (isPostgresStaging) {
   const {createLegacyBridge} = await import('../postgres/bridge.mjs');
   rawClient = createLegacyBridge(new Pool({connectionString,max:isPostgresPreview?2:3,connectionTimeoutMillis:5000,idleTimeoutMillis:isPostgresPreview?1000:5000,allowExitOnIdle:isPostgresPreview,...(isPostgresPreview ? {ssl:{ca:fs.readFileSync(new URL('../postgres/supabase-ca.pem',import.meta.url),'utf8'),rejectUnauthorized:true}} : {})}),{runtime:true});
 } else {
+// Only local or remote libSQL stores need the SQLite driver. The Vercel build prunes optional binaries after integration testing.
+const {createClient} = await import('@libsql/client');
+const {expandConfig,isInMemoryConfig} = await import('@libsql/core/config');
 const isCloudflareWorker = process.env.CLOUDFLARE_WORKER === '1';
 const isRemoteProduction = isCloudflareWorker;
 

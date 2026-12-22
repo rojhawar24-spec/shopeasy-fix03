@@ -61,7 +61,7 @@ test('Every commerce and content image surface has a meaningful fallback', () =>
     ['views/admin/branding.ejs', 'data-fallback-src="/assets/product-placeholder.svg"']
   ];
   for (const [file, marker] of expected) assert.ok(read(file).includes(marker), `${file} missing image fallback contract: ${marker}`);
-  assert.ok(fs.existsSync(path.join(root, 'public/assets/hero-editorial.webp')));
+  assert.ok(!fs.existsSync(path.join(root, 'public/assets/hero-editorial.webp')));
   assert.ok(fs.existsSync(path.join(root, 'public/assets/hero-studio.svg')));
   assert.ok(fs.existsSync(path.join(root, 'public/assets/product-placeholder.svg')));
   assert.ok(fs.existsSync(path.join(root, 'public/assets/story.svg')));
@@ -144,7 +144,8 @@ test('All EJS images declare a fallback unless the image is a logo or generated 
 });
 
 test('V17 never uses generic editorial artwork as the live homepage fallback', () => {
-  const stat = fs.statSync(path.join(root, 'public/assets/hero-editorial.webp'));
+  assert.doesNotMatch(read('PREVIEW.html'), /hero-editorial\.webp/);
+  const stat = fs.statSync(path.join(root, 'public/assets/hero-studio.svg'));
   assert.ok(stat.size < 200_000, `Retained legacy asset should remain optimized; found ${stat.size} bytes`);
   const css = read('test/fixtures/legacy-css/design-v17.css');
   assert.match(css, /\.v17-spotlight-image-wrap\s*\{[^}]*height/s);
