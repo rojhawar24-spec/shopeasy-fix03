@@ -85,94 +85,6 @@
         }
       }
     },
-    "node_modules/@libsql/darwin-arm64": {
-      "name": "@libsql/darwin-arm64",
-      "version": "0.5.29",
-      "integrity": "sha512-K+2RIB1OGFPYQbfay48GakLhqf3ArcbHqPFu7EZiaUcRgFcdw8RoltsMyvbj5ix2fY0HV3Q3Ioa/ByvQdaSM0A==",
-      "resolved": "https://registry.npmjs.org/@libsql/darwin-arm64/-/darwin-arm64-0.5.29.tgz",
-      "optional": true,
-      "declaredLicense": "MIT",
-      "texts": [
-        {
-          "file": "third-party/texts/_libsql_darwin-arm64-0.5.29/COMPANION-LIBSQL-LICENSE.txt",
-          "sha256": "81680d013513cf3003b03b7074948609dfb90dfeca0b8292b3c16e0172a189f4",
-          "label": "COMPANION-LIBSQL-LICENSE.txt",
-          "source": {
-            "kind": "version-matched-companion-license",
-            "package": "libsql",
-            "version": "0.5.29",
-            "path": "LICENSE",
-            "lockedPath": "node_modules/libsql",
-            "integrity": "sha512-8lMP8iMgiBzzoNbAPQ59qdVcj6UaE/Vnm+fiwX4doX4Narook0a4GPKWBEv+CR8a1OwbfkgL18uBfBjWdF0Fzg==",
-            "packageJsonSnapshot": {
-              "file": "third-party/evidence/libsql-0.5.29-package.json",
-              "sha256": "2c5b92e04a5c0f41139bfd678e67fc1569d7ba5fd9d35ac285901d122fa3522f"
-            },
-            "basis": "libsql package.json neon.targets and exact optionalDependencies map this native package to 0.5.29. Native package declares MIT but ships no full license file."
-          }
-        }
-      ],
-      "installedNoticeFiles": [],
-      "packageSource": {
-        "metadata_url": "https://registry.npmjs.org/@libsql%2fdarwin-arm64/0.5.29",
-        "utc": "2026-11-13T14:31:51.506277+00:00",
-        "gitHead": null,
-        "declared_license": "MIT",
-        "metadata_sha256": "dd78c107a1f322f45235fc6daca930646322482ca57a154397c993e28b05580f",
-        "tarball_url": "https://registry.npmjs.org/@libsql/darwin-arm64/-/darwin-arm64-0.5.29.tgz",
-        "tarball_sha256": "c2f451572527ed9980485a427201a1d2bf95716d7c6d90a18a0dee00c72d925a",
-        "locked_integrity_verified": true,
-        "packageJsonSnapshot": {
-          "file": "third-party/evidence/_libsql_darwin-arm64-0.5.29-package.json",
-          "sha256": "6e7a953e9b488c562ec816c4fcbd998d39a6a88d1241d00f0ec26982415e9a51"
-        }
-      },
-      "reviewRequired": "OPEN: companion MIT text and exact package mapping are captured; licenses/notices for components embedded in the native binary have not been fully audited. This is not legal clearance of the binary."
-    },
-    "node_modules/@libsql/darwin-x64": {
-      "name": "@libsql/darwin-x64",
-      "version": "0.5.29",
-      "integrity": "sha512-OtT+KFHsKFy1R5FVadr8FJ2Bb1mghtXTyJkxv0trocq7NuHntSki1eUbxpO5ezJesDvBlqFjnWaYYY516QNLhQ==",
-      "resolved": "https://registry.npmjs.org/@libsql/darwin-x64/-/darwin-x64-0.5.29.tgz",
-      "optional": true,
-      "declaredLicense": "MIT",
-      "texts": [
-        {
-          "file": "third-party/texts/_libsql_darwin-x64-0.5.29/COMPANION-LIBSQL-LICENSE.txt",
-          "sha256": "81680d013513cf3003b03b7074948609dfb90dfeca0b8292b3c16e0172a189f4",
-          "label": "COMPANION-LIBSQL-LICENSE.txt",
-          "source": {
-            "kind": "version-matched-companion-license",
-            "package": "libsql",
-            "version": "0.5.29",
-            "path": "LICENSE",
-            "lockedPath": "node_modules/libsql",
-            "integrity": "sha512-8lMP8iMgiBzzoNbAPQ59qdVcj6UaE/Vnm+fiwX4doX4Narook0a4GPKWBEv+CR8a1OwbfkgL18uBfBjWdF0Fzg==",
-            "packageJsonSnapshot": {
-              "file": "third-party/evidence/libsql-0.5.29-package.json",
-              "sha256": "2c5b92e04a5c0f41139bfd678e67fc1569d7ba5fd9d35ac285901d122fa3522f"
-            },
-            "basis": "libsql package.json neon.targets and exact optionalDependencies map this native package to 0.5.29. Native package declares MIT but ships no full license file."
-          }
-        }
-      ],
-      "installedNoticeFiles": [],
-      "packageSource": {
-        "metadata_url": "https://registry.npmjs.org/@libsql%2fdarwin-x64/0.5.29",
-        "utc": "2026-11-13T14:31:51.506942+00:00",
-        "gitHead": null,
-        "declared_license": "MIT",
-        "metadata_sha256": "d5ba2e7b490bbd67e2df403f3a5b09364999a27aa5a04983f778a696f451c229",
-        "tarball_url": "https://registry.npmjs.org/@libsql/darwin-x64/-/darwin-x64-0.5.29.tgz",
-        "tarball_sha256": "5ba404ea21e1540cce542cad99069971e6e7b78e91e09159a352c1721b88f63e",
-        "locked_integrity_verified": true,
-        "packageJsonSnapshot": {
-          "file": "third-party/evidence/_libsql_darwin-x64-0.5.29-package.json",
-          "sha256": "086b32a4f1ec0e5673483ce936475ca4dce9668f754024afdb1a7159e657aad3"
-        }
-      },
-      "reviewRequired": "OPEN: companion MIT text and exact package mapping are captured; licenses/notices for components embedded in the native binary have not been fully audited. This is not legal clearance of the binary."
-    },
     "node_modules/@libsql/hrana-client": {
       "name": "@libsql/hrana-client",
       "version": "0.10.0",
@@ -240,341 +152,6 @@
           "sha256": "0fcfe73e854a10d24c665450986ec04edbc2b496271871eba07464528e7386d0"
         }
       }
-    },
-    "node_modules/@libsql/linux-arm-gnueabihf": {
-      "name": "@libsql/linux-arm-gnueabihf",
-      "version": "0.5.29",
-      "integrity": "sha512-CD4n4zj7SJTHso4nf5cuMoWoMSS7asn5hHygsDuhRl8jjjCTT3yE+xdUvI4J7zsyb53VO5ISh4cwwOtf6k2UhQ==",
-      "resolved": "https://registry.npmjs.org/@libsql/linux-arm-gnueabihf/-/linux-arm-gnueabihf-0.5.29.tgz",
-      "optional": true,
-      "declaredLicense": "MIT",
-      "texts": [
-        {
-          "file": "third-party/texts/_libsql_linux-arm-gnueabihf-0.5.29/COMPANION-LIBSQL-LICENSE.txt",
-          "sha256": "81680d013513cf3003b03b7074948609dfb90dfeca0b8292b3c16e0172a189f4",
-          "label": "COMPANION-LIBSQL-LICENSE.txt",
-          "source": {
-            "kind": "version-matched-companion-license",
-            "package": "libsql",
-            "version": "0.5.29",
-            "path": "LICENSE",
-            "lockedPath": "node_modules/libsql",
-            "integrity": "sha512-8lMP8iMgiBzzoNbAPQ59qdVcj6UaE/Vnm+fiwX4doX4Narook0a4GPKWBEv+CR8a1OwbfkgL18uBfBjWdF0Fzg==",
-            "packageJsonSnapshot": {
-              "file": "third-party/evidence/libsql-0.5.29-package.json",
-              "sha256": "2c5b92e04a5c0f41139bfd678e67fc1569d7ba5fd9d35ac285901d122fa3522f"
-            },
-            "basis": "libsql package.json neon.targets and exact optionalDependencies map this native package to 0.5.29. Native package declares MIT but ships no full license file."
-          }
-        }
-      ],
-      "installedNoticeFiles": [],
-      "packageSource": {
-        "metadata_url": "https://registry.npmjs.org/@libsql%2flinux-arm-gnueabihf/0.5.29",
-        "utc": "2026-11-13T14:31:51.948537+00:00",
-        "gitHead": null,
-        "declared_license": "MIT",
-        "metadata_sha256": "1a32bdfee24826d3940f9be84008c65f41144156b14058d6702c7d253dd20e08",
-        "tarball_url": "https://registry.npmjs.org/@libsql/linux-arm-gnueabihf/-/linux-arm-gnueabihf-0.5.29.tgz",
-        "tarball_sha256": "f1fdeeee9a126629a65be815e6292fd4d92ccb2bee8006b13f73e5bca98e7d7c",
-        "locked_integrity_verified": true,
-        "packageJsonSnapshot": {
-          "file": "third-party/evidence/_libsql_linux-arm-gnueabihf-0.5.29-package.json",
-          "sha256": "97c3a97f97a5cf488a025dbde9558db85e29cec9ae4c53429dca109f04e1e757"
-        }
-      },
-      "reviewRequired": "OPEN: companion MIT text and exact package mapping are captured; licenses/notices for components embedded in the native binary have not been fully audited. This is not legal clearance of the binary."
-    },
-    "node_modules/@libsql/linux-arm-musleabihf": {
-      "name": "@libsql/linux-arm-musleabihf",
-      "version": "0.5.29",
-      "integrity": "sha512-2Z9qBVpEJV7OeflzIR3+l5yAd4uTOLxklScYTwpZnkm2vDSGlC1PRlueLaufc4EFITkLKXK2MWBpexuNJfMVcg==",
-      "resolved": "https://registry.npmjs.org/@libsql/linux-arm-musleabihf/-/linux-arm-musleabihf-0.5.29.tgz",
-      "optional": true,
-      "declaredLicense": "MIT",
-      "texts": [
-        {
-          "file": "third-party/texts/_libsql_linux-arm-musleabihf-0.5.29/COMPANION-LIBSQL-LICENSE.txt",
-          "sha256": "81680d013513cf3003b03b7074948609dfb90dfeca0b8292b3c16e0172a189f4",
-          "label": "COMPANION-LIBSQL-LICENSE.txt",
-          "source": {
-            "kind": "version-matched-companion-license",
-            "package": "libsql",
-            "version": "0.5.29",
-            "path": "LICENSE",
-            "lockedPath": "node_modules/libsql",
-            "integrity": "sha512-8lMP8iMgiBzzoNbAPQ59qdVcj6UaE/Vnm+fiwX4doX4Narook0a4GPKWBEv+CR8a1OwbfkgL18uBfBjWdF0Fzg==",
-            "packageJsonSnapshot": {
-              "file": "third-party/evidence/libsql-0.5.29-package.json",
-              "sha256": "2c5b92e04a5c0f41139bfd678e67fc1569d7ba5fd9d35ac285901d122fa3522f"
-            },
-            "basis": "libsql package.json neon.targets and exact optionalDependencies map this native package to 0.5.29. Native package declares MIT but ships no full license file."
-          }
-        }
-      ],
-      "installedNoticeFiles": [],
-      "packageSource": {
-        "metadata_url": "https://registry.npmjs.org/@libsql%2flinux-arm-musleabihf/0.5.29",
-        "utc": "2026-11-13T14:31:52.038989+00:00",
-        "gitHead": null,
-        "declared_license": "MIT",
-        "metadata_sha256": "61faa77b0aadc445ec3186e3a7e4247259feac318847bf48eb9c62d7bea45cc9",
-        "tarball_url": "https://registry.npmjs.org/@libsql/linux-arm-musleabihf/-/linux-arm-musleabihf-0.5.29.tgz",
-        "tarball_sha256": "4317ca17b18dcb0ecba3b4cd33e9a6844cee889e94796b3bc28e50bf18ef98ae",
-        "locked_integrity_verified": true,
-        "packageJsonSnapshot": {
-          "file": "third-party/evidence/_libsql_linux-arm-musleabihf-0.5.29-package.json",
-          "sha256": "933e0eb5ae32711b46b049d268c262667461d25f6c28ea85d0d0ffd77a493a63"
-        }
-      },
-      "reviewRequired": "OPEN: companion MIT text and exact package mapping are captured; licenses/notices for components embedded in the native binary have not been fully audited. This is not legal clearance of the binary."
-    },
-    "node_modules/@libsql/linux-arm64-gnu": {
-      "name": "@libsql/linux-arm64-gnu",
-      "version": "0.5.29",
-      "integrity": "sha512-gURBqaiXIGGwFNEaUj8Ldk7Hps4STtG+31aEidCk5evMMdtsdfL3HPCpvys+ZF/tkOs2MWlRWoSq7SOuCE9k3w==",
-      "resolved": "https://registry.npmjs.org/@libsql/linux-arm64-gnu/-/linux-arm64-gnu-0.5.29.tgz",
-      "optional": true,
-      "declaredLicense": "MIT",
-      "texts": [
-        {
-          "file": "third-party/texts/_libsql_linux-arm64-gnu-0.5.29/COMPANION-LIBSQL-LICENSE.txt",
-          "sha256": "81680d013513cf3003b03b7074948609dfb90dfeca0b8292b3c16e0172a189f4",
-          "label": "COMPANION-LIBSQL-LICENSE.txt",
-          "source": {
-            "kind": "version-matched-companion-license",
-            "package": "libsql",
-            "version": "0.5.29",
-            "path": "LICENSE",
-            "lockedPath": "node_modules/libsql",
-            "integrity": "sha512-8lMP8iMgiBzzoNbAPQ59qdVcj6UaE/Vnm+fiwX4doX4Narook0a4GPKWBEv+CR8a1OwbfkgL18uBfBjWdF0Fzg==",
-            "packageJsonSnapshot": {
-              "file": "third-party/evidence/libsql-0.5.29-package.json",
-              "sha256": "2c5b92e04a5c0f41139bfd678e67fc1569d7ba5fd9d35ac285901d122fa3522f"
-            },
-            "basis": "libsql package.json neon.targets and exact optionalDependencies map this native package to 0.5.29. Native package declares MIT but ships no full license file."
-          }
-        }
-      ],
-      "installedNoticeFiles": [],
-      "packageSource": {
-        "metadata_url": "https://registry.npmjs.org/@libsql%2flinux-arm64-gnu/0.5.29",
-        "utc": "2026-11-13T14:31:52.046417+00:00",
-        "gitHead": null,
-        "declared_license": "MIT",
-        "metadata_sha256": "b4c214c9b4bfeff16d15952deaab4f59319779d1702b0b28382c8e128d466d2c",
-        "tarball_url": "https://registry.npmjs.org/@libsql/linux-arm64-gnu/-/linux-arm64-gnu-0.5.29.tgz",
-        "tarball_sha256": "0a0a68397f08d0382935b2965535e1f243d9403b26aee9e39ef2ee1f8328f210",
-        "locked_integrity_verified": true,
-        "packageJsonSnapshot": {
-          "file": "third-party/evidence/_libsql_linux-arm64-gnu-0.5.29-package.json",
-          "sha256": "686df8f3cdfad95b5b525432528b0de7cfc1e5c30d9107749a3b08d93cf4b103"
-        }
-      },
-      "reviewRequired": "OPEN: companion MIT text and exact package mapping are captured; licenses/notices for components embedded in the native binary have not been fully audited. This is not legal clearance of the binary."
-    },
-    "node_modules/@libsql/linux-arm64-musl": {
-      "name": "@libsql/linux-arm64-musl",
-      "version": "0.5.29",
-      "integrity": "sha512-fwgYZ0H8mUkyVqXZHF3mT/92iIh1N94Owi/f66cPVNsk9BdGKq5gVpoKO+7UxaNzuEH1roJp2QEwsCZMvBLpqg==",
-      "resolved": "https://registry.npmjs.org/@libsql/linux-arm64-musl/-/linux-arm64-musl-0.5.29.tgz",
-      "optional": true,
-      "declaredLicense": "MIT",
-      "texts": [
-        {
-          "file": "third-party/texts/_libsql_linux-arm64-musl-0.5.29/COMPANION-LIBSQL-LICENSE.txt",
-          "sha256": "81680d013513cf3003b03b7074948609dfb90dfeca0b8292b3c16e0172a189f4",
-          "label": "COMPANION-LIBSQL-LICENSE.txt",
-          "source": {
-            "kind": "version-matched-companion-license",
-            "package": "libsql",
-            "version": "0.5.29",
-            "path": "LICENSE",
-            "lockedPath": "node_modules/libsql",
-            "integrity": "sha512-8lMP8iMgiBzzoNbAPQ59qdVcj6UaE/Vnm+fiwX4doX4Narook0a4GPKWBEv+CR8a1OwbfkgL18uBfBjWdF0Fzg==",
-            "packageJsonSnapshot": {
-              "file": "third-party/evidence/libsql-0.5.29-package.json",
-              "sha256": "2c5b92e04a5c0f41139bfd678e67fc1569d7ba5fd9d35ac285901d122fa3522f"
-            },
-            "basis": "libsql package.json neon.targets and exact optionalDependencies map this native package to 0.5.29. Native package declares MIT but ships no full license file."
-          }
-        }
-      ],
-      "installedNoticeFiles": [],
-      "packageSource": {
-        "metadata_url": "https://registry.npmjs.org/@libsql%2flinux-arm64-musl/0.5.29",
-        "utc": "2026-11-13T14:31:52.315641+00:00",
-        "gitHead": null,
-        "declared_license": "MIT",
-        "metadata_sha256": "185d70e1094ca2b4848cf10108724322e950abedbe1d3e7b2c385a3333746d4c",
-        "tarball_url": "https://registry.npmjs.org/@libsql/linux-arm64-musl/-/linux-arm64-musl-0.5.29.tgz",
-        "tarball_sha256": "9f631f12b4759b65a2695485390a9d497cdf8d6268aef9b3913d93f170b2e133",
-        "locked_integrity_verified": true,
-        "packageJsonSnapshot": {
-          "file": "third-party/evidence/_libsql_linux-arm64-musl-0.5.29-package.json",
-          "sha256": "8b78678c7fe472d832d5f0d2514721f0e9f4150c177591f9ae310bb19f72a4a8"
-        }
-      },
-      "reviewRequired": "OPEN: companion MIT text and exact package mapping are captured; licenses/notices for components embedded in the native binary have not been fully audited. This is not legal clearance of the binary."
-    },
-    "node_modules/@libsql/linux-x64-gnu": {
-      "name": "@libsql/linux-x64-gnu",
-      "version": "0.5.29",
-      "integrity": "sha512-y14V0vY0nmMC6G0pHeJcEarcnGU2H6cm21ZceRkacWHvQAEhAG0latQkCtoS2njFOXiYIg+JYPfAoWKbi82rkg==",
-      "resolved": "https://registry.npmjs.org/@libsql/linux-x64-gnu/-/linux-x64-gnu-0.5.29.tgz",
-      "optional": true,
-      "declaredLicense": "MIT",
-      "texts": [
-        {
-          "file": "third-party/texts/_libsql_linux-x64-gnu-0.5.29/COMPANION-LIBSQL-LICENSE.txt",
-          "sha256": "81680d013513cf3003b03b7074948609dfb90dfeca0b8292b3c16e0172a189f4",
-          "label": "COMPANION-LIBSQL-LICENSE.txt",
-          "source": {
-            "kind": "version-matched-companion-license",
-            "package": "libsql",
-            "version": "0.5.29",
-            "path": "LICENSE",
-            "lockedPath": "node_modules/libsql",
-            "integrity": "sha512-8lMP8iMgiBzzoNbAPQ59qdVcj6UaE/Vnm+fiwX4doX4Narook0a4GPKWBEv+CR8a1OwbfkgL18uBfBjWdF0Fzg==",
-            "packageJsonSnapshot": {
-              "file": "third-party/evidence/libsql-0.5.29-package.json",
-              "sha256": "2c5b92e04a5c0f41139bfd678e67fc1569d7ba5fd9d35ac285901d122fa3522f"
-            },
-            "basis": "libsql package.json neon.targets and exact optionalDependencies map this native package to 0.5.29. Native package declares MIT but ships no full license file."
-          }
-        }
-      ],
-      "installedNoticeFiles": [],
-      "packageSource": {
-        "metadata_url": "https://registry.npmjs.org/@libsql%2flinux-x64-gnu/0.5.29",
-        "utc": "2026-11-13T14:31:52.319955+00:00",
-        "gitHead": null,
-        "declared_license": "MIT",
-        "metadata_sha256": "e5fd650cef50937aa15e591e95d688338f96c5b935b3227b41c610c107f2d3ee",
-        "tarball_url": "https://registry.npmjs.org/@libsql/linux-x64-gnu/-/linux-x64-gnu-0.5.29.tgz",
-        "tarball_sha256": "f0a97f65746191bb7f9adefc9736edf340bf2b816d2809d5334f78d1c85a11f6",
-        "locked_integrity_verified": true,
-        "packageJsonSnapshot": {
-          "file": "third-party/evidence/_libsql_linux-x64-gnu-0.5.29-package.json",
-          "sha256": "2fb49a53a74133a9005e14a77cbe1dd8ae73a915d90a948f0beb734522334173"
-        }
-      },
-      "reviewRequired": "OPEN: companion MIT text and exact package mapping are captured; licenses/notices for components embedded in the native binary have not been fully audited. This is not legal clearance of the binary."
-    },
-    "node_modules/@libsql/linux-x64-musl": {
-      "name": "@libsql/linux-x64-musl",
-      "version": "0.5.29",
-      "integrity": "sha512-gquqwA/39tH4pFl+J9n3SOMSymjX+6kZ3kWgY3b94nXFTwac9bnFNMffIomgvlFaC4ArVqMnOZD3nuJ3H3VO1w==",
-      "resolved": "https://registry.npmjs.org/@libsql/linux-x64-musl/-/linux-x64-musl-0.5.29.tgz",
-      "optional": true,
-      "declaredLicense": "MIT",
-      "texts": [
-        {
-          "file": "third-party/texts/_libsql_linux-x64-musl-0.5.29/COMPANION-LIBSQL-LICENSE.txt",
-          "sha256": "81680d013513cf3003b03b7074948609dfb90dfeca0b8292b3c16e0172a189f4",
-          "label": "COMPANION-LIBSQL-LICENSE.txt",
-          "source": {
-            "kind": "version-matched-companion-license",
-            "package": "libsql",
-            "version": "0.5.29",
-            "path": "LICENSE",
-            "lockedPath": "node_modules/libsql",
-            "integrity": "sha512-8lMP8iMgiBzzoNbAPQ59qdVcj6UaE/Vnm+fiwX4doX4Narook0a4GPKWBEv+CR8a1OwbfkgL18uBfBjWdF0Fzg==",
-            "packageJsonSnapshot": {
-              "file": "third-party/evidence/libsql-0.5.29-package.json",
-              "sha256": "2c5b92e04a5c0f41139bfd678e67fc1569d7ba5fd9d35ac285901d122fa3522f"
-            },
-            "basis": "libsql package.json neon.targets and exact optionalDependencies map this native package to 0.5.29. Native package declares MIT but ships no full license file."
-          }
-        }
-      ],
-      "installedNoticeFiles": [],
-      "packageSource": {
-        "metadata_url": "https://registry.npmjs.org/@libsql%2flinux-x64-musl/0.5.29",
-        "utc": "2026-11-13T14:31:52.747948+00:00",
-        "gitHead": null,
-        "declared_license": "MIT",
-        "metadata_sha256": "d15d27dc957b5a501d1c916470a811f54890651af32d7b374beb2262f41f7568",
-        "tarball_url": "https://registry.npmjs.org/@libsql/linux-x64-musl/-/linux-x64-musl-0.5.29.tgz",
-        "tarball_sha256": "151ffce3b5cf0c68e338d081755ed7dbbfd6de691b04f9592fb1c70b6ae06fc3",
-        "locked_integrity_verified": true,
-        "packageJsonSnapshot": {
-          "file": "third-party/evidence/_libsql_linux-x64-musl-0.5.29-package.json",
-          "sha256": "9f4a03ffef441a741fed2d5eebc2aeb3448f340031fa5685870e3daeee8b88d1"
-        }
-      },
-      "reviewRequired": "OPEN: companion MIT text and exact package mapping are captured; licenses/notices for components embedded in the native binary have not been fully audited. This is not legal clearance of the binary."
-    },
-    "node_modules/@libsql/win32-x64-msvc": {
-      "name": "@libsql/win32-x64-msvc",
-      "version": "0.5.29",
-      "integrity": "sha512-4/0CvEdhi6+KjMxMaVbFM2n2Z44escBRoEYpR+gZg64DdetzGnYm8mcNLcoySaDJZNaBd6wz5DNdgRmcI4hXcg==",
-      "resolved": "https://registry.npmjs.org/@libsql/win32-x64-msvc/-/win32-x64-msvc-0.5.29.tgz",
-      "optional": true,
-      "declaredLicense": "MIT",
-      "texts": [
-        {
-          "file": "third-party/texts/_libsql_win32-x64-msvc-0.5.29/COMPANION-LIBSQL-LICENSE.txt",
-          "sha256": "81680d013513cf3003b03b7074948609dfb90dfeca0b8292b3c16e0172a189f4",
-          "label": "COMPANION-LIBSQL-LICENSE.txt",
-          "source": {
-            "kind": "version-matched-companion-license",
-            "package": "libsql",
-            "version": "0.5.29",
-            "path": "LICENSE",
-            "lockedPath": "node_modules/libsql",
-            "integrity": "sha512-8lMP8iMgiBzzoNbAPQ59qdVcj6UaE/Vnm+fiwX4doX4Narook0a4GPKWBEv+CR8a1OwbfkgL18uBfBjWdF0Fzg==",
-            "packageJsonSnapshot": {
-              "file": "third-party/evidence/libsql-0.5.29-package.json",
-              "sha256": "2c5b92e04a5c0f41139bfd678e67fc1569d7ba5fd9d35ac285901d122fa3522f"
-            },
-            "basis": "libsql package.json neon.targets and exact optionalDependencies map this native package to 0.5.29. Native package declares MIT but ships no full license file."
-          }
-        }
-      ],
-      "installedNoticeFiles": [],
-      "packageSource": {
-        "metadata_url": "https://registry.npmjs.org/@libsql%2fwin32-x64-msvc/0.5.29",
-        "utc": "2026-11-13T14:31:52.819188+00:00",
-        "gitHead": null,
-        "declared_license": "MIT",
-        "metadata_sha256": "59b4639ead8d18d29547b439d1b63db4f8b03e5a17c69769f6d662b836c2938b",
-        "tarball_url": "https://registry.npmjs.org/@libsql/win32-x64-msvc/-/win32-x64-msvc-0.5.29.tgz",
-        "tarball_sha256": "7034df5dac3d21867e16d0d9db9e74dee61b4c4f74749cd878521714d774e780",
-        "locked_integrity_verified": true,
-        "packageJsonSnapshot": {
-          "file": "third-party/evidence/_libsql_win32-x64-msvc-0.5.29-package.json",
-          "sha256": "570185f61023827f9d510ddfae688613f9ae1438cefcae9025d83590c561791c"
-        }
-      },
-      "reviewRequired": "OPEN: companion MIT text and exact package mapping are captured; licenses/notices for components embedded in the native binary have not been fully audited. This is not legal clearance of the binary."
-    },
-    "node_modules/@neon-rs/load": {
-      "name": "@neon-rs/load",
-      "version": "0.0.4",
-      "integrity": "sha512-kTPhdZyTQxB+2wpiRcFWrDcejc4JI6tkPuS7UZCG4l6Zvc5kU/gGQ/ozvHTh1XR5tS+UlfAfGuPajjzQjCiHCw==",
-      "resolved": "https://registry.npmjs.org/@neon-rs/load/-/load-0.0.4.tgz",
-      "optional": false,
-      "declaredLicense": "MIT",
-      "texts": [
-        {
-          "file": "third-party/texts/_neon-rs_load-0.0.4/LICENSE",
-          "sha256": "dc1649629e747f001580439e048f829be39d4cd3683ac2a85f25f7670d16c220",
-          "label": "LICENSE",
-          "source": {
-            "kind": "installed-package",
-            "path": "LICENSE",
-            "basis": "Captured from installed exact name/version; full installed tarball integrity is not recomputed by the generator."
-          },
-          "installedSource": {
-            "path": "LICENSE",
-            "sha256": "dc1649629e747f001580439e048f829be39d4cd3683ac2a85f25f7670d16c220"
-          }
-        }
-      ],
-      "installedNoticeFiles": [
-        "LICENSE"
-      ]
     },
     "node_modules/@types/node": {
       "name": "@types/node",
@@ -1056,33 +633,6 @@
           "installedSource": {
             "path": "LICENSE",
             "sha256": "bd134b41da59e452fb5a1d366b660886f741c87c2bf9428e93764c419fbc40f5"
-          }
-        }
-      ],
-      "installedNoticeFiles": [
-        "LICENSE"
-      ]
-    },
-    "node_modules/detect-libc": {
-      "name": "detect-libc",
-      "version": "2.0.2",
-      "integrity": "sha512-UX6sGumvvqSaXgdKGUsgZWqcUyIXZ/vZTrlRT/iobiKhGL0zL4d3osHj3uqllWJK+i+sixDS/3COVEOFbupFyw==",
-      "resolved": "https://registry.npmjs.org/detect-libc/-/detect-libc-2.0.2.tgz",
-      "optional": false,
-      "declaredLicense": "Apache-2.0",
-      "texts": [
-        {
-          "file": "third-party/texts/detect-libc-2.0.2/LICENSE",
-          "sha256": "b40930bbcf80744c86c46a12bc9da056641d722716c378f5659b9e555ef833e1",
-          "label": "LICENSE",
-          "source": {
-            "kind": "installed-package",
-            "path": "LICENSE",
-            "basis": "Captured from installed exact name/version; full installed tarball integrity is not recomputed by the generator."
-          },
-          "installedSource": {
-            "path": "LICENSE",
-            "sha256": "b40930bbcf80744c86c46a12bc9da056641d722716c378f5659b9e555ef833e1"
           }
         }
       ],
@@ -1976,30 +1526,26 @@
       ]
     },
     "node_modules/libsql": {
-      "name": "libsql",
-      "version": "0.5.29",
-      "integrity": "sha512-8lMP8iMgiBzzoNbAPQ59qdVcj6UaE/Vnm+fiwX4doX4Narook0a4GPKWBEv+CR8a1OwbfkgL18uBfBjWdF0Fzg==",
-      "resolved": "https://registry.npmjs.org/libsql/-/libsql-0.5.29.tgz",
-      "optional": false,
-      "declaredLicense": "MIT",
-      "texts": [
+      "kind": "first-party-local",
+      "name": "@shopeasy/node-store",
+      "alias": "libsql",
+      "version": "1.0.0",
+      "sourcePath": "vendor/node-store",
+      "declaredLicense": "UNLICENSED",
+      "rightsStatus": "UNKNOWN",
+      "sourceFiles": [
         {
-          "file": "third-party/texts/libsql-0.5.29/LICENSE",
-          "sha256": "81680d013513cf3003b03b7074948609dfb90dfeca0b8292b3c16e0172a189f4",
-          "label": "LICENSE",
-          "source": {
-            "kind": "installed-package",
-            "path": "LICENSE",
-            "basis": "Captured from installed exact name/version; full installed tarball integrity is not recomputed by the generator."
-          },
-          "installedSource": {
-            "path": "LICENSE",
-            "sha256": "81680d013513cf3003b03b7074948609dfb90dfeca0b8292b3c16e0172a189f4"
-          }
+          "path": "PROVENANCE.md",
+          "sha256": "ede0dcc12569539f25569c1642d5888fe6ec3eb2d4bcab2a8f74f5c01036f7a1"
+        },
+        {
+          "path": "index.js",
+          "sha256": "92d7ee980f17de925d35d0b8bae917762a2b7a5b5fef764440fea1c7ff209324"
+        },
+        {
+          "path": "package.json",
+          "sha256": "c9c4b221258034c5617d084ace4dbe43794d7e27241d90a80770f02a8d83a367"
         }
-      ],
-      "installedNoticeFiles": [
-        "LICENSE"
       ]
     },
     "node_modules/math-intrinsics": {
@@ -3749,33 +3295,6 @@
         "LICENSE"
       ]
     },
-    "node_modules/clsx": {
-      "name": "clsx",
-      "version": "2.1.1",
-      "integrity": "sha512-eYm0QWBtUrBWZWG0d386OGAw16Z995PiOVo2B7bjWSbHedGl5e0ZWaq65kOGgUSNesEIDkB9ISbTg/JK9dhCZA==",
-      "resolved": "https://registry.npmjs.org/clsx/-/clsx-2.1.1.tgz",
-      "optional": false,
-      "declaredLicense": "MIT",
-      "texts": [
-        {
-          "file": "third-party/texts/clsx-2.1.1/license",
-          "sha256": "9a9edad7baae52622bddf3c15b2ef8a33d2c89f2d25408ad13e8a7481c6b0c97",
-          "label": "license",
-          "source": {
-            "kind": "installed-package",
-            "path": "license",
-            "basis": "Captured from the npm installation of the pinned order UI dependency. Installed package name and version matched the lockfile."
-          },
-          "installedSource": {
-            "path": "license",
-            "sha256": "9a9edad7baae52622bddf3c15b2ef8a33d2c89f2d25408ad13e8a7481c6b0c97"
-          }
-        }
-      ],
-      "installedNoticeFiles": [
-        "license"
-      ]
-    },
     "node_modules/csstype": {
       "name": "csstype",
       "version": "3.2.4",
@@ -3911,33 +3430,6 @@
       ],
       "installedNoticeFiles": [
         "LICENSE"
-      ]
-    },
-    "node_modules/tailwind-merge": {
-      "name": "tailwind-merge",
-      "version": "3.7.3",
-      "integrity": "sha512-mso1nJGehpi+6B8vjy21KqSBRiH07O2gTohSaf7TjbNTYRtT8CHqKJ+6IykDEhfE8e1UpKX7Cx5WjL3QI7jbrQ==",
-      "resolved": "https://registry.npmjs.org/tailwind-merge/-/tailwind-merge-3.7.3.tgz",
-      "optional": false,
-      "declaredLicense": "MIT",
-      "texts": [
-        {
-          "file": "third-party/texts/tailwind-merge-3.7.3/LICENSE.md",
-          "sha256": "d4c70c7ce38cea8778f0aed3fc0bef0a9dbd27f13bd8b6773cbd6d37941971e5",
-          "label": "LICENSE.md",
-          "source": {
-            "kind": "installed-package",
-            "path": "LICENSE.md",
-            "basis": "Captured from the npm installation of the pinned order UI dependency. Installed package name and version matched the lockfile."
-          },
-          "installedSource": {
-            "path": "LICENSE.md",
-            "sha256": "d4c70c7ce38cea8778f0aed3fc0bef0a9dbd27f13bd8b6773cbd6d37941971e5"
-          }
-        }
-      ],
-      "installedNoticeFiles": [
-        "LICENSE.md"
       ]
     },
     "node_modules/tailwindcss": {

@@ -6,7 +6,7 @@
   <p><%= customerText(locale==='nl'?'Dit zijn de gegevens die de winkelbeheerder heeft ingevuld.':locale==='ckb'?'ئەمە ئەو زانیارییانەن کە بەڕێوەبەری فرۆشگا تۆماری کردوون.':locale==='ar'?'هذه هي البيانات التي أدخلها مدير المتجر.':'These are the business details provided by the store operator.') %></p>
 </section>
 <section class="container section policy-section">
-  <article class="panel policy-copy business-imprint" aria-label="<%= title %>">
+  <article class="panel policy-copy business-imprint" aria-label="<%= customerText(title) %>">
     <dl class="legal-detail-list">
       <div><dt><%= customerText(locale==='nl'?'Winkelnaam':locale==='ckb'?'ناوی فرۆشگا':locale==='ar'?'اسم المتجر':'Store name') %></dt><dd translate="no" data-no-translate><%= storeName %></dd></div>
       <% if(legalName){ %><div><dt><%= customerText(locale==='nl'?'Juridische naam':locale==='ckb'?'ناوی یاسایی':locale==='ar'?'الاسم القانوني':'Legal business name') %></dt><dd translate="no" data-no-translate><%= legalName %></dd></div><% } %>

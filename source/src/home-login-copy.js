@@ -168,6 +168,7 @@ const copy = {
     "Product highlights": "Producthoogtepunten"
   },
   "fr": {
+    "Our collection": "Notre collection",
     "NEW": "NOUVEAU",
     "Pause animation": "Mettre l’animation en pause",
     "Resume animation": "Reprendre l’animation",

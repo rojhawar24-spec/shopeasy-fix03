@@ -6,7 +6,7 @@ const reviewCopyMap={"en":{"pending":"Pending","approved":"Approved","rejected":
 const reviewCopy=reviewCopyMap[typeof locale==='string'?locale:'en']||reviewCopyMap.en;
 %>
 <%- include('../partials/header',{title:'Review moderation'}) %><%- include('../partials/admin-nav') %>
-<section class="container page-head admin-head"><%- include('../partials/back-button',{fallback:'/admin'}) %><div><span class="eyebrow">CUSTOMER CONTENT</span><h1>Review moderation</h1><p>Only customers with a completed purchase can submit. Read the actual message before approving or rejecting it.</p></div></section>
+<section class="container page-head admin-head"><%- include('../partials/back-button',{fallback:'/admin'}) %><div><span class="eyebrow">CUSTOMER CONTENT</span><h1><%= typeof managerWorkspaceText==='function' && typeof locale==='string' ? managerWorkspaceText(locale,"Review moderation") : "Review moderation" %></h1><p>Only customers with a completed purchase can submit. Read the actual message before approving or rejecting it.</p></div></section>
 <section class="container section manager-engagement-workspace">
   <% if(notice){ %><p class="success-alert" role="status">Review decision saved.</p><% } %>
   <% if(typeof invalid!=='undefined'&&invalid){ %><p class="alert" role="alert">No decision saved. This review may have changed, already been moderated or become unavailable. Review the current content first.</p><% } %>

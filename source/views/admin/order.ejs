@@ -11,7 +11,7 @@
   <%- include('../partials/back-button', { fallback: '/admin/orders' }) %>
   <div>
     <span class="eyebrow">ORDER # <%= order.id %></span>
-    <h1>Customer order.</h1>
+    <h1><%= typeof managerWorkspaceText==='function' && typeof locale==='string' ? managerWorkspaceText(locale,"Customer order.") : "Customer order." %></h1>
     <p>
       <bdi dir="ltr" data-no-translate><%= order.email %></bdi> ·
       <time datetime="<%= order.created_at %>" title="<%= formatDateTimeDisplay(order.created_at, storeTimeZone) %>">

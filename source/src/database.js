@@ -10,18 +10,12 @@ export function localFileForLibsql(url, platform=process.platform) {
   return platform==='win32'?url.replace(/^file:\/\/\/([a-z]:\/)/i,'file:$1'):url;
 }
 
-// The original hosted store retains its existing target. For a separate
-// operator, require both project and pooler pins outside the connection URL.
-// Refuse partial overrides, alternate roles, additional parameters and fragments.
+// A new operator must configure both identifiers. No seller project is a fallback.
 export function matchesStorePooler(endpoint, env) {
   const ref=env.SHOP_SUPABASE_PROJECT_REF;
   const host=env.SHOP_SUPABASE_POOLER_HOST;
   if(endpoint.protocol!=='postgresql:' || endpoint.port!=='6543' || endpoint.pathname!=='/postgres' ||
     !endpoint.password || endpoint.search || endpoint.hash || /[?#]/.test(endpoint.href))return false;
-  if(ref===undefined && host===undefined) {
-    return /^aws-[0-9]+-eu-central-1\.pooler\.supabase\.com$/.test(endpoint.hostname)
-      && endpoint.username==='shopeasy_runtime.vpvxztfqwtczflhxzwuw';
-  }
   return typeof ref==='string' && /^[a-z0-9]{20}$/.test(ref) && typeof host==='string'
     && /^aws-[0-9]+-[a-z]{2}(?:-[a-z]+)+-[0-9]+\.pooler\.supabase\.com$/.test(host)
     && endpoint.hostname===host && endpoint.username==='shopeasy_runtime.'+ref;

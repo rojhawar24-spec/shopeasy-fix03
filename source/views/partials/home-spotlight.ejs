@@ -23,7 +23,7 @@ const autoplay=appearance.motion && interval!=='0';
     <% if(slides.length>1){ %>
     <div class="spotlight-top-actions">
       <span class="spotlight-count" data-spotlight-count aria-hidden="true">01 / <%= String(slides.length).padStart(2,'0') %></span>
-      <% if(autoplay){ %><button class="spotlight-control spotlight-play" type="button" data-spotlight-toggle data-spotlight-controls-ready aria-label="<%= copy.pause %>" hidden><svg data-spotlight-pause-icon viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="7" y="5" width="3" height="14" rx="1"/><rect x="14" y="5" width="3" height="14" rx="1"/></svg><svg data-spotlight-play-icon viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" hidden><path d="m8 5 12 7-12 7z"/></svg></button><% } %>
+      <% if(autoplay){ %><button class="spotlight-control spotlight-play" type="button" data-spotlight-toggle data-spotlight-controls-ready aria-label="<%= copy.pause %>" hidden><svg data-spotlight-pause-icon viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6.6 5H10V19H6.6ZM14 5H17.4V19H14Z" fill="currentColor"/></svg><svg data-spotlight-play-icon viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" hidden><path d="M7.8 5L19.1 12L7.8 19Z"/></svg></button><% } %>
     </div><% } %>
   </div>
   <div class="spotlight-window" data-spotlight-window>
@@ -50,12 +50,12 @@ const autoplay=appearance.motion && interval!=='0';
   </div>
   <% if(slides.length>1){ %>
     <div class="spotlight-controls" data-spotlight-controls hidden>
-      <button class="spotlight-control" type="button" data-spotlight-prev aria-label="<%= copy.previous %>"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></button>
+      <button class="spotlight-control" type="button" data-spotlight-prev aria-label="<%= copy.previous %>"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M15.1 5.4L8.7 12L15.1 18.6"/></svg></button>
       <div class="spotlight-center">
         <div class="spotlight-dots" role="group" aria-label="<%= copy.title %>"><% slides.forEach((_,index)=>{ %><button type="button" class="spotlight-dot" data-spotlight-go="<%= index %>" aria-label="<%= copy.show %> <%= index+1 %> <%= copy.of %> <%= slides.length %>" <% if(index===0){ %>aria-current="true"<% } %>><span aria-hidden="true"></span></button><% }) %></div>
         <div class="spotlight-playback" data-spotlight-status><%= autoplay?state.running:state.manual %></div>
       </div>
-      <button class="spotlight-control" type="button" data-spotlight-next aria-label="<%= copy.next %>"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
+      <button class="spotlight-control" type="button" data-spotlight-next aria-label="<%= copy.next %>"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8.9 5.4L15.3 12L8.9 18.6"/></svg></button>
     </div>
     <% if(autoplay){ %><progress class="spotlight-progress" data-spotlight-progress max="<%= Number(interval)*1000 %>" value="0" aria-hidden="true" hidden></progress><% } %>
     <span class="sr-only" data-spotlight-live aria-live="polite" aria-atomic="true"></span>

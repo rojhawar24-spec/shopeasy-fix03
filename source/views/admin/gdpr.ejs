@@ -2,7 +2,7 @@
 <%- include('../partials/admin-nav') %>
 <section class="container page-head admin-head">
   <%- include('../partials/back-button', { fallback: '/admin' }) %>
-  <div><span class="eyebrow">CUSTOMER DATA REQUESTS</span><h1>GDPR tools</h1><p>Export a customer's stored account/order data or remove a customer account and linked records. Only a signed-in Manager can use these tools.</p></div>
+  <div><span class="eyebrow">CUSTOMER DATA REQUESTS</span><h1><%= typeof managerWorkspaceText==='function' && typeof locale==='string' ? managerWorkspaceText(locale,"GDPR tools") : "GDPR tools" %></h1><p>Export a customer's stored account/order data or remove a customer account and linked records. Only a signed-in Manager can use these tools.</p></div>
 </section>
 <section class="container form-page manager-content-workspace">
   <% const privacyDraft=typeof submittedPrivacyMode==='string'?submittedPrivacyMode:'';

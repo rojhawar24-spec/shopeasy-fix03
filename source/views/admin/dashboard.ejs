@@ -13,7 +13,7 @@
 <% } %>
 <div class="container manager-dashboard-shell">
   <div class="manager-dashboard-content">
-<section class="container page-head admin-head"><div><span class="eyebrow">STORE OVERVIEW</span><h1>Manage your store</h1><p>A clear control centre for setup, products, inventory, customer orders and storefront content.</p></div><div class="quick-links"><a class="btn btn-mint" href="/admin/products/new">+ Add product</a></div></section>
+<section class="container page-head admin-head"><div><span class="eyebrow">STORE OVERVIEW</span><h1><%= typeof managerWorkspaceText==='function' && typeof locale==='string' ? managerWorkspaceText(locale,"Manage your store") : "Manage your store" %></h1><p>A clear control centre for setup, products, inventory, customer orders and storefront content.</p></div><div class="quick-links"><a class="btn btn-mint" href="/admin/products/new">+ Add product</a></div></section>
 <% if(typeof orderControl!=='undefined'&&orderControl&&user?.role==='manager'&&launch?.publicCheckout?.reason!=='preview'){
    const live=launch.publicCheckout.ready;
    const paused=launch.ordersPaused;
@@ -43,12 +43,12 @@
   <h2 id="manager-quick-actions-title"><%= taskText('Common actions') %></h2>
   <div class="manager-quick-grid">
     <% for(const [href,title,description,icon] of [
-      ['/admin/products/new','Add product','Create a product with photos and stock','M12 5v14M5 12h14'],
-      ['/admin/products','Manage products','Find, edit or publish existing products','M4 6h16v14H4zM8 6V3h8v3M4 10h16'],
-      ['/admin/orders','Manage orders','Review customer orders and payments','M6 4h12v16H6zM9 8h6M9 12h6M9 16h4'],
-      ['/admin/categories','Manage categories','Organise your product catalogue','M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z'],
-      ['/admin/branding#homepage-spotlight','Edit homepage','Choose which products appear first','M3 10l9-7 9 7M5 9v12h14V9M10 21v-7h4v7'],
-      ['/admin/appearance','Change design','Change colours, fonts and logo','M12 3a9 9 0 1 0 0 18h2a2 2 0 0 0 1-3.7 2 2 0 0 1 1-3.8h2a3 3 0 0 0 3-3C21 6 17 3 12 3zM7 10h.01M10 6h.01M15 7h.01']
+      ['/admin/products/new','Add product','Create a product with photos and stock','M12 4.2V19.8M4.2 12H19.8'],
+      ['/admin/products','Manage products','Find, edit or publish existing products','M4.6 7.6H19.4L20.45 18.8Q20.7 21.3 18.15 21.3H5.85Q3.3 21.3 3.55 18.8ZM8.25 9V6.6C8.25 1 15.75 1 15.75 6.6V9'],
+      ['/admin/orders','Manage orders','Review customer orders and payments','M4.2 3.6H19.8V20.4H4.2ZM8 8H16M8 12H16M8 16H13'],
+      ['/admin/categories','Manage categories','Organise your product catalogue','M3.3 3.3H10V10H3.3ZM14 3.3H20.7V10H14ZM3.3 14H10V20.7H3.3ZM14 14H20.7V20.7H14Z'],
+      ['/admin/branding#homepage-spotlight','Edit homepage','Choose which products appear first','M2.4 11.4L12 3.4L21.6 11.4M5 10.1V20.7H9.9V14.6H14.1V20.7H19V10.1'],
+      ['/admin/appearance','Change design','Change colours, fonts and logo','M4 5H20V13H4ZM12 13V16H18V21H6V16H12M9 5V9M15 5V8']
     ]){ %><a class="manager-quick-card" href="<%= href %>"><span class="manager-quick-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="<%= icon %>"/></svg></span><span><strong><%= taskText(title) %></strong><small><%= taskText(description) %></small></span><span class="manager-quick-arrow" aria-hidden="true">→</span></a><% } %>
   </div>
 </section>

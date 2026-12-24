@@ -109,7 +109,7 @@ for (const [relative, metadata] of entries) {
   try {
     if (metadata.link) {
       const files = firstPartyLink(relative, metadata, record, lock);
-      lines.push('Component status: FIRST-PARTY LOCAL REPLACEMENT — not the registry package or its ISC license.', 'Source identity and all shipped local-file SHA-256 hashes: verified.', 'Existing first-party grant/ownership: UNKNOWN. Private/UNLICENSED; root LICENSE.txt remains draft-only.', ...files.map(file => `Local source: ${record.sourcePath}/${file.path}; SHA-256: ${file.sha256}`), 'This row records provenance and an open first-party rights gate; it is not an external license grant.', '');
+      lines.push('Component status: FIRST-PARTY LOCAL REPLACEMENT — not the registry package.', 'Source identity and all shipped local-file SHA-256 hashes: verified.', 'Existing first-party grant/ownership: UNKNOWN. Private/UNLICENSED; see RIGHTS-CLEARANCE-REGISTER.md.', ...files.map(file => `Local source: ${record.sourcePath}/${file.path}; SHA-256: ${file.sha256}`), 'This row records provenance and an open first-party rights gate; it is not an external license grant.', '');
       firstParty++;
       continue;
     }
@@ -177,7 +177,7 @@ lines.push('='.repeat(78), 'GENERATION SUMMARY', `Lockfile package entries: ${en
 if (absentOptional.length) lines.push('', 'OPTIONAL PACKAGES ABSENT ON THIS PLATFORM — INCLUDED ABOVE:', ...absentOptional.map(entry => `- ${entry}`));
 if (unresolved.length) lines.push('', 'UNRESOLVED ITEMS — DO NOT TREAT THIS NOTICE BUNDLE AS COMPLETE:', ...unresolved.map(entry => `- ${entry}`));
 if (review.length) lines.push('', 'NATIVE REVIEW GATES — COMPANION LICENSE CAPTURE IS NOT A FULL EMBEDDED-COMPONENT AUDIT:', ...review.map(entry => `- ${entry}`));
-lines.push('', 'First-party source, branding, illustrations, generated imagery and contract rights remain subject to RIGHTS-CLEARANCE-REGISTER.md. The draft LICENSE.txt grants no rights.');
+lines.push('', 'First-party source, branding, illustrations, generated imagery and contract rights remain subject to RIGHTS-CLEARANCE-REGISTER.md. See the seller and buyer agreement for permitted uses.');
 fs.writeFileSync(output, `${lines.join('\n')}\n`, 'utf8');
 console.log(`Wrote ${path.relative(root, output)}`);
 console.log(`Package entries: ${entries.length}; first-party links (rights UNKNOWN): ${firstParty}; entries with texts: ${covered}; texts copied: ${captured}; optional absent: ${absentOptional.length}; unresolved: ${unresolved.length}; native review gates: ${review.length}`);

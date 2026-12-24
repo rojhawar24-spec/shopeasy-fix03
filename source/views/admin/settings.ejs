@@ -11,7 +11,7 @@
 <section class="container page-head admin-head">
   <%- include('../partials/back-button', { fallback: '/admin' }) %>
   <% if(showOpening){ %><div data-no-translate><h1><%= orderControl.enable %></h1></div><% }else{ %>
-  <div><span class="eyebrow">SETUP & INTEGRATIONS</span><h1>Store settings</h1><% if(typeof salesSetup==='undefined'||!salesSetup){ %><p>Manage your market, business details, delivery, payment information and customer policies in one place. You can save these settings before adding products or buying stock. Incomplete launch requirements only keep checkout closed.</p><% } %></div>
+  <div><span class="eyebrow">SETUP & INTEGRATIONS</span><h1><%= typeof managerWorkspaceText==='function' && typeof locale==='string' ? managerWorkspaceText(locale,"Store settings") : "Store settings" %></h1><% if(typeof salesSetup==='undefined'||!salesSetup){ %><p>Manage your market, business details, delivery, payment information and customer policies in one place. You can save these settings before adding products or buying stock. Incomplete launch requirements only keep checkout closed.</p><% } %></div>
 <% } %>
   <% if(!showOpening&&canOpenHere){ %>
     <a class="btn btn-mint" data-open-settings data-no-translate href="<%= firstExample?'#saved-'+firstExample:'#sales-checklist' %>"><%= firstExample?salesSetup.complete:orderControl.enable %> →</a>

@@ -4,7 +4,7 @@ const formCoupon=draft||{id:editCoupon?.id||null,code:editCoupon?.code||'',type:
 const countActive=coupons.filter(c=>c.displayStatus==='active').length;
 %>
 <%- include('../partials/header',{title:'Coupons'}) %><%- include('../partials/admin-nav') %>
-<section class="container page-head admin-head"><%- include('../partials/back-button',{fallback:'/admin'}) %><div><span class="eyebrow">PROMOTIONS</span><h1>Discounts</h1><p>Create a coupon that a customer enters at checkout. For a sale price on a particular product, edit that product instead.</p></div><a class="btn btn-light" href="/admin/products">Product discounts →</a></section>
+<section class="container page-head admin-head"><%- include('../partials/back-button',{fallback:'/admin'}) %><div><span class="eyebrow">PROMOTIONS</span><h1><%= typeof managerWorkspaceText==='function' && typeof locale==='string' ? managerWorkspaceText(locale,"Discounts") : "Discounts" %></h1><p>Create a coupon that a customer enters at checkout. For a sale price on a particular product, edit that product instead.</p></div><a class="btn btn-light" href="/admin/products">Product discounts →</a></section>
 <section class="container section manager-promotion-workspace">
   <div class="manager-promotion-layout">
     <form id="coupon-editor" class="panel form-stack manager-promotion-editor" method="post" action="/admin/coupons/save" data-coupon-currency="<%= currency %>" data-refresh-csrf>

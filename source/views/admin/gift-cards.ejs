@@ -7,7 +7,7 @@ const giftIssueCopy=giftIssueCopyMap[typeof locale==='string'?locale:'en']||gift
 const cardEmpty=({en:'No gift cards have been issued yet.',nl:'Er zijn nog geen cadeaubonnen uitgegeven.',fr:'Aucune carte cadeau n’a encore été émise.',ar:'لم يتم إصدار أي بطاقات هدايا بعد.',ckb:'هێشتا هیچ کارتی دیاری دەرنەکراوە.',kmr:'هێشتا هیچ کارتێ دیاری نەهاتیە دەرکرن.'})[locale]||'No gift cards have been issued yet.';
 %>
 <%- include('../partials/header',{title:'Gift cards'}) %><%- include('../partials/admin-nav') %>
-<section class="container page-head admin-head"><%- include('../partials/back-button',{fallback:'/admin'}) %><div><span class="eyebrow">STORED VALUE</span><h1>Gift cards</h1><p>Issue prepaid store credit, check balances and return eligible gift-card payments. Gift cards pay for the full order; mixed payment is not supported.</p></div></section>
+<section class="container page-head admin-head"><%- include('../partials/back-button',{fallback:'/admin'}) %><div><span class="eyebrow">STORED VALUE</span><h1><%= typeof managerWorkspaceText==='function' && typeof locale==='string' ? managerWorkspaceText(locale,"Gift cards") : "Gift cards" %></h1><p>Issue prepaid store credit, check balances and return eligible gift-card payments. Gift cards pay for the full order; mixed payment is not supported.</p></div></section>
 <section class="container section manager-engagement-workspace">
   <% if(error){ %><div role="alert" class="alert"><%= error %></div><% } %>
   <% if(refunded){ %><div role="status" class="success-alert">Gift-card credit returned. Review the ledger.</div><% } %>

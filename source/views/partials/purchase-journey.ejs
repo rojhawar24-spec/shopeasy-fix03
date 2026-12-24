@@ -1,6 +1,7 @@
 <%
   const pStage = (typeof journeyStage==='string' && ['cart','checkout','confirmation'].includes(journeyStage)) ? journeyStage : 'cart';
   const pLabels = {
+    kmr:['سەبەتا تە','پێزانین و پارەدان','پشتڕاستکرنا داواکاریێ'],
     en:['Your bag','Details & payment','Order confirmation'],
     nl:['Winkelmandje','Gegevens & betaling','Bestelbevestiging'],
     fr:['Votre panier','Livraison & paiement','Confirmation'],
@@ -11,11 +12,11 @@
   const pCurrent=pSteps.indexOf(pStage);
   const pText=pLabels[locale]||pLabels.en;
 %>
-<nav class="purchase-journey container purchase-journey-studio" aria-label="<%= locale==='nl'?'Voortgang van je bestelling':locale==='fr'?'Étapes de commande':locale==='ckb'?'قۆناغەکانی داواکاری':locale==='ar'?'خطوات الطلب':'Order progress' %>">
+<nav class="purchase-journey container purchase-journey-studio" aria-label="<%= locale==='nl'?'Voortgang van je bestelling':locale==='fr'?'Étapes de commande':locale==='ckb'?'قۆناغەکانی داواکاری':locale==='ar'?'خطوات الطلب':locale==='kmr'?'قۆناغێن داواکاریێ':'Order progress' %>">
   <ol class="purchase-journey-list">
     <% pSteps.forEach((step,index)=>{const isCurrent=index===pCurrent;const isPast=index<pCurrent; %>
       <li class="purchase-journey-item <%= isCurrent?'is-current':isPast?'is-complete':'' %>" <%- isCurrent?'aria-current="step"':'' %>>
-        <span class="purchase-journey-number" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><% if(isPast){ %><path d="m5 12 4 4 10-10"/><% } else if(index===0){ %><path d="M5 8h14l1 13H4L5 8Z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/><% } else if(index===1){ %><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 10h18M7 15h4"/><% } else { %><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/><% } %></svg></span>
+        <span class="purchase-journey-number" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><% if(isPast){ %><path d="M4.2 12.1L9.7 17.3L19.8 6.9"/><% } else if(index===0){ %><path d="M4.6 7.6H19.4L20.45 18.8Q20.7 21.3 18.15 21.3H5.85Q3.3 21.3 3.55 18.8ZM8.25 9V6.6C8.25 1 15.75 1 15.75 6.6V9"/><% } else if(index===1){ %><path d="M4 5.2H20Q21.6 5.2 21.6 7V17Q21.6 18.8 20 18.8H4Q2.4 18.8 2.4 17V7Q2.4 5.2 4 5.2ZM2.6 9.4H21.4M6.4 14.8H9.9M13.2 14.8H14"/><% } else { %><path d="M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0ZM7.5 12L11 15.3L16.5 9.2"/><% } %></svg></span>
         <span class="purchase-journey-copy"><small aria-hidden="true"><%= String(index+1).padStart(2,'0') %> / 03</small>
         <% if(isPast && step==='cart'){ %><a href="/cart"><%= pText[index] %></a><% } else { %><span><%= pText[index] %></span><% } %></span>
       </li>

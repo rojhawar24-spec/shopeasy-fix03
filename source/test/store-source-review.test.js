@@ -22,6 +22,10 @@ test('public notices reproduce pinned upstream texts and new license types requi
   const {packages}=JSON.parse(read('package-lock.json'));
   for(const [path,pkg] of Object.entries(packages)){
     if(!path.startsWith('node_modules/'))continue;
+    if(path==='node_modules/libsql'){
+      assert.ok(pkg.link && pkg.resolved==='vendor/node-store');
+      continue;
+    }
     if(path==='node_modules/promise-limit'){
       assert.ok(pkg.link && pkg.resolved==='vendor/promise-limit');
       continue;

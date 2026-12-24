@@ -7,7 +7,7 @@ const selected=choices.filter(p=>Number(p.active)===1);
 const savedProduct=id=>choices.find(p=>String(p.id)===String(id));
 %>
 <%- include('../partials/header',{title:'Bundle promotions'}) %><%- include('../partials/admin-nav') %>
-<section class="container page-head admin-head"><div><span class="eyebrow">STORE PROMOTIONS</span><h1>Bundle offers</h1><p>Choose two products. When a customer buys one of each, the discount applies to the cheaper eligible item.</p></div><a class="btn btn-light" href="/admin/coupons">Coupon codes →</a></section>
+<section class="container page-head admin-head"><div><span class="eyebrow">STORE PROMOTIONS</span><h1><%= typeof managerWorkspaceText==='function' && typeof locale==='string' ? managerWorkspaceText(locale,"Bundle offers") : "Bundle offers" %></h1><p>Choose two products. When a customer buys one of each, the discount applies to the cheaper eligible item.</p></div><a class="btn btn-light" href="/admin/coupons">Coupon codes →</a></section>
 <section class="container form-page manager-promotion-workspace"><div class="panel form-stack">
   <% if(error){ %><div role="alert" class="alert" tabindex="-1" data-promotion-error><%= error %></div><% } %>
   <% if(saved){ %><div role="status" class="success-alert">Bundle settings saved.</div><% } %>

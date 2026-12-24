@@ -1,7 +1,8 @@
-import { clsx, type ClassValue } from "clsx"
-import { extendTailwindMerge } from "tailwind-merge"
-
-const merge = extendTailwindMerge({ prefix: "es" })
-export function cn(...values: ClassValue[]) {
-  return merge(clsx(values))
+// Fixed design classes only. No CSS string parser or external merge library.
+export function cn(...tokens: Array<string | false | undefined>): string {
+  const values = new Set<string>()
+  for (const token of tokens) if (token) {
+    for (const value of token.split(/\s+/)) if (value) values.add(value)
+  }
+  return [...values].join(' ')
 }

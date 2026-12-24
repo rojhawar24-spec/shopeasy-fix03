@@ -6,7 +6,7 @@
   <%- include('../partials/back-button', { fallback: '/admin' }) %>
   <div>
     <span class="eyebrow">CATALOG</span>
-    <h1>Products</h1>
+    <h1><%= typeof managerWorkspaceText==='function' && typeof locale==='string' ? managerWorkspaceText(locale,"Products") : "Products" %></h1>
     <p>Manage product details, prices, stock and visibility.</p>
   </div>
 

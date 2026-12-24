@@ -19,7 +19,7 @@ for (const file of parsed.fileNames) {
   if (file.endsWith('/demo.tsx')) continue;
   const source = program.getSourceFile(file);
   if (program.emit(source).emitSkipped) throw new Error('Failed to build ' + file);
-  for (const token of source.text.match(/es:[\w.\[\]%-]+/g) || []) (file.endsWith('/fashion-video-marquee.tsx') ? stories : candidates).add(token);
+  for (const token of source.text.match(/es:[\w.\[\]%-]+/g) || []) (file.endsWith('/store-reel.tsx') ? stories : candidates).add(token);
 }
 const compiler = await compile(readFileSync(root + 'styles/order-ui.css', 'utf8'));
 const target = root + 'public/css/customer-11d.css';

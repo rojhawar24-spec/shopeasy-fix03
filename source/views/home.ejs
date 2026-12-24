@@ -14,9 +14,9 @@
       <a class="v17-text-action" href="<%= newProducts && newProducts.length ? '#new-arrivals' : '#featured' %>"><%= newProducts&&newProducts.length?({nl:'Nieuw binnen',ckb:'تازە گەیشتووەکان',ar:'وصل حديثًا',kmr:'نوی گەهشتی',fr:'Nouveautés'}[locale]||'New arrivals'):pageText(locale === 'ar' ? 'اكتشف المنتجات' : locale === 'ckb' ? 'بەرهەمەکان ببینە' : locale === 'nl' ? 'Bekijk producten' : 'Discover products') %><span aria-hidden="true">↓</span></a>
     </div>
     <div class="v17-assurances" role="group" aria-label="<%= pageText('Store benefits') %>">
-      <span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m4 10 4 4 8-8"/></svg><%= pageText(locale==='ar'?'أسعار واضحة':locale==='ckb'?'نرخی ڕوون':'Clear prices') %></span>
-      <span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 6h14v10H3zM6 6V4h8v2M6 10h8"/></svg><%= browsingOnly?estimate.compareLabel:pageText(locale==='ar'?'الدفع عند الاستلام':locale==='ckb'?'پارەدان لە کاتی گەیاندن':'Cash on delivery') %></span>
-      <span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 10a7 7 0 1 0 2-5M3 3v4h4M10 6v4l3 2"/></svg><%= browsingOnly?estimate.deliveryLabel:pageText(locale==='ar'?'طلب سهل':locale==='ckb'?'داواکاریی ئاسان':'An easy order') %></span>
+      <span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.4 10.2L8.1 14.8L16.6 5.6"/></svg><%= pageText(locale==='ar'?'أسعار واضحة':locale==='ckb'?'نرخی ڕوون':'Clear prices') %></span>
+      <span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2.8 6.5H17.2V16H2.8ZM5.8 6V3.8H14.2V6M3 10H17M6 13H8"/></svg><%= browsingOnly?estimate.compareLabel:pageText(locale==='ar'?'الدفع عند الاستلام':locale==='ckb'?'پارەدان لە کاتی گەیاندن':'Cash on delivery') %></span>
+      <span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.4 7.1C7.2 -1.3 20.3 4.4 16.3 13C13.6 18.8 5.4 18.3 3.4 12.6M3.1 3.5V7.7H7M10 6V10L13 12"/></svg><%= browsingOnly?estimate.deliveryLabel:pageText(locale==='ar'?'طلب سهل':locale==='ckb'?'داواکاریی ئاسان':'An easy order') %></span>
     </div>
   </div>
   <div class="v17-home-visual spotlight-stage" role="group" aria-label="<%= pageText('Store catalogue spotlight') %>">
@@ -48,7 +48,7 @@
   </div>
 </section>
 <% if (newProducts && newProducts.length) { const animateArrivals=Boolean(appearance.motion && newProducts.length>1); const staticArrivalGrid=!appearance.motion && newProducts.length>1; const arrivalTextDir=['ckb','kmr','ar'].includes(locale)?'rtl':'ltr'; %>
-<section id="new-arrivals" class="container section new-arrivals-section"><div class="section-head"><div><span class="eyebrow"><%= pageText('JUST ADDED') %></span><h2><%= pageText('New in the shop') %></h2></div><a class="text-link" href="/shop?sort=newest"><%= pageText('See all products →') %></a></div><% if(animateArrivals){ %><label class="arrival-pause" title="<%= pageText('Pause animation') %>"><input type="checkbox" data-arrival-pause data-pause-label="<%= pageText('Pause animation') %>" data-resume-label="<%= pageText('Resume animation') %>" aria-label="<%= pageText('Pause animation') %>"><span class="arrival-pause-face" aria-hidden="true"><svg class="arrival-pause-symbol" viewBox="0 0 20 20" width="16" height="16" fill="currentColor"><rect x="5" y="4" width="3" height="12" rx="1"/><rect x="12" y="4" width="3" height="12" rx="1"/></svg><svg class="arrival-play-symbol" viewBox="0 0 20 20" width="16" height="16" fill="currentColor"><path d="M6 4.5v11l10-5.5z"/></svg></span></label><% } %>
+<section id="new-arrivals" class="container section new-arrivals-section"><div class="section-head"><div><span class="eyebrow"><%= pageText('JUST ADDED') %></span><h2><%= pageText('New in the shop') %></h2></div><a class="text-link" href="/shop?sort=newest"><%= pageText('See all products →') %></a></div><% if(animateArrivals){ %><label class="arrival-pause" title="<%= pageText('Pause animation') %>"><input type="checkbox" data-arrival-pause data-pause-label="<%= pageText('Pause animation') %>" data-resume-label="<%= pageText('Resume animation') %>" aria-label="<%= pageText('Pause animation') %>"><span class="arrival-pause-face" aria-hidden="true"><svg class="arrival-pause-symbol" viewBox="0 0 20 20" width="16" height="16" fill="currentColor"><path d="M5.2 4H8V16H5.2ZM12 4H14.8V16H12Z" fill="currentColor"/></svg><svg class="arrival-play-symbol" viewBox="0 0 20 20" width="16" height="16" fill="currentColor"><path d="M6.4 4.3L15.6 10L6.4 15.7Z"/></svg></span></label><% } %>
 <div class="arrival-ribbon<%= newProducts.length===1?' is-single':'' %>" data-arrival-count="<%= newProducts.length %>" dir="ltr">
 <% if(!staticArrivalGrid){ %><div class="arrival-ribbon-track"><% } %>
 <% for(let copy=0;copy<(animateArrivals?2:1);copy++){ %>
@@ -82,14 +82,14 @@
     </div>
     <div class="rail-info">
       <% if(newProducts.length>1){ %>
-      <button type="button" class="rail-round rail-back" data-rail-back aria-label="<%= railCopy[0] %>"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 5l-7 7 7 7"/></svg></button>
+      <button type="button" class="rail-round rail-back" data-rail-back aria-label="<%= railCopy[0] %>"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.1 5.4L8.7 12L15.1 18.6"/></svg></button>
       <% } %>
       <div class="rail-focus" aria-live="off" aria-atomic="true">
         <a class="rail-link" dir="auto"></a>
         <span class="rail-amount"><bdi></bdi><small dir="ltr"></small></span>
       </div>
       <% if(newProducts.length>1){ %>
-      <button type="button" class="rail-round rail-forward" data-rail-forward aria-label="<%= railCopy[1] %>"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 5l7 7-7 7"/></svg></button>
+      <button type="button" class="rail-round rail-forward" data-rail-forward aria-label="<%= railCopy[1] %>"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.9 5.4L15.3 12L8.9 18.6"/></svg></button>
       <% } %>
     </div>
     <p id="rail-hint"><%= railCopy[5] %></p>
@@ -97,12 +97,12 @@
       <div class="rail-dots"></div>
     <% if(animateArrivals){ %>
     <button class="rail-round rail-play" data-rail-play type="button" aria-label="<%= pageText('Pause animation') %>" data-start="<%= pageText('Resume animation') %>" data-stop="<%= pageText('Pause animation') %>">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6v12m6-12v12"/><path d="M7 5l11 7-11 7z"/></svg>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.3 5.8V18.2M15.7 5.8V18.2"/><path d="M7.8 5L19.1 12L7.8 19Z"/></svg>
     </button>
     <% } %>
     </div>
     <dialog class="rail-detail" aria-labelledby="rail-product" data-photo="<%= railCopy[4] %>">
-      <button type="button" class="rail-round rail-close" data-rail-close autofocus aria-label="<%= railCopy[3] %>"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M6 18L18 6"/></svg></button>
+      <button type="button" class="rail-round rail-close" data-rail-close autofocus aria-label="<%= railCopy[3] %>"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 5.5L18.5 18.5M18.5 5.5L5.5 18.5"/></svg></button>
       <div class="rail-studio"><img alt="" width="800" height="800" data-fallback-src="/assets/product-placeholder.svg"></div>
       <div class="rail-thumbs"></div>
       <h3 id="rail-product" dir="auto"></h3>
@@ -117,17 +117,16 @@
     <span class="rail-swing" aria-hidden="true">
       <span class="rail-turn">
         <svg viewBox="0 0 200 59" class="rail-hook" fill="none" stroke-linecap="round">
-          <path d="M100 38V0a8 8 0 1 1 14 5" stroke="#484e4c" stroke-width="4"/>
-          <path d="M99 38V0a8 8 0 1 1 14 5" stroke="#dfe4df" stroke-width="2"/>
-          <path d="M31 52Q70 38 94 32Q100 30 106 32Q130 38 169 52" stroke="#724426" stroke-width="11"/>
-          <path d="M31 51Q70 37 94 31Q100 29 106 31Q130 37 169 51" stroke="#c18350" stroke-width="10"/>
-          <path d="M31 49Q70 35 94 29Q100 27 106 29Q130 35 169 49" stroke="#f8c892" stroke-width="5"/>
-          <path d="M32 48Q75 33 94 28Q100 26 106 28Q128 34 167 48" stroke="#ffe0b6" stroke-width="1.6"/>
+          <path d="M100 32V16C100 9 109 11 109 4C109 -6 92 -6 92 5" stroke="#424c48" stroke-width="5"/>
+          <path d="M99 31V16C99 9 108 11 108 4C108 -6 91 -6 91 5" stroke="#e1e6e1" stroke-width="2"/>
+          <path d="M29 52C51 46 86 31 100 31S149 46 171 52" stroke="#6b422d" stroke-width="12"/>
+          <path d="M29 50C51 44 86 29 100 29S149 44 171 50" stroke="#be8055" stroke-width="9"/>
+          <path d="M30 47C52 41 86 26 100 26S148 41 170 47" stroke="#fdd7a9" stroke-width="2"/>
         </svg>
         <span class="rail-print">
           <img alt="" width="800" height="800" draggable="false" loading="lazy" decoding="async" data-fallback-src="/assets/product-placeholder.svg">
           <span class="rail-zoom">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.8"/><path d="m16 16 4.5 4.5M7.5 10.5h6M10.5 7.5v6"/></svg>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M17 10C17 19.3 3 19.3 3 10S17 .7 17 10ZM15.2 15.2L21 21M7 10H13M10 7V13"/></svg>
           </span>
         </span>
       </span>
@@ -166,8 +165,8 @@ const categoryLabels=({
   </div>
       <% if(homeRoots.length>1){ %>
       <div class="home-category-controls" data-home-category-controls hidden>
-        <button type="button" class="home-category-arrow" data-home-category-left aria-controls="home-category-rail" aria-label="<%= categoryLabels.left %>" title="<%= categoryLabels.left %>" aria-disabled="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></button>
-        <button type="button" class="home-category-arrow" data-home-category-right aria-controls="home-category-rail" aria-label="<%= categoryLabels.right %>" title="<%= categoryLabels.right %>" aria-disabled="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
+        <button type="button" class="home-category-arrow" data-home-category-left aria-controls="home-category-rail" aria-label="<%= categoryLabels.left %>" title="<%= categoryLabels.left %>" aria-disabled="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15.1 5.4L8.7 12L15.1 18.6"/></svg></button>
+        <button type="button" class="home-category-arrow" data-home-category-right aria-controls="home-category-rail" aria-label="<%= categoryLabels.right %>" title="<%= categoryLabels.right %>" aria-disabled="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.9 5.4L15.3 12L8.9 18.6"/></svg></button>
       </div>
       <% } %>
   </div>
@@ -178,10 +177,10 @@ const categoryLabels=({
 <% } %>
 <% if(!browsingOnly){ %>
 <section class="container shop-service-strip" aria-label="<%= pageText(locale==='ckb'?'زانیاریی کڕین':locale==='ar'?'معلومات التسوق':locale==='nl'?'Winkelen':'Shopping information') %>">
-  <div class="service-item"><span class="service-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg></span><div class="service-copy"><strong><%= pageText(locale==='ckb'?'گەڕانی ئاسان':locale==='ar'?'اكتشاف سهل':locale==='nl'?'Eenvoudig zoeken':'Easy discovery') %></strong><span><%= pageText(locale==='ckb'?'بەپێی ناو یان پۆل بگەڕێ.':locale==='ar'?'ابحث بالاسم أو تصفّح الفئات.':locale==='nl'?'Zoek op naam of bekijk de categorieën.':'Search by name or browse categories.') %></span></div></div>
-  <div class="service-item"><span class="service-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3h8l10 10-8 8L3 11Z"/><circle cx="7.5" cy="7.5" r="1"/></svg></span><div class="service-copy"><strong><%= pageText(locale==='ckb'?'نرخی ڕوون':locale==='ar'?'أسعار واضحة':locale==='nl'?'Duidelijke prijzen':'Clear pricing') %></strong><span><%= pageText(locale==='ckb'?'پێش داواکردن نرخەکە ببینە.':locale==='ar'?'راجع السعر قبل الطلب.':locale==='nl'?'Bekijk de prijs voordat je bestelt.':'Review the price before ordering.') %></span></div></div>
-  <div class="service-item"><span class="service-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 9h18M7 15h3m4 0h3"/></svg></span><div class="service-copy"><strong><%= pageText(locale==='ckb'?'پارەدان لە کاتی گەیاندن':locale==='ar'?'الدفع عند الاستلام':locale==='nl'?'Betalen bij levering':'Cash on delivery') %></strong><span><%= pageText(locale==='ckb'?'کاتێک داواکارییەکەت گەیشت پارە بدە.':locale==='ar'?'ادفع عند وصول طلبك.':locale==='nl'?'Betaal wanneer je bestelling aankomt.':'Pay when your order arrives.') %></span></div></div>
-  <a class="service-item service-link" href="/shipping-returns"><span class="service-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4 6v6c0 5 8 9 8 9s8-4 8-9V6Z"/><path d="m9 12 2 2 4-4"/></svg></span><div class="service-copy"><strong><%= pageText(locale==='ckb'?'سیاسەتی ڕوون':locale==='ar'?'سياسات واضحة':locale==='nl'?'Duidelijke voorwaarden':'Clear policies') %></strong><span><%= pageText(locale==='ckb'?'زانیاری گەیاندن و گەڕاندنەوە بخوێنەوە.':locale==='ar'?'راجع معلومات الشحن والإرجاع.':locale==='nl'?'Lees de informatie over verzending en retouren.':'Read shipping and return details before ordering.') %></span></div></a>
+  <div class="service-item"><span class="service-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M17 10C17 19.3 3 19.3 3 10S17 .7 17 10ZM15.2 15.2L21 21"/></svg></span><div class="service-copy"><strong><%= pageText(locale==='ckb'?'گەڕانی ئاسان':locale==='ar'?'اكتشاف سهل':locale==='nl'?'Eenvoudig zoeken':'Easy discovery') %></strong><span><%= pageText(locale==='ckb'?'بەپێی ناو یان پۆل بگەڕێ.':locale==='ar'?'ابحث بالاسم أو تصفّح الفئات.':locale==='nl'?'Zoek op naam of bekijk de categorieën.':'Search by name or browse categories.') %></span></div></div>
+  <div class="service-item"><span class="service-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4H11.4L21 13.6L13.6 21L3 10.4ZM7 7.7H7.3"/></svg></span><div class="service-copy"><strong><%= pageText(locale==='ckb'?'نرخی ڕوون':locale==='ar'?'أسعار واضحة':locale==='nl'?'Duidelijke prijzen':'Clear pricing') %></strong><span><%= pageText(locale==='ckb'?'پێش داواکردن نرخەکە ببینە.':locale==='ar'?'راجع السعر قبل الطلب.':locale==='nl'?'Bekijk de prijs voordat je bestelt.':'Review the price before ordering.') %></span></div></div>
+  <div class="service-item"><span class="service-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.2H20Q21.6 5.2 21.6 7V17Q21.6 18.8 20 18.8H4Q2.4 18.8 2.4 17V7Q2.4 5.2 4 5.2ZM2.6 9.4H21.4M6.4 14.8H9.9M13.2 14.8H14"/></svg></span><div class="service-copy"><strong><%= pageText(locale==='ckb'?'پارەدان لە کاتی گەیاندن':locale==='ar'?'الدفع عند الاستلام':locale==='nl'?'Betalen bij levering':'Cash on delivery') %></strong><span><%= pageText(locale==='ckb'?'کاتێک داواکارییەکەت گەیشت پارە بدە.':locale==='ar'?'ادفع عند وصول طلبك.':locale==='nl'?'Betaal wanneer je bestelling aankomt.':'Pay when your order arrives.') %></span></div></div>
+  <a class="service-item service-link" href="/shipping-returns"><span class="service-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5L20.4 6V11Q20.4 17.3 12 21.5Q3.6 17.3 3.6 11V6ZM8.1 11.5L11 14.4L16.2 9"/></svg></span><div class="service-copy"><strong><%= pageText(locale==='ckb'?'سیاسەتی ڕوون':locale==='ar'?'سياسات واضحة':locale==='nl'?'Duidelijke voorwaarden':'Clear policies') %></strong><span><%= pageText(locale==='ckb'?'زانیاری گەیاندن و گەڕاندنەوە بخوێنەوە.':locale==='ar'?'راجع معلومات الشحن والإرجاع.':locale==='nl'?'Lees de informatie over verzending en retouren.':'Read shipping and return details before ordering.') %></span></div></a>
 </section>
 <% } %>
 <%- include('partials/footer') %>

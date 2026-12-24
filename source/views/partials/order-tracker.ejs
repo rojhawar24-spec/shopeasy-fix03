@@ -21,7 +21,7 @@
 %>
 <section id="tracking" class="parcel-track" aria-labelledby="parcel-title" data-order-state="<%= order.status %>">
   <header><h2 id="parcel-title"><%= t[0] %></h2>
-  <% if(next.length){ %><a class="parcel-refresh" href="<%= statusUrl %>" aria-label="<%= t[12] %>" title="<%= t[12] %>"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 5v6h-6M4 19v-6h6M20 10a8.2 8.2 0 0 0-15-3M4 14a8.2 8.2 0 0 0 15 3"/></svg></a><% } %></header>
+  <% if(next.length){ %><a class="parcel-refresh" href="<%= statusUrl %>" aria-label="<%= t[12] %>" title="<%= t[12] %>"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10Q7 .2 16.6 5L20 8M20 3V8H15M20 14Q17 23.8 7.4 19L4 16M4 21V16H9"/></svg></a><% } %></header>
   <%- renderOrderTracking([
     ...history.map(({state,at})=>({
       state, name:labels[state], isCompleted:true, dateTime:at,

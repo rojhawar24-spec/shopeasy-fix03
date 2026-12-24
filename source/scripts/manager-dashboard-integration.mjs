@@ -689,9 +689,22 @@ async function main() {
     imageUrl: '',
     active: 'on'
   })) productForm.set(key,value);
-  // Use the genuine 640x640 PNG fixture. A 12-byte PNG signature was never
-  // a valid image, and the upload validator correctly rejects it as HTTP 400.
-  const smokePng = await fs.readFile(new URL('../test/fixtures/r19-sample.png',import.meta.url));
+  // Generate a 640 x 640 RGB test pattern in memory. No customer or stock image.
+  const {crc32,deflateSync}=await import('node:zlib');
+  const u32=n=>{const out=Buffer.alloc(4);out.writeUInt32BE(n);return out;};
+  function block(type,data){
+    const payload=Buffer.concat([Buffer.from(type,'ascii'),data]);
+    return Buffer.concat([u32(data.length),payload,u32(crc32(payload))]);
+  }
+  const header=Buffer.concat([u32(640),u32(640),Buffer.from([8,2,0,0,0])]);
+  const pixels=Buffer.alloc(640*1921);
+  for(let y=0;y<640;y++)for(let x=0;x<640;x++){
+    const idx=y*1921+1+x*3;
+    pixels[idx]=x%256;
+    pixels[idx+1]=y%256;
+    pixels[idx+2]=96;
+  }
+  const smokePng=Buffer.concat([Buffer.from('89504e470d0a1a0a','hex'),block('IHDR',header),block('IDAT',deflateSync(pixels)),block('IEND',Buffer.alloc(0))]);
   productForm.set('image',new Blob([smokePng],{type:'image/png'}),'smoke.png');
   const invalidProductForm = new FormData();
   for (const [key,value] of productForm.entries()) invalidProductForm.append(key,value);

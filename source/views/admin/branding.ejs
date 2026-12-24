@@ -11,7 +11,7 @@
 }; const brandingNav=brandingCopy[locale]||brandingCopy.en; const initialBrandLanguage=branding.locales.find(item=>item.code===locale)||branding.locales[0]; %>
 <section class="container page-head admin-head">
   <%- include('../partials/back-button', { fallback: '/admin' }) %>
-  <div><span class="eyebrow">YOUR SHOP, YOUR BRAND</span><h1>Storefront appearance.</h1><p>Change the shop name and the homepage message customers see. Enter each language separately so every translation is reviewed; Sorani, Arabic and Badini (when enabled) use right-to-left layout.</p></div>
+  <div><span class="eyebrow">YOUR SHOP, YOUR BRAND</span><h1><%= typeof managerWorkspaceText==='function' && typeof locale==='string' ? managerWorkspaceText(locale,"Storefront appearance.") : "Storefront appearance." %></h1><p>Change the shop name and the homepage message customers see. Enter each language separately so every translation is reviewed; Sorani, Arabic and Badini (when enabled) use right-to-left layout.</p></div>
   <a class="btn btn-light" href="/" target="_blank" rel="noopener noreferrer">Preview store ↗</a>
 </section>
 <section class="container form-page">

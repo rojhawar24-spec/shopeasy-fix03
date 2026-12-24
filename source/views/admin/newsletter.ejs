@@ -5,7 +5,7 @@ const newsletterCopyMap={"en":["Save campaign (do not send)","Only confirmed sub
 const newsletterCopy=newsletterCopyMap[typeof locale==='string'?locale:'en']||newsletterCopyMap.en;
 %>
 <%- include('../partials/header',{title:'Newsletter'}) %><%- include('../partials/admin-nav') %>
-<section class="container page-head admin-head"><%- include('../partials/back-button',{fallback:'/admin'}) %><div><span class="eyebrow">CONSENT-BASED EMAIL</span><h1>Newsletter campaigns</h1><p>Write and save campaigns separately from sending. Only confirmed subscribers are eligible.</p></div><a href="/admin/appearance" class="btn btn-light">Design Studio →</a></section>
+<section class="container page-head admin-head"><%- include('../partials/back-button',{fallback:'/admin'}) %><div><span class="eyebrow">CONSENT-BASED EMAIL</span><h1><%= typeof managerWorkspaceText==='function' && typeof locale==='string' ? managerWorkspaceText(locale,"Newsletter campaigns") : "Newsletter campaigns" %></h1><p>Write and save campaigns separately from sending. Only confirmed subscribers are eligible.</p></div><a href="/admin/appearance" class="btn btn-light">Design Studio →</a></section>
 <section class="container section manager-engagement-workspace">
   <% if(error){ %><div role="alert" class="alert"><%= error %></div><% } %>
   <% if(created){ %><p role="status" class="success-alert">Campaign saved. No messages have been sent.</p><% } %>

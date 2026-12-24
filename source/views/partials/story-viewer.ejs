@@ -1,7 +1,7 @@
 <dialog class="story-viewer" data-story-viewer aria-label="<%= customerText('Story viewer') %>">
   <div class="story-viewer-shell">
-    <button type="button" class="story-viewer-close" data-story-close aria-label="<%= customerText('Close story') %>"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M6 6l12 12M6 18 18 6"/></svg></button>
-    <button type="button" class="story-viewer-nav story-viewer-prev" data-story-prev aria-label="<%= customerText('Previous story') %>"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></button>
+    <button type="button" class="story-viewer-close" data-story-close aria-label="<%= customerText('Close story') %>"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M5.5 5.5L18.5 18.5M18.5 5.5L5.5 18.5"/></svg></button>
+    <button type="button" class="story-viewer-nav story-viewer-prev" data-story-prev aria-label="<%= customerText('Previous story') %>"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M15.1 5.4L8.7 12L15.1 18.6"/></svg></button>
     <div class="story-viewer-media">
       <video data-story-clip hidden playsinline muted controls preload="metadata"></video>
       <img data-story-image data-fallback-src="/assets/story.svg" src="/assets/story.svg" alt="" width="900" height="1200" decoding="async">
@@ -22,6 +22,6 @@
       </div>
       <div class="story-viewer-status" data-story-status aria-live="polite"></div>
     </div>
-    <button type="button" class="story-viewer-nav story-viewer-next" data-story-next aria-label="<%= customerText('Next story') %>"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
+    <button type="button" class="story-viewer-nav story-viewer-next" data-story-next aria-label="<%= customerText('Next story') %>"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M8.9 5.4L15.3 12L8.9 18.6"/></svg></button>
   </div>
 </dialog>
