@@ -1,0 +1,40 @@
+name: ShopEasy release quality gate
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    name: Node 24 · install, audit, syntax, tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.22.2'
+          cache: npm
+      - name: Deterministic dependency install
+        run: npm ci --no-fund
+      - name: High and critical production dependency audit
+        run: npm audit --omit=dev --audit-level=high
+      - name: JavaScript syntax
+        run: npm run check
+      - name: Static source hygiene and relative-import lint
+        run: npm run lint
+      - name: JS typecheck (core financial and SEO modules)
+        run: npm run typecheck:core
+      - name: Static security contract audit
+        run: npm run audit:static
+      - name: Cloudflare source compilation and template audit
+        run: |
+          npm run build:cloudflare
+          node scripts/template-audit.mjs
+      - name: Release preflight
+        run: npm run preflight:release
+      - name: Unit and integration tests (fail closed)
+        run: npm test
